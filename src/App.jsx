@@ -964,7 +964,17 @@ export default function App() {
           onUpdateTrayQty={updateTrayQty}
         />
 
-        <HeritageAndReviews />
+        <HeritageAndReviews
+          onSelectDishById={(id) =>
+            setSelectedDish(
+              MENU_ITEMS.find((item) => item.id === id) || null
+            )
+          }
+          onExploreMenu={() => scrollToSection('menu')}
+          onReserveTable={() =>
+            scrollToSection(window.innerWidth < 1024 ? 'book-table' : 'visit')
+          }
+        />
 
         <VisitAndReserveSection openStatus={openStatus} />
       </main>
