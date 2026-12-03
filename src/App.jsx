@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Facebook, Instagram, Globe, Heart, ArrowRight, ChefHat, QrCode, Bell, X, Check } from 'lucide-react';
+import { Facebook, Instagram, Globe, ArrowRight, ChefHat, QrCode, Bell, X, Check, Bike } from 'lucide-react';
 import { RESTAURANT_INFO, MENU_ITEMS } from './data/menuData';
 import { getTagaytayOpenStatus, formatPeso } from './utils/hours';
 import {
@@ -10,10 +10,18 @@ import {
   addSavedCustomerOrderId,
   removeSavedCustomerOrderId,
   saveCustomerOrderId,
+  getSavedDeliveryPrefs,
+  saveDeliveryPrefs,
+  getOrderStatusDisplay,
+  getOrderSteps,
   subscribeToOrderUpdates,
   playCustomerReadyChime,
-  ORDER_STATUS_META,
 } from '@/services/orderService';
+import {
+  getReservationById,
+  getSavedCustomerReservationId,
+  subscribeToReservationUpdates,
+} from '@/services/reservationService';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { HistorySection } from './components/HistorySection';
@@ -34,11 +42,34 @@ const OrderTrayDrawer = lazy(() =>
 const KitchenDashboard = lazy(() =>
   import('./components/KitchenDashboard').then((m) => ({ default: m.KitchenDashboard }))
 );
+const RiderDashboard = lazy(() =>
+  import('./components/RiderDashboard').then((m) => ({ default: m.RiderDashboard }))
+);
+
+function getAppBasePath() {
+  if (typeof window === 'undefined') return '/';
+  const cleaned = window.location.pathname.replace(/\/(kitchen|rider)\/?$/i, '/');
+  return cleaned || '/';
+}
+
+function isRiderLocation() {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash.toLowerCase();
+  const path = window.location.pathname.toLowerCase();
+  if (hash === '#kitchen' || hash.startsWith('#kitchen/')) return false;
+  return (
+    hash === '#rider' ||
+    hash.startsWith('#rider/') ||
+    path.endsWith('/rider') ||
+    path.endsWith('/rider/')
+  );
+}
 
 function isKitchenLocation() {
   if (typeof window === 'undefined') return false;
   const hash = window.location.hash.toLowerCase();
   const path = window.location.pathname.toLowerCase();
+  if (hash === '#rider' || hash.startsWith('#rider/')) return false;
   return (
     hash === '#kitchen' ||
     hash.startsWith('#kitchen/') ||
@@ -49,7 +80,19 @@ function isKitchenLocation() {
 
 export default function App() {
   const [isKitchenView, setIsKitchenView] = useState(() => isKitchenLocation());
+  const [isRiderView, setIsRiderView] = useState(() => isRiderLocation());
+  const isStaffView = isKitchenView || isRiderView;
   const [activeTable] = useState(() => getActiveTableFromUrl());
+  const [deliveryPrefs, setDeliveryPrefs] = useState(() =>
+    getSavedDeliveryPrefs(getActiveTableFromUrl())
+  );
+  const updateDeliveryPrefs = (partial) => {
+    setDeliveryPrefs((prev) => {
+      const next = { ...prev, ...partial };
+      saveDeliveryPrefs(next);
+      return next;
+    });
+  };
   const [activeSection, setActiveSection] = useState('home');
   const [selectedDish, setSelectedDish] = useState(null);
   const [trayItems, setTrayItems] = useState([]);
@@ -60,9 +103,9 @@ export default function App() {
     getSavedCustomerOrderIds()
   );
   const [trackedOrders, setTrackedOrders] = useState([]);
-  const [isTrackerExpanded, setIsTrackerExpanded] = useState(false);
   const [footerRef, footerRevealed] = useSectionReveal({ threshold: 0.05 });
   const lastStatusMapRef = useRef({});
+  const lastReservationStatusRef = useRef({});
   const snapLockUntilRef = useRef(0);
   const glideRafRef = useRef(0);
   const pineParallaxRef = useRef(null);
@@ -155,7 +198,7 @@ export default function App() {
 
   // Live-subscribe to ALL active customer orders even across multiple rounds or page reloads
   useEffect(() => {
-    if (trackedOrderIds.length === 0 || isKitchenView) {
+    if (trackedOrderIds.length === 0 || isStaffView) {
       setTrackedOrders([]);
       return undefined;
     }
@@ -174,14 +217,18 @@ export default function App() {
         for (const ord of valid) {
           const prevStatus = lastStatusMapRef.current[ord.id];
           if (prevStatus && prevStatus !== ord.status) {
-            const meta = ORDER_STATUS_META[ord.status] || ORDER_STATUS_META.new;
+            const meta = getOrderStatusDisplay(ord);
             const num = String(ord.orderNumber).padStart(4, '0');
             if (
               ord.status === 'accepted' ||
               ord.status === 'preparing' ||
-              ord.status === 'ready'
+              ord.status === 'ready' ||
+              ord.status === 'out_for_delivery' ||
+              ord.status === 'completed'
             ) {
-              if (ord.status === 'ready') hasReadyAlert = true;
+              if (ord.status === 'ready' || ord.status === 'out_for_delivery') {
+                hasReadyAlert = true;
+              }
               latestAlert = `Order #${num} · ${meta.customerLabel}`;
             }
           }
@@ -205,11 +252,54 @@ export default function App() {
       active = false;
       unsub();
     };
-  }, [trackedOrderIds, isKitchenView]);
+  }, [trackedOrderIds, isStaffView]);
 
-  // Sync #kitchen / /kitchen route changes
+  // Live-notify customer anywhere on the site if the owner confirms or seats their table reservation
   useEffect(() => {
-    const syncRoute = () => setIsKitchenView(isKitchenLocation());
+    if (isStaffView) return undefined;
+    let active = true;
+    const syncReservationAlert = async () => {
+      try {
+        const resId = getSavedCustomerReservationId();
+        if (!resId) return;
+        const latest = await getReservationById(resId);
+        if (!active || !latest) return;
+        const prev = lastReservationStatusRef.current[latest.id];
+        if (prev && prev !== latest.status) {
+          if (latest.status === 'confirmed') {
+            playCustomerReadyChime(true);
+            setToastText(
+              `Reservation #${latest.bookingCode} Confirmed${
+                latest.assignedTable ? ` · ${latest.assignedTable}` : ''
+              }!`
+            );
+            window.setTimeout(() => setToastText(''), 5500);
+          } else if (latest.status === 'seated') {
+            setToastText(`Welcome to PIYO Tagaytay · #${latest.bookingCode} Seated`);
+            window.setTimeout(() => setToastText(''), 4500);
+          }
+        }
+        lastReservationStatusRef.current[latest.id] = latest.status;
+      } catch {
+        // Ignore transient sync error
+      }
+    };
+    void syncReservationAlert();
+    const unsub = subscribeToReservationUpdates(() => {
+      void syncReservationAlert();
+    }, 3500);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [isStaffView]);
+
+  // Sync #kitchen / /kitchen and #rider / /rider route changes
+  useEffect(() => {
+    const syncRoute = () => {
+      setIsRiderView(isRiderLocation());
+      setIsKitchenView(isKitchenLocation());
+    };
     window.addEventListener('hashchange', syncRoute);
     window.addEventListener('popstate', syncRoute);
     return () => {
@@ -217,6 +307,18 @@ export default function App() {
       window.removeEventListener('popstate', syncRoute);
     };
   }, []);
+
+  // Mark <html> when inside Staff views (/kitchen/ or /rider/) so landing-page scroll-snap never interferes
+  useEffect(() => {
+    if (isStaffView) {
+      document.documentElement.setAttribute('data-staff-view', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-staff-view');
+    }
+    return () => {
+      document.documentElement.removeAttribute('data-staff-view');
+    };
+  }, [isStaffView]);
 
   // Refresh open status every minute
   useEffect(() => {
@@ -232,7 +334,7 @@ export default function App() {
   // - Mobile/touch: native 60/120Hz hardware `scroll-snap-type: y mandatory` (zero JS touch hijacking).
   // - Cached section metrics (zero getBoundingClientRect() during scroll!).
   useEffect(() => {
-    if (isKitchenView) return undefined;
+    if (isStaffView) return undefined;
     let activeRaf = 0;
     let wheelLockUntil = 0;
     let lastWheelAbs = 0;
@@ -348,7 +450,7 @@ export default function App() {
     };
 
     const isOverlayOrInputActive = (target) => {
-      if (selectedDish || isTrayOpen || isTrackerExpanded || isKitchenView) return true;
+      if (selectedDish || isTrayOpen || isStaffView) return true;
       if (
         document.body.style.overflow === 'hidden' ||
         document.documentElement.style.overflow === 'hidden'
@@ -610,13 +712,12 @@ export default function App() {
       window.removeEventListener('load', handleMetricsRefresh);
       window.removeEventListener('piyo:nav-settled', updateActiveFromCache);
     };
-  }, [selectedDish, isTrayOpen, isTrackerExpanded, isKitchenView]);
+  }, [selectedDish, isTrayOpen, isStaffView]);
 
   const scrollToSection = (id) => {
     // Close any open modal/drawer/menu portal so navigation always reveals the destination cleanly
     setSelectedDish(null);
     setIsTrayOpen(false);
-    setIsTrackerExpanded(false);
     window.dispatchEvent(new CustomEvent('piyo:close-menu-portals'));
 
     const normalizedActive =
@@ -678,7 +779,7 @@ export default function App() {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
-    if (isKitchenView) return undefined;
+    if (isStaffView) return undefined;
     const rawHash = window.location.hash.replace(/^#/, '').toLowerCase();
     const validHashes = new Set([
       'home',
@@ -712,7 +813,7 @@ export default function App() {
     }, 120);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isKitchenView]);
+  }, [isStaffView]);
 
   const showToast = (msg) => {
     setToastText(msg);
@@ -771,30 +872,68 @@ export default function App() {
 
   const openKitchenView = () => {
     cancelActiveGlide();
-    window.location.hash = 'kitchen';
+    const basePath = getAppBasePath();
+    const nextUrl = `${basePath}${window.location.search}#kitchen`;
+    if (window.location.pathname !== basePath || !window.location.hash.toLowerCase().startsWith('#kitchen')) {
+      window.history.pushState(null, '', nextUrl);
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
+    setIsRiderView(false);
     setIsKitchenView(true);
   };
 
-  const exitKitchenView = () => {
+  const openRiderView = () => {
     cancelActiveGlide();
-    if (/\/kitchen\/?$/i.test(window.location.pathname)) {
-      const basePath = window.location.pathname.replace(/\/kitchen\/?$/i, '/');
-      window.history.replaceState(null, '', basePath || '/');
-    } else if (window.location.hash) {
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}`
-      );
+    const basePath = getAppBasePath();
+    const nextUrl = `${basePath}${window.location.search}#rider`;
+    if (window.location.pathname !== basePath || !window.location.hash.toLowerCase().startsWith('#rider')) {
+      window.history.pushState(null, '', nextUrl);
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
     setIsKitchenView(false);
-    setActiveSection('home');
+    setIsRiderView(true);
+  };
+
+  const exitStaffView = (targetSection = 'home') => {
+    cancelActiveGlide();
+    const basePath = getAppBasePath();
+    const section = typeof targetSection === 'string' && targetSection ? targetSection : 'home';
+    const nextUrl =
+      section && section !== 'home'
+        ? `${basePath}${window.location.search}#${section}`
+        : `${basePath}${window.location.search}`;
+    window.history.pushState(null, '', nextUrl);
+    setIsKitchenView(false);
+    setIsRiderView(false);
+    setActiveSection(section);
     window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      window.setTimeout(() => ScrollTrigger.refresh(), 100);
+      if (section && section !== 'home') {
+        window.setTimeout(() => {
+          ScrollTrigger.refresh();
+          scrollToSection(section);
+        }, 90);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        window.setTimeout(() => ScrollTrigger.refresh(), 100);
+      }
     });
   };
+
+  if (isRiderView) {
+    return (
+      <div className="piyo-page-fade min-h-screen bg-[#061009]">
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen items-center justify-center bg-[#061009] text-sm font-semibold tracking-wider text-[#DFB96F]">
+              Loading PIYO Rider App…
+            </div>
+          }
+        >
+          <RiderDashboard onExit={exitStaffView} onOpenKitchen={openKitchenView} />
+        </Suspense>
+      </div>
+    );
+  }
 
   if (isKitchenView) {
     return (
@@ -806,7 +945,7 @@ export default function App() {
             </div>
           }
         >
-          <KitchenDashboard onExit={exitKitchenView} />
+          <KitchenDashboard onExit={exitStaffView} onOpenRider={openRiderView} />
         </Suspense>
       </div>
     );
@@ -816,7 +955,9 @@ export default function App() {
     (o) => o.status !== 'completed' && o.status !== 'cancelled'
   );
   const headlineTrackedOrder =
-    activeTrackedOrders.find((o) => o.status === 'ready') ||
+    activeTrackedOrders.find(
+      (o) => o.status === 'out_for_delivery' || o.status === 'ready'
+    ) ||
     activeTrackedOrders[0] ||
     trackedOrders[0] ||
     null;
@@ -962,6 +1103,8 @@ export default function App() {
           onOpenTray={() => setIsTrayOpen(true)}
           trayItems={trayItems}
           onUpdateTrayQty={updateTrayQty}
+          deliveryPrefs={deliveryPrefs}
+          onUpdateDeliveryPrefs={updateDeliveryPrefs}
         />
 
         <HeritageAndReviews
@@ -1042,16 +1185,9 @@ export default function App() {
               className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/10 px-3 text-[11.5px] font-semibold text-[#DFB96F] transition hover:bg-[#DFB96F]/20 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2 sm:text-xs"
             >
               <ChefHat className="h-3.5 w-3.5 shrink-0" />
-              <span>Kitchen Tablet</span>
+              <span>Owner / Kitchen</span>
             </button>
           </div>
-        </div>
-
-        <div className="mx-auto mt-6 max-w-7xl border-t border-white/10 px-5 pt-5 text-center text-[11px] text-[#9BB0A1] sm:px-8">
-          <p className="inline-flex items-center gap-1">
-            PIYO Grill &amp; Restaurant · Est. 2025 · Crafted with{' '}
-            <Heart className="h-3 w-3 fill-[#D8B36A] text-[#D8B36A]" /> for mobile &amp; desktop diners
-          </p>
         </div>
       </footer>
 
@@ -1078,12 +1214,13 @@ export default function App() {
             onRemoveItem={removeTrayItem}
             onClear={() => setTrayItems([])}
             activeTable={activeTable}
+            deliveryPrefs={deliveryPrefs}
+            onUpdateDeliveryPrefs={updateDeliveryPrefs}
             trackedOrders={trackedOrders}
             onDismissTrackedOrder={(orderId) => {
               const nextIds = removeSavedCustomerOrderId(orderId);
               setTrackedOrderIds(nextIds);
               setTrackedOrders((prev) => prev.filter((o) => o.id !== orderId));
-              if (nextIds.length === 0) setIsTrackerExpanded(false);
             }}
             onOrderCreated={(created) => {
               lastStatusMapRef.current[created.id] = created.status;
@@ -1098,253 +1235,98 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Persistent Customer Live Order Status Pill (supports 1 or multiple active receipts!) */}
+      {/* Persistent Customer Live Order Status Pill — opens the single unified Order & Live Tracker Drawer (hidden on mobile when View Cart pill is shown so pills never overlap) */}
       {headlineTrackedOrder && !isTrayOpen && (() => {
         const primary = headlineTrackedOrder;
-        const statusInfo =
-          ORDER_STATUS_META[primary.status] || ORDER_STATUS_META.new;
+        const statusInfo = getOrderStatusDisplay(primary);
         const orderNo = String(primary.orderNumber).padStart(4, '0');
-        const isReady = primary.status === 'ready';
+        const isOnTheWay = primary.status === 'out_for_delivery';
+        const isReady = primary.status === 'ready' || primary.status === 'completed';
         const isCancelled = primary.status === 'cancelled';
-        const steps = ['Sent', 'Accepted', 'Preparing', 'Ready'];
+        const steps = getOrderSteps(primary.orderType);
         const extraCount = trackedOrders.length - 1;
         return (
-          <>
-            <div className="pointer-events-none fixed bottom-[78px] left-4 right-4 z-[45] flex justify-start md:bottom-6 md:left-6 md:right-auto">
-              <div
-                className={`pointer-events-auto flex w-full max-w-[350px] items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-[#FAF6EC] shadow-[0_20px_44px_-10px_rgba(0,0,0,0.65)] backdrop-blur-md transition ${
-                  isReady
-                    ? 'border-emerald-400/70 bg-emerald-950/95 ring-2 ring-emerald-400/35'
-                    : 'border-[#DFB96F]/45 bg-[#08130B]/95'
-                }`}
+          <div
+            className={`pointer-events-none fixed bottom-[78px] left-4 right-4 z-[45] justify-start md:bottom-6 md:left-6 md:right-auto ${
+              trayCount > 0 ? 'hidden md:flex' : 'flex'
+            }`}
+          >
+            <div
+              className={`pointer-events-auto flex w-full max-w-[350px] items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-[#FAF6EC] shadow-[0_20px_44px_-10px_rgba(0,0,0,0.65)] backdrop-blur-md transition ${
+                isOnTheWay || isReady
+                  ? 'border-emerald-400/70 bg-emerald-950/95 ring-2 ring-emerald-400/35'
+                  : 'border-[#DFB96F]/45 bg-[#08130B]/95'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setIsTrayOpen(true)}
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
               >
-                <button
-                  type="button"
-                  onClick={() => setIsTrackerExpanded(true)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                <span
+                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
+                    isOnTheWay || isReady
+                      ? 'bg-emerald-400 text-emerald-950'
+                      : isCancelled
+                      ? 'bg-red-500/20 text-red-300'
+                      : 'bg-[#DFB96F]/15 text-[#DFB96F]'
+                  }`}
                 >
-                  <span
-                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
-                      isReady
-                        ? 'bg-emerald-400 text-emerald-950'
-                        : isCancelled
-                        ? 'bg-red-500/20 text-red-300'
-                        : 'bg-[#DFB96F]/15 text-[#DFB96F]'
-                    }`}
-                  >
-                    {isReady ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      <Bell className="h-4 w-4 animate-pulse" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-[#DFB96F]">
-                        Order #{orderNo}
-                        {extraCount > 0 ? ` (+${extraCount} more)` : ''}
-                      </span>
-                    </div>
-                    <p className="truncate text-xs font-bold text-[#FAF6EC]">
-                      {statusInfo.customerLabel}
-                    </p>
-                    {!isCancelled && (
-                      <div className="mt-1.5 grid grid-cols-4 gap-1">
-                        {steps.map((label, idx) => (
-                          <span
-                            key={label}
-                            className={`h-1 rounded-full ${
-                              statusInfo.stepIndex >= idx
-                                ? isReady
-                                  ? 'bg-emerald-400'
-                                  : 'bg-[#DFB96F]'
-                                : 'bg-white/15'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    )}
+                  {isOnTheWay ? (
+                    <Bike className="h-4 w-4" />
+                  ) : isReady ? (
+                    <Check className="h-4 w-4" />
+                  ) : (
+                    <Bell className="h-4 w-4 animate-pulse" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-[#DFB96F]">
+                      Order #{orderNo} · {primary.orderType}
+                      {extraCount > 0 ? ` (+${extraCount})` : ''}
+                    </span>
                   </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    saveCustomerOrderId(null);
-                    setTrackedOrderIds([]);
-                    setTrackedOrders([]);
-                    setIsTrackerExpanded(false);
-                  }}
-                  className="rounded-full p-1 text-[#9BB0A1] transition hover:bg-white/10 hover:text-white"
-                  aria-label="Dismiss all order trackers"
-                  title="Dismiss all order trackers"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {isTrackerExpanded && (
-              <div
-                className="piyo-backdrop-in fixed inset-0 z-[60] flex items-center justify-center bg-[#061009]/75 p-4 backdrop-blur-sm"
-                onClick={() => setIsTrackerExpanded(false)}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Live order status"
-              >
-                <div
-                  className="piyo-sheet-in flex max-h-[calc(var(--dvh-full,100vh)*0.86)] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#DFB96F]/35 bg-[#FAF6EC] text-[#08130B] shadow-2xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex shrink-0 items-center justify-between bg-[#08130B] px-5 py-4 text-[#FAF6EC]">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#DFB96F]">
-                        Live Kitchen Tracker ({trackedOrders.length}{' '}
-                        {trackedOrders.length === 1 ? 'Receipt' : 'Receipts'})
-                      </p>
-                      <h4 className="font-serif text-xl font-semibold">
-                        Your Active Orders
-                      </h4>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsTrackerExpanded(false)}
-                      className="rounded-full p-1.5 text-[#FAF6EC]/80 hover:bg-white/10"
-                      aria-label="Close live tracker"
+                  <p className="truncate text-xs font-bold text-[#FAF6EC]">
+                    {statusInfo.customerLabel}
+                  </p>
+                  {!isCancelled && (
+                    <div
+                      className={`mt-1.5 grid gap-1 ${
+                        steps.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
+                      }`}
                     >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div>
-
-                  <div className="flex-1 space-y-4 overflow-y-auto p-5">
-                    {trackedOrders.map((ord) => {
-                      const oMeta =
-                        ORDER_STATUS_META[ord.status] || ORDER_STATUS_META.new;
-                      const oNo = String(ord.orderNumber).padStart(4, '0');
-                      const oReady = ord.status === 'ready';
-                      const oCancelled = ord.status === 'cancelled';
-                      return (
-                        <div
-                          key={ord.id}
-                          className={`rounded-2xl border p-4 text-xs ${
-                            oReady
-                              ? 'border-emerald-600/35 bg-emerald-50/70'
-                              : 'border-[#0D1C11]/12 bg-white/85'
+                      {steps.map((step, idx) => (
+                        <span
+                          key={step.key}
+                          className={`h-1 rounded-full ${
+                            statusInfo.stepIndex >= idx
+                              ? isOnTheWay || isReady
+                                ? 'bg-emerald-400'
+                                : 'bg-[#DFB96F]'
+                              : 'bg-white/15'
                           }`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#8A5316]">
-                                Order #{oNo} · {ord.orderType}
-                                {ord.customer ? ` · ${ord.customer}` : ''}
-                              </p>
-                              <h5 className="mt-0.5 font-serif text-lg font-semibold text-[#08130B]">
-                                {oMeta.customerLabel}
-                              </h5>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextIds = removeSavedCustomerOrderId(ord.id);
-                                setTrackedOrderIds(nextIds);
-                                setTrackedOrders((prev) =>
-                                  prev.filter((x) => x.id !== ord.id)
-                                );
-                                if (nextIds.length === 0) {
-                                  setIsTrackerExpanded(false);
-                                }
-                              }}
-                              className="rounded-full p-1 text-[#7A887E] hover:bg-black/5 hover:text-[#08130B]"
-                              aria-label={`Dismiss order #${oNo}`}
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-
-                          <p className="mt-1 text-[11px] text-[#394A3E]">
-                            {oMeta.customerHint}
-                          </p>
-
-                          {!oCancelled && (
-                            <div className="mt-3 grid grid-cols-4 gap-1.5">
-                              {steps.map((label, idx) => {
-                                const reached = oMeta.stepIndex >= idx;
-                                return (
-                                  <div key={label} className="space-y-1 text-center">
-                                    <div
-                                      className={`h-1.5 rounded-full ${
-                                        reached
-                                          ? oReady
-                                            ? 'bg-emerald-600'
-                                            : 'bg-[#0D1C11]'
-                                          : 'bg-[#0D1C11]/15'
-                                      }`}
-                                    />
-                                    <p
-                                      className={`text-[9px] font-bold uppercase tracking-wider ${
-                                        reached ? 'text-[#08130B]' : 'text-[#7A887E]'
-                                      }`}
-                                    >
-                                      {label}
-                                    </p>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          <ul className="mt-3 space-y-1 border-t border-dashed border-[#0D1C11]/15 pt-2.5">
-                            {ord.items.map((it, idx) => (
-                              <li
-                                key={`${it.name}-${idx}`}
-                                className="flex items-center justify-between gap-2"
-                              >
-                                <span>
-                                  <strong>{it.qty}×</strong> {it.name}
-                                </span>
-                                <span className="font-mono font-bold">
-                                  {formatPeso(it.qty * it.price)}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="mt-2.5 flex items-center justify-between border-t border-dashed border-[#0D1C11]/15 pt-2 font-bold">
-                            <span>Order Total</span>
-                            <span className="font-serif text-base">
-                              {formatPeso(ord.subtotal)}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {trackedOrders.length > 1 && (
-                      <div className="flex items-center justify-between rounded-2xl bg-[#08130B] px-4 py-3 text-xs text-[#FAF6EC]">
-                        <span className="font-bold uppercase tracking-wider text-[#DFB96F]">
-                          Combined Table Total
-                        </span>
-                        <span className="font-serif text-lg font-bold">
-                          {formatPeso(
-                            trackedOrders.reduce(
-                              (sum, o) => sum + (o.subtotal || 0),
-                              0
-                            )
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setIsTrackerExpanded(false)}
-                      className="w-full rounded-full bg-[#08130B] py-2.5 text-xs font-bold text-[#FAF6EC] transition hover:bg-[#152517]"
-                    >
-                      Continue Browsing
-                    </button>
-                  </div>
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
-          </>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  saveCustomerOrderId(null);
+                  setTrackedOrderIds([]);
+                  setTrackedOrders([]);
+                }}
+                className="rounded-full p-1 text-[#9BB0A1] transition hover:bg-white/10 hover:text-white"
+                aria-label="Dismiss all order trackers"
+                title="Dismiss all order trackers"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         );
       })()}
 

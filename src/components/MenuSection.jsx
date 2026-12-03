@@ -23,6 +23,11 @@ import {
 import { MENU_CATEGORIES, MENU_ITEMS, QUICK_FILTERS } from '../data/menuData';
 import { formatPeso } from '../utils/hours';
 import { RestaurantMenuBoard } from './RestaurantMenuModal';
+import {
+  ONLINE_PROMOS,
+  DELIVERY_ZONES,
+  calculateOrderTotals,
+} from '@/services/orderService';
 
 const CATEGORY_ICONS = {
   UtensilsCrossed,
@@ -64,11 +69,6 @@ const UNIVERSAL_ADDONS = [
   { id: 'plain-rice', label: 'Plain Rice', price: 63 },
   { id: 'atchara', label: 'Atchara', price: 33 },
 ];
-
-const PROMO_CATALOG = {
-  PIYO10: { code: 'PIYO10', type: 'percent', value: 10, label: '-10%' },
-  TAGAYTAY: { code: 'TAGAYTAY', type: 'flat', value: 100, label: '-₱100' },
-};
 
 function getAddonImage(addonId) {
   return ADDON_IMAGES[addonId] || './images/ing-calamansi-3d.jpg';
@@ -136,6 +136,8 @@ export function MenuSection({
   onOpenTray,
   trayItems = [],
   onUpdateTrayQty,
+  deliveryPrefs,
+  onUpdateDeliveryPrefs,
 }) {
   const [activeCategory, setActiveCategory] = useState('soups');
   const [activeFilter, setActiveFilter] = useState('all');
@@ -193,9 +195,14 @@ export function MenuSection({
   const [selectedAddonIds, setSelectedAddonIds] = useState(['garlic-rice']);
   const [quantity, setQuantity] = useState(1);
 
-  const [appliedPromoCode, setAppliedPromoCode] = useState('PIYO10');
+  const [localPromoCode, setLocalPromoCode] = useState('');
   const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
+  const appliedPromoCode = deliveryPrefs?.promoCode ?? localPromoCode;
+  const setAppliedPromoCode = (code) => {
+    setLocalPromoCode(code);
+    onUpdateDeliveryPrefs?.({ promoCode: code });
+  };
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -269,15 +276,21 @@ export function MenuSection({
     0
   );
 
-  const promoObj = appliedPromoCode ? PROMO_CATALOG[appliedPromoCode] : null;
-  const discountAmount = useMemo(() => {
-    if (!promoObj || orderSubtotal <= 0) return 0;
-    if (promoObj.type === 'percent') {
-      return Math.round((orderSubtotal * promoObj.value) / 100);
-    }
-    return Math.min(orderSubtotal, promoObj.value);
-  }, [promoObj, orderSubtotal]);
-  const orderFinalTotal = Math.max(0, orderSubtotal - discountAmount);
+  const activeOrderType = deliveryPrefs?.orderType || 'Delivery';
+  const activeZoneId = deliveryPrefs?.zoneId || DELIVERY_ZONES[0].id;
+  const orderPricing = useMemo(
+    () =>
+      calculateOrderTotals({
+        subtotal: orderSubtotal,
+        orderType: activeOrderType,
+        zoneId: activeZoneId,
+        promoCode: appliedPromoCode,
+      }),
+    [orderSubtotal, activeOrderType, activeZoneId, appliedPromoCode]
+  );
+  const promoObj = orderPricing.appliedPromo;
+  const discountAmount = orderPricing.discountAmount;
+  const orderFinalTotal = orderPricing.total;
 
   const toggleAddon = (id) => {
     setSelectedAddonIds((prev) =>
@@ -320,13 +333,24 @@ export function MenuSection({
     e.preventDefault();
     const cleaned = promoInput.trim().toUpperCase();
     if (!cleaned) return;
-    if (PROMO_CATALOG[cleaned]) {
-      setAppliedPromoCode(cleaned);
-      setPromoInput('');
-      setPromoError('');
-    } else {
-      setPromoError('Try PIYO10 (10% off) or TAGAYTAY (₱100 off)');
+    const promo = ONLINE_PROMOS[cleaned];
+    if (!promo) {
+      setPromoError('Try PIYO10, FREEDEL, or TAGAYTAY');
+      return;
     }
+    if (orderSubtotal < promo.minSubtotal) {
+      setPromoError(
+        `${promo.code} requires at least ${formatPeso(promo.minSubtotal)} subtotal.`
+      );
+      return;
+    }
+    if (promo.type === 'free_delivery' && activeOrderType !== 'Delivery') {
+      setPromoError('FREEDEL applies to Delivery orders.');
+      return;
+    }
+    setAppliedPromoCode(promo.code);
+    setPromoInput('');
+    setPromoError('');
   };
 
   const handleCustomizeDish = (dish) => {
@@ -489,7 +513,7 @@ export function MenuSection({
             <button
               type="button"
               onClick={onOpenTray}
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-[#DFB96F] px-4 py-1.5 text-xs font-bold text-[#08130B] shadow-sm transition hover:bg-[#E7C88B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F]"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-[#DFB96F] px-4 py-1.5 text-xs font-bold text-[#08130B] shadow-sm transition hover:bg-[#E7C88B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] lg:hidden"
             >
               <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Cart</span>
@@ -1043,9 +1067,25 @@ export function MenuSection({
                 </div>
                 <div className="flex items-center justify-between text-[#B7C7BD]">
                   <span className="font-semibold uppercase tracking-wide">
-                    Kansi Soup Refills
+                    {activeOrderType === 'Delivery'
+                      ? `Delivery (${orderPricing.zone.shortName})`
+                      : activeOrderType === 'Pickup'
+                      ? 'Store Pick-up'
+                      : 'Table Service'}
                   </span>
-                  <span className="font-bold text-[#6EE7B7]">FREE</span>
+                  <span
+                    className={`font-bold ${
+                      orderPricing.deliveryFee === 0
+                        ? 'text-[#6EE7B7]'
+                        : 'text-[#FAF6EC]'
+                    }`}
+                  >
+                    {orderSubtotal === 0
+                      ? '—'
+                      : orderPricing.deliveryFee === 0
+                      ? 'FREE'
+                      : formatPeso(orderPricing.deliveryFee)}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-white/10 pt-3 text-sm">
                   <span className="font-extrabold uppercase tracking-wide text-[#FAF6EC]">
@@ -1057,14 +1097,14 @@ export function MenuSection({
                 </div>
               </div>
 
-              {/* Prominent Gold-on-Forest Confirm Order CTA */}
+              {/* Prominent Gold-on-Forest Checkout CTA */}
               <button
                 type="button"
                 onClick={onOpenTray}
                 disabled={trayItems.length === 0}
                 className="mt-5 min-h-[46px] w-full rounded-full bg-[#DFB96F] px-6 py-3 text-sm font-bold text-[#08130B] shadow-[0_14px_30px_-10px_rgba(223,185,111,0.45)] transition hover:bg-[#E7C88B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Confirm Order
+                Proceed to Checkout
               </button>
             </div>
           </aside>

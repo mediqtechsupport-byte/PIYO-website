@@ -3,16 +3,25 @@ import QRCode from "qrcode";
 import {
   Bell,
   BellOff,
+  Bike,
+  Calendar,
   Check,
   ChefHat,
   Clock,
+  Copy,
   Flame,
   Lock,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
   Printer,
   QrCode,
   RefreshCw,
+  Send,
   Sparkles,
   Trash2,
+  Users,
   UtensilsCrossed,
   XCircle,
   ArrowLeft,
@@ -20,24 +29,57 @@ import {
   ChevronRight,
   ExternalLink,
   Plus,
-  Volume2,
 } from "lucide-react";
 import {
   clearLocalCompletedOrders,
   createOrder,
+  getOrderGrandTotal,
+  getOrderStatusDisplay,
+  getPaymentMethodLabel,
   IS_CLOUD_API_ENABLED,
   listOrders,
-  ORDER_STATUS_META,
   playKitchenBell,
   subscribeToOrderUpdates,
   updateOrderStatus,
   type KitchenOrder,
   type OrderStatus,
 } from "@/services/orderService";
+import {
+  buildOwnerEmailHref,
+  buildOwnerGuestMessage,
+  buildOwnerSmsHref,
+  clearFinishedReservations,
+  createReservation,
+  formatReservationDate,
+  getReservationStatusDisplay,
+  listReservations,
+  markReservationNotified,
+  subscribeToReservationUpdates,
+  updateReservationStatus,
+  type NotificationChannel,
+  type ReservationStatus,
+  type TableReservation,
+} from "@/services/reservationService";
 
 const SESSION_PIN_KEY = "piyo_kitchen_pin_v1";
+const SESSION_RIDER_PIN_KEY = "piyo_rider_pin_v1";
 const STORAGE_PAPER_KEY = "piyo_receipt_paper_mm_v1";
 const DEFAULT_LOCAL_PIN = "2025";
+
+type KitchenTab = "orders" | "reservations" | "qr";
+
+function getKitchenTabFromHash(): KitchenTab {
+  if (typeof window === "undefined") return "orders";
+  const hash = window.location.hash.toLowerCase();
+  if (hash.startsWith("#kitchen/qr")) return "qr";
+  if (
+    hash.startsWith("#kitchen/reservations") ||
+    hash.startsWith("#kitchen/bookings")
+  ) {
+    return "reservations";
+  }
+  return "orders";
+}
 
 type ReceiptPaperMm = 58 | 80;
 
@@ -83,6 +125,7 @@ function printKitchenChit(order: KitchenOrder, paperMm: ReceiptPaperMm = 80) {
     .join("");
 
   const orderNo = String(order.orderNumber).padStart(4, "0");
+  const grandTotal = getOrderGrandTotal(order);
 
   win.document.write(`<!doctype html>
 <html>
@@ -199,15 +242,64 @@ function printKitchenChit(order: KitchenOrder, paperMm: ReceiptPaperMm = 80) {
           ? `<div>Guest / Table: <strong>${escapeHtml(order.customer)}</strong></div>`
           : ""
       }
+      ${
+        order.phone
+          ? `<div>Mobile: <strong>${escapeHtml(order.phone)}</strong></div>`
+          : ""
+      }
+      ${
+        order.deliveryZone
+          ? `<div>Area: ${escapeHtml(order.deliveryZone)}</div>`
+          : ""
+      }
+      ${
+        order.deliveryAddress
+          ? `<div>Address: <strong>${escapeHtml(order.deliveryAddress)}</strong></div>`
+          : ""
+      }
+      ${
+        order.deliveryLandmark
+          ? `<div>Landmark: ${escapeHtml(order.deliveryLandmark)}</div>`
+          : ""
+      }
+      ${
+        order.paymentMethod
+          ? `<div>Paid Online: <strong>${escapeHtml(getPaymentMethodLabel(order.paymentMethod))}${
+              order.paymentRef ? ` (Ref: ${escapeHtml(order.paymentRef)})` : ""
+            }</strong></div>`
+          : ""
+      }
+      ${
+        order.scheduledFor
+          ? `<div>Schedule: ${escapeHtml(order.scheduledFor)}</div>`
+          : ""
+      }
       <div style="font-size:${isNarrow ? "9.5px" : "11px"};">${escapeHtml(
         new Date(order.createdAt).toLocaleString("en-PH"),
       )}</div>
       <hr />
       <table>${rows}</table>
       <hr />
+      ${
+        order.orderType === "Delivery" || (order.discountAmount || 0) > 0
+          ? `<div class="row"><span>Subtotal</span><span>${formatPeso(order.subtotal)}</span></div>`
+          : ""
+      }
+      ${
+        order.orderType === "Delivery"
+          ? `<div class="row"><span>Delivery Fee</span><span>${
+              order.deliveryFee ? formatPeso(order.deliveryFee) : "FREE"
+            }</span></div>`
+          : ""
+      }
+      ${
+        (order.discountAmount || 0) > 0
+          ? `<div class="row"><span>Voucher (${escapeHtml(order.promoCode || "OFF")})</span><span>-${formatPeso(order.discountAmount || 0)}</span></div>`
+          : ""
+      }
       <div class="row total">
         <span>TOTAL</span>
-        <span>${formatPeso(order.subtotal)}</span>
+        <span>${formatPeso(grandTotal)}</span>
       </div>
       ${
         order.notes
@@ -257,24 +349,93 @@ function printKitchenChit(order: KitchenOrder, paperMm: ReceiptPaperMm = 80) {
   win.document.close();
 }
 
-export function KitchenDashboard({ onExit }: { onExit: () => void }) {
+export function KitchenDashboard({
+  onExit,
+  onOpenRider,
+}: {
+  onExit: (section?: string) => void;
+  onOpenRider?: () => void;
+}) {
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
   const [activePin, setActivePin] = useState<string>(() => {
     try {
-      return window.sessionStorage.getItem(SESSION_PIN_KEY) || "";
+      return (
+        window.sessionStorage.getItem(SESSION_PIN_KEY) ||
+        window.sessionStorage.getItem(SESSION_RIDER_PIN_KEY) ||
+        ""
+      );
     } catch {
       return "";
     }
   });
   const [unlocked, setUnlocked] = useState<boolean>(() => Boolean(activePin));
 
-  const [tab, setTab] = useState<"orders" | "qr">("orders");
+  const [tab, setTab] = useState<KitchenTab>(() => getKitchenTabFromHash());
+
+  const navigateTab = useCallback((nextTab: KitchenTab) => {
+    setTab(nextTab);
+    try {
+      const basePath =
+        window.location.pathname.replace(/\/(kitchen|rider)\/?$/i, "/") || "/";
+      const nextHash =
+        nextTab === "qr"
+          ? "#kitchen/qr"
+          : nextTab === "reservations"
+            ? "#kitchen/reservations"
+            : "#kitchen/orders";
+      if (window.location.hash.toLowerCase() !== nextHash) {
+        window.history.pushState(
+          null,
+          "",
+          `${basePath}${window.location.search}${nextHash}`,
+        );
+      }
+    } catch {
+      // Ignore history errors
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, []);
+
+  useEffect(() => {
+    const syncTab = () => {
+      const h = window.location.hash.toLowerCase();
+      const p = window.location.pathname.toLowerCase();
+      if (
+        h === "#kitchen" ||
+        h.startsWith("#kitchen/") ||
+        p.endsWith("/kitchen") ||
+        p.endsWith("/kitchen/")
+      ) {
+        setTab(getKitchenTabFromHash());
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+    };
+    window.addEventListener("hashchange", syncTab);
+    window.addEventListener("popstate", syncTab);
+    return () => {
+      window.removeEventListener("hashchange", syncTab);
+      window.removeEventListener("popstate", syncTab);
+    };
+  }, []);
   const [filter, setFilter] = useState<"active" | OrderStatus>("active");
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [flashNewOrder, setFlashNewOrder] = useState<KitchenOrder | null>(null);
+  const [reservations, setReservations] = useState<TableReservation[]>([]);
+  const [reservationFilter, setReservationFilter] = useState<
+    "active" | ReservationStatus
+  >("active");
+  const [flashNewReservation, setFlashNewReservation] =
+    useState<TableReservation | null>(null);
+  const [tableAssignDrafts, setTableAssignDrafts] = useState<
+    Record<string, string>
+  >({});
+  const [resBusyId, setResBusyId] = useState<string | null>(null);
+  const [copiedResId, setCopiedResId] = useState<string | null>(null);
+  const knownPendingResIdsRef = useRef<Set<string>>(new Set());
+  const resInitializedRef = useRef(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [paperMm, setPaperMm] = useState<ReceiptPaperMm>(() => {
@@ -373,6 +534,126 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
     }, 3500);
   }, [unlocked, activePin, fetchOrders]);
 
+  const fetchReservations = useCallback(async () => {
+    try {
+      const list = await listReservations();
+      setReservations(list);
+      const pendingList = list.filter((r) => r.status === "pending");
+      if (!resInitializedRef.current) {
+        knownPendingResIdsRef.current = new Set(pendingList.map((r) => r.id));
+        resInitializedRef.current = true;
+      } else {
+        const brandNew = pendingList.find(
+          (r) => !knownPendingResIdsRef.current.has(r.id),
+        );
+        if (brandNew) {
+          knownPendingResIdsRef.current.add(brandNew.id);
+          setFlashNewReservation(brandNew);
+          if (soundEnabled) playKitchenBell();
+          window.setTimeout(() => {
+            setFlashNewReservation((cur) =>
+              cur?.id === brandNew.id ? null : cur,
+            );
+          }, 9000);
+        }
+      }
+    } catch {
+      // Keep last known reservations
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    if (!unlocked) return undefined;
+    void fetchReservations();
+    return subscribeToReservationUpdates(() => {
+      void fetchReservations();
+    }, 3000);
+  }, [unlocked, fetchReservations]);
+
+  const handleUpdateReservation = async (
+    res: TableReservation,
+    nextStatus: ReservationStatus,
+  ) => {
+    setResBusyId(res.id);
+    try {
+      const draftTable = tableAssignDrafts[res.id] ?? res.assignedTable ?? "";
+      await updateReservationStatus(res.id, nextStatus, {
+        assignedTable: draftTable,
+      });
+      await fetchReservations();
+    } finally {
+      setResBusyId(null);
+    }
+  };
+
+  const handleMarkNotified = async (id: string, via: NotificationChannel) => {
+    await markReservationNotified(id, via);
+    await fetchReservations();
+  };
+
+  const handleCopyGuestNotification = async (
+    res: TableReservation,
+    kind: "confirmed" | "cancelled",
+    overrideTable?: string,
+  ) => {
+    const msg = buildOwnerGuestMessage(res, kind, overrideTable);
+    try {
+      await navigator.clipboard.writeText(msg);
+      setCopiedResId(res.id);
+      window.setTimeout(() => {
+        setCopiedResId((cur) => (cur === res.id ? null : cur));
+      }, 2400);
+      await handleMarkNotified(res.id, "Copy");
+    } catch {
+      // Ignore clipboard permission failure
+    }
+  };
+
+  const handleCreateSampleReservation = async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    const y = tomorrow.getFullYear();
+    const m = String(tomorrow.getMonth() + 1).padStart(2, "0");
+    const d = String(tomorrow.getDate()).padStart(2, "0");
+    await createReservation({
+      guestName: "Alessandro Santos",
+      phone: "0917 834 5521",
+      email: "alessandro.santos@email.com",
+      visitDate: `${y}-${m}-${d}`,
+      timeSlot: "Lunch (12:00 PM)",
+      partySize: "6–8 Guests (Family Table)",
+      occasion: "Birthday / Celebration",
+      notes: "Window / veranda seat preferred · Pre-order 2 Bacolod Cansi",
+    });
+    await fetchReservations();
+  };
+
+  const reservationCounts = useMemo(() => {
+    const map: Record<ReservationStatus | "active", number> = {
+      active: 0,
+      pending: 0,
+      confirmed: 0,
+      seated: 0,
+      completed: 0,
+      cancelled: 0,
+    };
+    for (const r of reservations) {
+      map[r.status] += 1;
+      if (r.status !== "completed" && r.status !== "cancelled") {
+        map.active += 1;
+      }
+    }
+    return map;
+  }, [reservations]);
+
+  const visibleReservations = useMemo(() => {
+    if (reservationFilter === "active") {
+      return reservations.filter(
+        (r) => r.status !== "completed" && r.status !== "cancelled",
+      );
+    }
+    return reservations.filter((r) => r.status === reservationFilter);
+  }, [reservations, reservationFilter]);
+
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = pinInput.trim();
@@ -386,6 +667,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
       }
       try {
         window.sessionStorage.setItem(SESSION_PIN_KEY, cleaned);
+        window.sessionStorage.setItem(SESSION_RIDER_PIN_KEY, cleaned);
       } catch {
         // Ignore
       }
@@ -399,6 +681,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
       setLoading(true);
       await listOrders(cleaned);
       window.sessionStorage.setItem(SESSION_PIN_KEY, cleaned);
+      window.sessionStorage.setItem(SESSION_RIDER_PIN_KEY, cleaned);
       setActivePin(cleaned);
       setUnlocked(true);
       playKitchenBell();
@@ -409,10 +692,19 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
     }
   };
 
-  const handleAdvanceStatus = async (order: KitchenOrder, next: OrderStatus) => {
+  const handleAdvanceStatus = async (
+    order: KitchenOrder,
+    next: OrderStatus,
+    extra?: {
+      riderName?: string;
+      riderPhone?: string;
+      riderProgress?: number;
+      riderCheckpoint?: string;
+    },
+  ) => {
     setBusyId(order.id);
     try {
-      await updateOrderStatus(order.id, next, activePin);
+      await updateOrderStatus(order.id, next, activePin, extra);
       await fetchOrders(activePin);
     } finally {
       setBusyId(null);
@@ -420,18 +712,60 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
   };
 
   const handleSendSampleOrder = async () => {
-    const sampleTable = String(Math.floor(Math.random() * 10) + 1);
+    const sampleAddresses = [
+      {
+        customer: "Carla Mendoza",
+        phone: "0917 555 0194",
+        zoneId: "mahogany-mendez",
+        zone: "Mahogany / Mendez Crossing / Sky Ranch",
+        address: "Wind Residences Tower 3 Unit 1408, Aguinaldo Hwy",
+        landmark: "Call upon arrival at Tower 3 Lobby",
+        lat: 14.1038,
+        lng: 120.9462,
+        fee: 69,
+        eta: "25–35 min",
+        payment: "GCash" as const,
+        paymentRef: "GC-9014823751",
+      },
+      {
+        customer: "Marco Villanueva",
+        phone: "0918 442 8821",
+        zoneId: "twin-lakes-alfonso",
+        zone: "Twin Lakes / Splendido / Alfonso",
+        address: "Twin Lakes Domaine Le Jardin, Lot 14",
+        landmark: "Gate 2 guardhouse",
+        lat: 14.0725,
+        lng: 120.8691,
+        fee: 95,
+        eta: "30–45 min",
+        payment: "QRPh" as const,
+        paymentRef: "QRPH-88294103",
+      },
+    ];
+    const pick = sampleAddresses[Math.floor(Math.random() * sampleAddresses.length)];
+    const subtotal = 1398;
     await createOrder({
-      orderType: "Dine-In",
-      tableNumber: sampleTable,
-      customer: `Table #${sampleTable}`,
+      orderType: "Delivery",
+      customer: pick.customer,
+      phone: pick.phone,
+      deliveryZoneId: pick.zoneId,
+      deliveryZone: pick.zone,
+      deliveryAddress: pick.address,
+      deliveryLandmark: pick.landmark,
+      deliveryLat: pick.lat,
+      deliveryLng: pick.lng,
+      deliveryEta: pick.eta,
+      deliveryFee: pick.fee,
+      total: subtotal + pick.fee,
+      paymentMethod: pick.payment,
+      paymentRef: pick.paymentRef,
+      scheduledFor: "ASAP (Fastest)",
       notes: "Extra batwan broth & sili on the side",
       items: [
-        { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Signature Sharing Bowl" },
-        { name: "Chicken Inasal", qty: 2, price: 366, meta: "Pecho · Garlic Java Rice" },
-        { name: "Cucumber Lemonade", qty: 2, price: 145, meta: "Pitcher / Cold" },
+        { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
+        { name: "Bacolod Chicken Inasal", qty: 2, price: 366, meta: "Paa · Garlic Rice" },
       ],
-      subtotal: 1688,
+      subtotal,
     });
     await fetchOrders(activePin);
   };
@@ -443,6 +777,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
       accepted: 0,
       preparing: 0,
       ready: 0,
+      out_for_delivery: 0,
       completed: 0,
       cancelled: 0,
     };
@@ -452,7 +787,8 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
         o.status === "new" ||
         o.status === "accepted" ||
         o.status === "preparing" ||
-        o.status === "ready"
+        o.status === "ready" ||
+        o.status === "out_for_delivery"
       ) {
         map.active += 1;
       }
@@ -467,7 +803,8 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
           o.status === "new" ||
           o.status === "accepted" ||
           o.status === "preparing" ||
-          o.status === "ready",
+          o.status === "ready" ||
+          o.status === "out_for_delivery",
       );
     }
     return orders.filter((o) => o.status === filter);
@@ -530,14 +867,26 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={onExit}
-            className="mt-4 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-medium text-[#9BB0A1] transition hover:text-[#FAF6EC]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Return to Customer Website</span>
-          </button>
+          <div className="mt-4 flex flex-col gap-1.5">
+            {onOpenRider && (
+              <button
+                type="button"
+                onClick={onOpenRider}
+                className="flex w-full items-center justify-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+              >
+                <Bike className="h-3.5 w-3.5" />
+                <span>Switch to Delivery Rider App</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onExit("home")}
+              className="flex w-full items-center justify-center gap-1.5 py-2 text-xs font-medium text-[#9BB0A1] transition hover:text-[#FAF6EC]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Return to Customer Website</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -546,16 +895,16 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
   return (
     <div className="min-h-screen bg-[#061009] text-[#FAF6EC]">
       {/* Top Staff Header — Slim 2-Row Mobile KDS Bar & Full Desktop Staff Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#DFB96F]/20 bg-[#08130B]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#DFB96F]/20 bg-[#08130B]/95 backdrop-blur-md">
         <div className="mx-auto max-w-7xl px-3 py-2.5 sm:px-6 sm:py-3">
           {/* Desktop & Mobile Row 1 */}
           <div className="flex items-center justify-between gap-2 lg:flex-wrap lg:gap-3">
             {/* Brand + Live Status */}
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              {/* Mobile Compact Back-to-Menu Icon */}
+              {/* Mobile Compact Back-to-Menu Button */}
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => onExit("menu")}
                 aria-label="Back to Customer Menu"
                 title="Back to Customer Menu"
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DFB96F]/30 bg-[#0D1C11] text-[#DFB96F] transition hover:bg-[#DFB96F]/15 lg:hidden"
@@ -607,7 +956,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                   <span>{IS_CLOUD_API_ENABLED ? "Cloud Live" : "Local Live Sync"}</span>
                 </p>
                 <p className="hidden text-[11px] text-[#9BB0A1] lg:block">
-                  Km. 64 Tagaytay Counter · Real-time ticket queue &amp; table QR studio
+                  Km. 64 Tagaytay Counter · Online orders, rider dispatch &amp; table reservations
                 </p>
               </div>
             </div>
@@ -655,16 +1004,6 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                   <BellOff className="h-3.5 w-3.5" />
                 )}
               </button>
-
-              <button
-                type="button"
-                onClick={playKitchenBell}
-                aria-label="Test kitchen bell"
-                title="Test kitchen bell"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[#FAF6EC] transition hover:bg-white/10"
-              >
-                <Volume2 className="h-3.5 w-3.5 text-[#DFB96F]" />
-              </button>
             </div>
 
             {/* Desktop Full Control Strip */}
@@ -673,7 +1012,8 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
               <div className="inline-flex rounded-full border border-white/10 bg-[#0D1C11] p-1">
                 <button
                   type="button"
-                  onClick={() => setTab("orders")}
+                  onClick={() => navigateTab("orders")}
+                  aria-current={tab === "orders" ? "page" : undefined}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     tab === "orders"
                       ? "bg-[#DFB96F] text-[#08130B]"
@@ -690,7 +1030,36 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTab("qr")}
+                  onClick={() => navigateTab("reservations")}
+                  aria-current={tab === "reservations" ? "page" : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    tab === "reservations"
+                      ? "bg-[#DFB96F] text-[#08130B]"
+                      : "text-[#B7C7BD] hover:text-white"
+                  }`}
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Reservations</span>
+                  {reservationCounts.pending > 0 ? (
+                    <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
+                      {reservationCounts.pending}
+                    </span>
+                  ) : reservationCounts.active > 0 ? (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                        tab === "reservations"
+                          ? "bg-[#08130B]/15 text-[#08130B]"
+                          : "bg-white/12 text-[#FAF6EC]"
+                      }`}
+                    >
+                      {reservationCounts.active}
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTab("qr")}
+                  aria-current={tab === "qr" ? "page" : undefined}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     tab === "qr"
                       ? "bg-[#DFB96F] text-[#08130B]"
@@ -698,7 +1067,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                   }`}
                 >
                   <QrCode className="h-3.5 w-3.5" />
-                  <span>Table QR Codes</span>
+                  <span>Table QR</span>
                 </button>
               </div>
 
@@ -723,7 +1092,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                 ))}
               </div>
 
-              {/* Bell Sound Controls */}
+              {/* Bell Sound Toggle (chimes when turned ON) */}
               <button
                 type="button"
                 onClick={() => {
@@ -745,17 +1114,20 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                 <span>{soundEnabled ? "Chime ON" : "Muted"}</span>
               </button>
 
-              <button
-                type="button"
-                onClick={playKitchenBell}
-                className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#FAF6EC] transition hover:bg-white/10"
-              >
-                Test Bell
-              </button>
+              {onOpenRider && (
+                <button
+                  type="button"
+                  onClick={onOpenRider}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                >
+                  <Bike className="h-3.5 w-3.5" />
+                  <span>Rider App</span>
+                </button>
+              )}
 
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => onExit("menu")}
                 className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/30 px-3 py-1.5 text-xs font-semibold text-[#DFB96F] transition hover:bg-[#DFB96F]/10"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -764,22 +1136,27 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
             </div>
           </div>
 
-          {/* Mobile Row 2: Full-Width 2-Segment Switcher (Orders | Table QR Codes) */}
-          <div className="mt-2 grid grid-cols-2 rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden">
+          {/* Mobile Row 2: Full-Width Labeled Navigation Bar (Orders | Bookings | QR | Rider) */}
+          <div
+            className={`mt-2 grid rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden ${
+              onOpenRider ? "grid-cols-4" : "grid-cols-3"
+            }`}
+          >
             <button
               type="button"
-              onClick={() => setTab("orders")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition ${
+              onClick={() => navigateTab("orders")}
+              aria-current={tab === "orders" ? "page" : undefined}
+              className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold transition ${
                 tab === "orders"
                   ? "bg-[#DFB96F] text-[#08130B]"
                   : "text-[#B7C7BD] hover:text-white"
               }`}
             >
-              <UtensilsCrossed className="h-3.5 w-3.5" />
+              <UtensilsCrossed className="h-3.5 w-3.5 shrink-0" />
               <span>Orders</span>
               {counts.active > 0 && (
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
+                  className={`rounded-full px-1 py-0.2 text-[9.5px] tabular-nums ${
                     counts.new > 0
                       ? "bg-red-600 text-white"
                       : tab === "orders"
@@ -793,19 +1170,85 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
             </button>
             <button
               type="button"
-              onClick={() => setTab("qr")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition ${
+              onClick={() => navigateTab("reservations")}
+              aria-current={tab === "reservations" ? "page" : undefined}
+              className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold transition ${
+                tab === "reservations"
+                  ? "bg-[#DFB96F] text-[#08130B]"
+                  : "text-[#B7C7BD] hover:text-white"
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span>Bookings</span>
+              {reservationCounts.active > 0 && (
+                <span
+                  className={`rounded-full px-1 py-0.2 text-[9.5px] tabular-nums ${
+                    reservationCounts.pending > 0
+                      ? "bg-red-600 text-white"
+                      : tab === "reservations"
+                        ? "bg-[#08130B]/15 text-[#08130B]"
+                        : "bg-white/12 text-[#FAF6EC]"
+                  }`}
+                >
+                  {reservationCounts.pending > 0
+                    ? reservationCounts.pending
+                    : reservationCounts.active}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTab("qr")}
+              aria-current={tab === "qr" ? "page" : undefined}
+              className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold transition ${
                 tab === "qr"
                   ? "bg-[#DFB96F] text-[#08130B]"
                   : "text-[#B7C7BD] hover:text-white"
               }`}
             >
-              <QrCode className="h-3.5 w-3.5" />
-              <span>Table QR Codes</span>
+              <QrCode className="h-3.5 w-3.5 shrink-0" />
+              <span>QR</span>
             </button>
+            {onOpenRider && (
+              <button
+                type="button"
+                onClick={onOpenRider}
+                className="inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold text-emerald-300 transition hover:bg-emerald-500/15"
+              >
+                <Bike className="h-3.5 w-3.5 shrink-0" />
+                <span>Rider</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
+
+      {/* Incoming New Table Reservation Alert Banner */}
+      {flashNewReservation && (
+        <div className="border-b border-emerald-400/40 bg-emerald-950 px-4 py-2.5 text-emerald-50">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <span className="inline-flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-[#DFB96F]" />
+              <span>
+                NEW TABLE BOOKING #{flashNewReservation.bookingCode} ·{" "}
+                {flashNewReservation.guestName} · {flashNewReservation.partySize} ·{" "}
+                {formatReservationDate(flashNewReservation.visitDate)} ({flashNewReservation.timeSlot})
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                navigateTab("reservations");
+                setReservationFilter("active");
+                setFlashNewReservation(null);
+              }}
+              className="rounded-full bg-[#DFB96F] px-3 py-1 text-[11px] font-extrabold text-[#08130B]"
+            >
+              View Booking
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Incoming New Order Alert Banner */}
       {flashNewOrder && (
@@ -816,13 +1259,13 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
               <span>
                 NEW ORDER #{String(flashNewOrder.orderNumber).padStart(4, "0")} ·{" "}
                 {flashNewOrder.customer || flashNewOrder.orderType} ·{" "}
-                {formatPeso(flashNewOrder.subtotal)}
+                {formatPeso(getOrderGrandTotal(flashNewOrder))}
               </span>
             </span>
             <button
               type="button"
               onClick={() => {
-                setTab("orders");
+                navigateTab("orders");
                 setFilter("active");
                 setFlashNewOrder(null);
               }}
@@ -874,6 +1317,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                       { key: "accepted", label: "Accepted", short: "Accepted" },
                       { key: "preparing", label: "Preparing", short: "Preparing" },
                       { key: "ready", label: "Ready", short: "Ready" },
+                      { key: "out_for_delivery", label: "On Delivery", short: "Rider" },
                       { key: "completed", label: "Completed", short: "Done" },
                     ] as const
                   ).map((item) => {
@@ -933,15 +1377,17 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                     <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
                     <span>Refresh</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleSendSampleOrder()}
-                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#DFB96F]/40 bg-[#DFB96F]/10 px-3 py-1.5 text-[11.5px] font-bold text-[#DFB96F] transition hover:bg-[#DFB96F]/20 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span className="sm:hidden">Test Ticket</span>
-                    <span className="hidden sm:inline">Send Test Ticket</span>
-                  </button>
+                  {visibleOrders.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSendSampleOrder()}
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#DFB96F]/40 bg-[#DFB96F]/10 px-3 py-1.5 text-[11.5px] font-bold text-[#DFB96F] transition hover:bg-[#DFB96F]/20 sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-xs"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span className="sm:hidden">Test Ticket</span>
+                      <span className="hidden sm:inline">Send Test Ticket</span>
+                    </button>
+                  )}
                 </div>
                 {!IS_CLOUD_API_ENABLED && counts.completed > 0 && (
                   <button
@@ -968,17 +1414,8 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                   Kitchen Queue is Clear
                 </h2>
                 <p className="mt-1.5 max-w-md text-sm text-[#9BB0A1]">
-                  Keep this tablet open at the counter. When a customer places an order from the
-                  menu or a Table QR code (e.g.{" "}
-                  <a
-                    href="?table=5"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-[#DFB96F] underline underline-offset-2"
-                  >
-                    ?table=5
-                  </a>
-                  ), it will chime and appear here instantly.
+                  Keep this console open at the counter. When a customer places an online
+                  delivery or pick-up order from the menu, it chimes and appears here instantly.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   <button
@@ -989,15 +1426,14 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                     <Plus className="h-3.5 w-3.5" />
                     <span>Send Test Order Ticket</span>
                   </button>
-                  <a
-                    href="?table=5"
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => onExit("menu")}
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-xs font-semibold text-[#FAF6EC] transition hover:bg-white/10"
                   >
-                    <span>Open Customer Tab (Table #5)</span>
+                    <span>Open Online Menu</span>
                     <ExternalLink className="h-3.5 w-3.5 text-[#DFB96F]" />
-                  </a>
+                  </button>
                 </div>
               </div>
             ) : (
@@ -1006,9 +1442,13 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                   const ageMins = Math.floor(
                     (nowMs - new Date(order.createdAt).getTime()) / 60_000,
                   );
+                  const isDelivery = order.orderType === "Delivery";
                   const isNew = order.status === "new";
                   const isReady = order.status === "ready";
+                  const isOnDelivery = order.status === "out_for_delivery";
                   const isBusy = busyId === order.id;
+                  const statusMeta = getOrderStatusDisplay(order);
+                  const grandTotal = getOrderGrandTotal(order);
 
                   return (
                     <article
@@ -1016,7 +1456,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                       className={`flex flex-col overflow-hidden rounded-3xl bg-[#FAF6EC] text-[#1D231E] shadow-xl transition ${
                         isNew
                           ? "ring-2 ring-[#DFB96F] shadow-[0_0_32px_-6px_rgba(223,185,111,0.45)]"
-                          : isReady
+                          : isReady || isOnDelivery
                             ? "ring-2 ring-emerald-500/70"
                             : "ring-1 ring-[#DFB96F]/25"
                       }`}
@@ -1026,25 +1466,37 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                         className={`flex items-center justify-between px-4 py-3 ${
                           isNew
                             ? "bg-[#0D1C11] text-[#FAF6EC]"
-                            : isReady
+                            : isReady || isOnDelivery
                               ? "bg-emerald-950 text-emerald-50"
                               : "bg-[#152517] text-[#FAF6EC]"
                         }`}
                       >
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-mono text-lg font-extrabold tracking-tight text-[#DFB96F]">
                               #{String(order.orderNumber).padStart(4, "0")}
                             </span>
-                            <span className="rounded-full bg-white/12 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FAF6EC]">
-                              {order.orderType}
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                isDelivery
+                                  ? "bg-[#DFB96F]/20 text-[#DFB96F] ring-1 ring-[#DFB96F]/45"
+                                  : "bg-white/12 text-[#FAF6EC]"
+                              }`}
+                            >
+                              {isDelivery && <Bike className="h-3 w-3" />}
+                              <span>{order.orderType}</span>
                             </span>
+                            {order.paymentMethod && (
+                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-200 ring-1 ring-emerald-400/35">
+                                Paid · {getPaymentMethodLabel(order.paymentMethod)}
+                              </span>
+                            )}
                           </div>
                           <p className="mt-0.5 text-xs font-semibold text-[#D5E1D8]">
                             {order.customer ||
                               (order.tableNumber
                                 ? `Table #${order.tableNumber}`
-                                : "Walk-in Guest")}
+                                : "Online Guest")}
                           </p>
                         </div>
 
@@ -1053,18 +1505,19 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                               isNew
                                 ? "animate-pulse bg-[#DFB96F] text-[#08130B]"
-                                : isReady
+                                : isReady || isOnDelivery
                                   ? "bg-emerald-400 text-emerald-950"
                                   : "bg-white/12 text-[#FAF6EC]"
                             }`}
                           >
-                            {ORDER_STATUS_META[order.status].label}
+                            {statusMeta.label}
                           </span>
                           <p
                             className={`mt-1 flex items-center justify-end gap-1 text-[11px] font-semibold ${
                               ageMins >= 15 &&
                               order.status !== "completed" &&
-                              order.status !== "ready"
+                              order.status !== "ready" &&
+                              order.status !== "out_for_delivery"
                                 ? "text-red-300"
                                 : "text-[#9BB0A1]"
                             }`}
@@ -1074,6 +1527,75 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                           </p>
                         </div>
                       </div>
+
+                      {/* Delivery Dispatch Info Box (for Online Delivery / Phone Orders) */}
+                      {(isDelivery || order.phone || order.scheduledFor) && (
+                        <div className="space-y-1 border-b border-[#0D1C11]/12 bg-[#EFE6D2]/80 px-4 py-2.5 text-[11.5px] text-[#1D231E]">
+                          {order.deliveryAddress && (
+                            <p className="flex items-start gap-1.5 font-semibold text-[#08130B]">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8A5316]" />
+                              <span>
+                                {order.deliveryAddress}
+                                {order.deliveryZone ? (
+                                  <span className="block text-[10.5px] font-medium text-[#4B5E50]">
+                                    {order.deliveryZone}
+                                    {order.deliveryLandmark
+                                      ? ` · Landmark: ${order.deliveryLandmark}`
+                                      : ""}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+                            {order.phone && (
+                              <a
+                                href={`tel:${order.phone.replace(/\s+/g, "")}`}
+                                className="inline-flex items-center gap-1 font-bold text-[#0D1C11] underline decoration-[#C29645] underline-offset-2"
+                              >
+                                <Phone className="h-3 w-3 text-[#8A5316]" />
+                                <span>{order.phone}</span>
+                              </a>
+                            )}
+                            {order.scheduledFor && (
+                              <span className="rounded-full bg-[#0D1C11]/10 px-2 py-0.5 text-[10px] font-bold text-[#0D1C11]">
+                                {order.scheduledFor}
+                              </span>
+                            )}
+                          </div>
+                          {order.paymentRef && (
+                            <p className="text-[10.5px] font-semibold text-emerald-900">
+                              Payment Ref:{" "}
+                              <strong className="font-mono">#{order.paymentRef}</strong>
+                            </p>
+                          )}
+                          {order.riderName && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10.5px]">
+                              <span className="inline-flex items-center gap-1 font-bold text-emerald-800">
+                                <Bike className="h-3.5 w-3.5 shrink-0" />
+                                <span>
+                                  {order.riderName}
+                                  {typeof order.riderProgress === "number" && isOnDelivery
+                                    ? ` · ${order.riderProgress}%`
+                                    : ""}
+                                  {isOnDelivery && order.riderCheckpoint
+                                    ? ` · ${order.riderCheckpoint}`
+                                    : ""}
+                                </span>
+                              </span>
+                              {isDelivery && isOnDelivery && onOpenRider && (
+                                <button
+                                  type="button"
+                                  onClick={onOpenRider}
+                                  className="font-bold text-[#0D1C11] underline decoration-[#C29645] underline-offset-2 hover:text-[#8A5316]"
+                                >
+                                  Rider App →
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* Items List */}
                       <div className="flex-1 space-y-2.5 p-4">
@@ -1115,13 +1637,34 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
 
                       {/* Subtotal + Action Footer */}
                       <div className="space-y-2.5 border-t border-[#0D1C11]/12 bg-[#F2EADA] px-4 py-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B5E50]">
-                            Total (VAT Inc.)
-                          </span>
-                          <span className="font-serif text-xl font-bold text-[#08130B]">
-                            {formatPeso(order.subtotal)}
-                          </span>
+                        <div className="space-y-0.5">
+                          {(isDelivery || (order.discountAmount || 0) > 0) && (
+                            <div className="flex items-center justify-between text-[11px] text-[#4B5E50]">
+                              <span>
+                                Food {formatPeso(order.subtotal)}
+                                {isDelivery
+                                  ? ` · Delivery ${
+                                      order.deliveryFee
+                                        ? formatPeso(order.deliveryFee)
+                                        : "FREE"
+                                    }`
+                                  : ""}
+                                {(order.discountAmount || 0) > 0
+                                  ? ` · ${order.promoCode || "Promo"} -${formatPeso(
+                                      order.discountAmount || 0,
+                                    )}`
+                                  : ""}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B5E50]">
+                              Total (VAT Inc.)
+                            </span>
+                            <span className="font-serif text-xl font-bold text-[#08130B]">
+                              {formatPeso(grandTotal)}
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -1168,11 +1711,66 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
                             >
                               <Bell className="h-4 w-4" />
-                              <span>Mark Ready to Serve</span>
+                              <span>
+                                {isDelivery
+                                  ? "Packed · Ready for Rider"
+                                  : order.orderType === "Pickup"
+                                    ? "Packed · Ready for Pick-up"
+                                    : "Mark Ready to Serve"}
+                              </span>
                             </button>
                           )}
 
-                          {order.status === "ready" && (
+                          {order.status === "ready" && isDelivery && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void handleAdvanceStatus(order, "out_for_delivery", {
+                                  riderName: "Kuya Mark (PIYO Rider)",
+                                  riderPhone: "0917 812 4401",
+                                  riderProgress: 15,
+                                  riderCheckpoint: "Departed PIYO Km. 64",
+                                })
+                              }
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0D1C11] px-4 py-2.5 text-xs font-bold text-[#DFB96F] transition hover:bg-[#152517] disabled:opacity-50"
+                            >
+                              <Bike className="h-4 w-4" />
+                              <span>Dispatch Rider</span>
+                            </button>
+                          )}
+
+                          {order.status === "ready" && !isDelivery && (
+                            <>
+                              {order.orderType === "Pickup" && order.phone && (
+                                <a
+                                  href={`sms:${order.phone.replace(/\s+/g, "")}?body=${encodeURIComponent(
+                                    `Hello ${order.customer || "Guest"}! Your PIYO Pick-up Order #${String(order.orderNumber).padStart(4, "0")} is freshly packed and ready at our Km. 64 Tagaytay counter. See you shortly!`,
+                                  )}`}
+                                  className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-700/30 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
+                                  title="Text customer that pickup order is ready"
+                                >
+                                  <MessageSquare className="h-3.5 w-3.5" />
+                                  <span>Text Ready</span>
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleAdvanceStatus(order, "completed")}
+                                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2.5 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B] disabled:opacity-50"
+                              >
+                                <Check className="h-4 w-4" />
+                                <span>
+                                  {order.orderType === "Pickup"
+                                    ? "Picked Up · Complete"
+                                    : "Served · Complete"}
+                                </span>
+                              </button>
+                            </>
+                          )}
+
+                          {order.status === "out_for_delivery" && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -1180,7 +1778,7 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2.5 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B] disabled:opacity-50"
                             >
                               <Check className="h-4 w-4" />
-                              <span>Served · Complete</span>
+                              <span>Mark Delivered</span>
                             </button>
                           )}
 
@@ -1194,6 +1792,490 @@ export function KitchenDashboard({ onExit }: { onExit: () => void }) {
                             <span>Print ({paperMm}mm)</span>
                           </button>
                         </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : tab === "reservations" ? (
+          <div className="space-y-4 sm:space-y-5">
+            {/* Reservations Filter & Action Strip */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar lg:flex-wrap lg:gap-2">
+                {(
+                  [
+                    { key: "active", label: "Active Bookings" },
+                    { key: "pending", label: "Pending" },
+                    { key: "confirmed", label: "Confirmed" },
+                    { key: "seated", label: "Seated" },
+                    { key: "completed", label: "Completed" },
+                    { key: "cancelled", label: "Cancelled" },
+                  ] as const
+                ).map((item) => {
+                  const isSelected = reservationFilter === item.key;
+                  const count = reservationCounts[item.key];
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setReservationFilter(item.key)}
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                        isSelected
+                          ? "bg-[#DFB96F] text-[#08130B]"
+                          : "border border-white/10 bg-[#0D1C11] text-[#CDD9D0] hover:border-[#DFB96F]/40"
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                          isSelected
+                            ? "bg-[#08130B]/15 text-[#08130B]"
+                            : "bg-white/10 text-[#FAF6EC]"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void fetchReservations()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0D1C11] px-3 py-1.5 text-xs font-semibold text-[#FAF6EC] transition hover:bg-[#152517]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Refresh</span>
+                </button>
+                {visibleReservations.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateSampleReservation()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/40 bg-[#DFB96F]/10 px-3.5 py-1.5 text-xs font-bold text-[#DFB96F] transition hover:bg-[#DFB96F]/20"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Test Booking</span>
+                  </button>
+                )}
+                {(reservationCounts.completed > 0 ||
+                  reservationCounts.cancelled > 0) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await clearFinishedReservations();
+                      await fetchReservations();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#9BB0A1] transition hover:text-white"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Clear Done</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {visibleReservations.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-[#DFB96F]/25 bg-[#0D1C11]/70 px-6 py-14 text-center">
+                <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-[#DFB96F]/25 bg-[#061009] text-[#DFB96F]">
+                  <Calendar className="h-5 w-5" />
+                </div>
+                <h3 className="font-serif text-xl font-semibold text-[#FAF6EC]">
+                  No table reservations in this view
+                </h3>
+                <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#9BB0A1]">
+                  Whenever a guest submits the{" "}
+                  <strong className="text-[#DFB96F]">Book a Table</strong> form on
+                  your website, it rings automatically and appears right here so
+                  you can confirm, assign a table, and message the guest.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateSampleReservation()}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Create Sample Table Booking</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {visibleReservations.map((res) => {
+                  const statusMeta = getReservationStatusDisplay(res.status);
+                  const draftTable =
+                    tableAssignDrafts[res.id] ?? res.assignedTable ?? "";
+                  const isBusy = resBusyId === res.id;
+                  const notifyKind: "confirmed" | "cancelled" =
+                    res.status === "cancelled" ? "cancelled" : "confirmed";
+                  const confirmSmsHref = buildOwnerSmsHref(
+                    res,
+                    notifyKind,
+                    draftTable,
+                  );
+                  const confirmEmailHref = buildOwnerEmailHref(
+                    res,
+                    notifyKind,
+                    draftTable,
+                  );
+                  const isCopied = copiedResId === res.id;
+
+                  return (
+                    <article
+                      key={res.id}
+                      className="flex flex-col justify-between overflow-hidden rounded-3xl border border-white/[0.09] bg-[#0B160F] text-[#FAF6EC] shadow-xl"
+                    >
+                      <div>
+                        {/* Card Top Header */}
+                        <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0E1D14] px-4 py-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-sm font-bold text-[#DFB96F]">
+                                #{res.bookingCode}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${statusMeta.badgeClass}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#8EA395]">
+                              Booked {formatElapsed(res.createdAt, nowMs)}
+                            </p>
+                          </div>
+                          {res.assignedTable && (
+                            <span className="shrink-0 rounded-xl border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-1 text-[11px] font-bold text-[#DFB96F]">
+                              {res.assignedTable}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="space-y-3 p-4 text-xs">
+                          {/* Guest Name + Quick Call/Email */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h3 className="truncate font-serif text-lg font-semibold text-[#FAF6EC]">
+                                {res.guestName}
+                              </h3>
+                              <p className="font-mono text-[11.5px] text-[#DFB96F]">
+                                {res.phone}
+                              </p>
+                              {res.email && (
+                                <p className="truncate text-[10.5px] text-[#8EA395]">
+                                  {res.email}
+                                </p>
+                              )}
+                            </div>
+                            {res.phone && (
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <a
+                                  href={`tel:${res.phone.replace(/\s+/g, "")}`}
+                                  title="Call Guest"
+                                  className="inline-flex h-8 items-center gap-1 rounded-full border border-white/[0.1] bg-[#07100A] px-2.5 text-[11px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/45"
+                                >
+                                  <Phone className="h-3 w-3 text-[#DFB96F]" />
+                                  <span>Call</span>
+                                </a>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Structured Booking Details */}
+                          <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-white/[0.07] bg-[#07100A] p-3">
+                            <div>
+                              <span className="block text-[9.5px] font-bold uppercase tracking-wider text-[#8EA395]">
+                                Date of Visit
+                              </span>
+                              <span className="mt-0.5 block font-semibold text-[#FAF6EC]">
+                                {formatReservationDate(res.visitDate)}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block text-[9.5px] font-bold uppercase tracking-wider text-[#8EA395]">
+                                Time Slot
+                              </span>
+                              <span className="mt-0.5 block font-semibold text-[#FAF6EC]">
+                                {res.timeSlot}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block text-[9.5px] font-bold uppercase tracking-wider text-[#8EA395]">
+                                Party Size
+                              </span>
+                              <span className="mt-0.5 inline-flex items-center gap-1 font-semibold text-[#FAF6EC]">
+                                <Users className="h-3 w-3 text-[#DFB96F]" />
+                                {res.partySize}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block text-[9.5px] font-bold uppercase tracking-wider text-[#8EA395]">
+                                Occasion
+                              </span>
+                              <span className="mt-0.5 inline-flex items-center gap-1 font-semibold text-[#FAF6EC]">
+                                <Sparkles className="h-3 w-3 text-[#DFB96F]" />
+                                {res.occasion}
+                              </span>
+                            </div>
+                          </div>
+
+                          {res.notes && (
+                            <p className="rounded-xl border border-[#DFB96F]/22 bg-[#DFB96F]/[0.07] px-3 py-2 text-[11.5px] text-[#E5ECE7]">
+                              <strong className="text-[#DFB96F]">Notes:</strong>{" "}
+                              {res.notes}
+                            </p>
+                          )}
+
+                          {/* Assign Table Input (Active Bookings Only) */}
+                          {(res.status === "pending" ||
+                            res.status === "confirmed") && (
+                            <div>
+                              <label className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-[#8EA395]">
+                                Assign Table / Area (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                value={draftTable}
+                                onChange={(e) =>
+                                  setTableAssignDrafts((prev) => ({
+                                    ...prev,
+                                    [res.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="e.g. Table 4, Veranda 2, VIP Room"
+                                className="w-full rounded-xl border border-white/[0.1] bg-[#07100A] px-3 py-2 text-xs text-[#FAF6EC] placeholder-[#5F7466] focus:border-[#DFB96F]/60 focus:outline-none"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Owner Workflow Action Bar */}
+                      <div className="border-t border-white/[0.07] px-4 py-3">
+                        {res.status === "pending" && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void handleUpdateReservation(res, "confirmed")
+                              }
+                              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#08130B] transition hover:bg-[#E7C88B] disabled:opacity-50"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>Confirm Table</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void handleUpdateReservation(res, "cancelled")
+                              }
+                              className="inline-flex items-center justify-center gap-1 rounded-full border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>Decline</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {res.status === "confirmed" && (
+                          <div className="space-y-2.5">
+                            {/* Off-Website Guest Confirmation Panel (SMS / Email / Copy for Messenger or Viber) */}
+                            {res.notifiedAt ? (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.09] px-3 py-2 text-[11px]">
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
+                                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                                  <span>
+                                    Notified via {res.notifiedVia || "SMS"} ·{" "}
+                                    {formatElapsed(res.notifiedAt, nowMs)}
+                                  </span>
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  {confirmSmsHref && (
+                                    <a
+                                      href={confirmSmsHref}
+                                      onClick={() =>
+                                        void handleMarkNotified(res.id, "SMS")
+                                      }
+                                      className="rounded-full border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20"
+                                    >
+                                      SMS
+                                    </a>
+                                  )}
+                                  {confirmEmailHref && (
+                                    <a
+                                      href={confirmEmailHref}
+                                      onClick={() =>
+                                        void handleMarkNotified(res.id, "Email")
+                                      }
+                                      className="rounded-full border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20"
+                                    >
+                                      Email
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleCopyGuestNotification(
+                                        res,
+                                        "confirmed",
+                                        draftTable,
+                                      )
+                                    }
+                                    className="rounded-full border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/20"
+                                  >
+                                    {isCopied ? "Copied!" : "Copy"}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-2 rounded-2xl border border-[#DFB96F]/40 bg-[#DFB96F]/[0.09] p-2.5">
+                                <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-[#DFB96F]">
+                                  <Send className="h-3 w-3" />
+                                  <span>Send Confirmation to Guest&apos;s Phone</span>
+                                </p>
+                                <div
+                                  className={`grid gap-1.5 ${
+                                    confirmEmailHref ? "grid-cols-3" : "grid-cols-2"
+                                  }`}
+                                >
+                                  {confirmSmsHref && (
+                                    <a
+                                      href={confirmSmsHref}
+                                      onClick={() =>
+                                        void handleMarkNotified(res.id, "SMS")
+                                      }
+                                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-[#DFB96F] px-2.5 text-[11px] font-extrabold text-[#08130B] transition hover:bg-[#E7C88B]"
+                                    >
+                                      <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                                      <span>Send SMS</span>
+                                    </a>
+                                  )}
+                                  {confirmEmailHref && (
+                                    <a
+                                      href={confirmEmailHref}
+                                      onClick={() =>
+                                        void handleMarkNotified(res.id, "Email")
+                                      }
+                                      className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-[#DFB96F]/35 bg-[#07100A] px-2.5 text-[11px] font-bold text-[#FAF6EC] transition hover:border-[#DFB96F]/65"
+                                    >
+                                      <Mail className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />
+                                      <span>Email</span>
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleCopyGuestNotification(
+                                        res,
+                                        "confirmed",
+                                        draftTable,
+                                      )
+                                    }
+                                    className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-white/15 bg-[#07100A] px-2.5 text-[11px] font-bold text-[#FAF6EC] transition hover:border-[#DFB96F]/55"
+                                  >
+                                    {isCopied ? (
+                                      <>
+                                        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                                        <span className="text-emerald-300">Copied</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />
+                                        <span>Copy Text</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleUpdateReservation(res, "seated")
+                                }
+                                className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#061009] transition hover:bg-emerald-400 disabled:opacity-50"
+                              >
+                                <Users className="h-3.5 w-3.5" />
+                                <span>Mark Seated</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleUpdateReservation(res, "cancelled")
+                                }
+                                className="inline-flex items-center justify-center gap-1 rounded-full border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-semibold text-[#9BB0A1] transition hover:text-rose-300 disabled:opacity-50"
+                              >
+                                <span>Cancel</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {res.status === "seated" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleUpdateReservation(res, "completed")
+                            }
+                            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#08130B] transition hover:bg-[#E7C88B] disabled:opacity-50"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Complete Visit</span>
+                          </button>
+                        )}
+
+                        {res.status === "cancelled" && (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <span className="text-[#8EA395]">
+                                {res.notifiedAt
+                                  ? `Guest notified via ${res.notifiedVia || "SMS"} · ${formatElapsed(res.notifiedAt, nowMs)}`
+                                  : `Declined · ${formatElapsed(res.updatedAt, nowMs)}`}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {confirmSmsHref && (
+                                  <a
+                                    href={confirmSmsHref}
+                                    onClick={() =>
+                                      void handleMarkNotified(res.id, "SMS")
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/12 px-2.5 py-1 text-[10.5px] font-bold text-rose-200 hover:bg-rose-500/25"
+                                  >
+                                    <MessageSquare className="h-3 w-3" />
+                                    <span>Text Reschedule</span>
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleCopyGuestNotification(
+                                      res,
+                                      "cancelled",
+                                      draftTable,
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2.5 py-1 text-[10.5px] font-semibold text-[#CDD9D0] hover:border-[#DFB96F]/45"
+                                >
+                                  <span>{isCopied ? "Copied" : "Copy"}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {res.status === "completed" && (
+                          <p className="text-center text-[11px] text-[#8EA395]">
+                            Visit completed · {formatElapsed(res.updatedAt, nowMs)}
+                          </p>
+                        )}
                       </div>
                     </article>
                   );

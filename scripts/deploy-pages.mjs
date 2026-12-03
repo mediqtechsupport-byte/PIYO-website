@@ -60,6 +60,14 @@ try {
     `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>PIYO Live Kitchen &amp; Cashier</title><meta http-equiv="refresh" content="0; url=../#kitchen" /><script>window.location.replace('../#kitchen');</script></head><body style="background:#061009;color:#FAF6EC;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0"><a href="../#kitchen" style="color:#DFB96F">Opening PIYO Live Kitchen…</a></body></html>`
   );
 
+  // Clean /rider/ entry URL redirecting to ../#rider so relative assets resolve properly on GitHub Pages
+  const riderDir = path.join(stageDir, 'rider');
+  fs.mkdirSync(riderDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(riderDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>PIYO Delivery Rider App</title><meta http-equiv="refresh" content="0; url=../#rider" /><script>window.location.replace('../#rider');</script></head><body style="background:#061009;color:#FAF6EC;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0"><a href="../#rider" style="color:#DFB96F">Opening PIYO Rider App…</a></body></html>`
+  );
+
   runGit(['init', '-b', 'gh-pages']);
   runGit(['config', 'core.autocrlf', 'false']);
   runGit(['config', 'core.fsync', 'none']);

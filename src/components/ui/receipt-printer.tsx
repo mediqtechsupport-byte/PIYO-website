@@ -47,6 +47,12 @@ export type ReceiptPrinterProps = {
   currency?: string;
   /** 0.1 = 10% (set to 0 for VAT-inclusive menu pricing) */
   taxRate?: number;
+  deliveryFee?: number;
+  discountAmount?: number;
+  promoCode?: string;
+  paymentMethod?: string;
+  deliveryAddress?: string;
+  phone?: string;
   orderNumber?: number;
   orderType?: string;
   customer?: string;
@@ -89,6 +95,12 @@ export function ReceiptPrinter({
   items = ITEMS,
   currency = "¥",
   taxRate = 0.1,
+  deliveryFee = 0,
+  discountAmount = 0,
+  promoCode,
+  paymentMethod,
+  deliveryAddress,
+  phone,
   orderNumber,
   orderType,
   customer,
@@ -291,6 +303,12 @@ export function ReceiptPrinter({
     total,
     tax,
     taxRate,
+    deliveryFee,
+    discountAmount,
+    promoCode,
+    paymentMethod,
+    deliveryAddress,
+    phone,
     orderType,
     customer,
     notes,
@@ -666,6 +684,12 @@ type PaperProps = {
   total: number;
   tax: number;
   taxRate: number;
+  deliveryFee?: number;
+  discountAmount?: number;
+  promoCode?: string;
+  paymentMethod?: string;
+  deliveryAddress?: string;
+  phone?: string;
   orderType?: string;
   customer?: string;
   notes?: string;
@@ -725,6 +749,12 @@ function Paper({
   total,
   tax,
   taxRate,
+  deliveryFee = 0,
+  discountAmount = 0,
+  promoCode,
+  paymentMethod,
+  deliveryAddress,
+  phone,
   orderType,
   customer,
   notes,
@@ -739,12 +769,19 @@ function Paper({
   total: number;
   tax: number;
   taxRate: number;
+  deliveryFee?: number;
+  discountAmount?: number;
+  promoCode?: string;
+  paymentMethod?: string;
+  deliveryAddress?: string;
+  phone?: string;
   orderType?: string;
   customer?: string;
   notes?: string;
   footerNote?: string;
 }) {
   const money = (n: number) => `${currency}${n.toLocaleString("en-US")}`;
+  const grandTotal = Math.max(0, total + tax + deliveryFee - discountAmount);
   const bars = Array.from(
     { length: 46 },
     (_, i) => ((receipt.order * (i + 7) * 31 + i * i) % 3) + 1,
@@ -776,8 +813,15 @@ function Paper({
           l={`Order #${String(receipt.order).padStart(4, "0")}`}
           r={orderType ? orderType.toUpperCase() : ""}
         />
-        <Row l={receipt.date} r="" />
+        <Row l={receipt.date} r={paymentMethod ? paymentMethod.toUpperCase() : ""} />
         {customer?.trim() && <Row l={`Guest: ${customer.trim()}`} r="" />}
+        {phone?.trim() && <Row l={`Tel: ${phone.trim()}`} r="" />}
+        {deliveryAddress?.trim() && (
+          <div className="truncate" style={{ fontSize: u(10) }}>
+            <span className="font-bold">To: </span>
+            {deliveryAddress.trim()}
+          </div>
+        )}
         <Rule />
         {items.map((it, idx) => (
           <div key={`${it.name}-${idx}`}>
@@ -797,13 +841,25 @@ function Paper({
         ))}
         <Rule />
         <Row l="Subtotal" r={money(total)} />
+        {orderType === "Delivery" && (
+          <Row
+            l="Delivery Fee"
+            r={deliveryFee > 0 ? money(deliveryFee) : "FREE"}
+          />
+        )}
+        {discountAmount > 0 && (
+          <Row
+            l={`Promo (${promoCode || "OFF"})`}
+            r={`-${money(discountAmount)}`}
+          />
+        )}
         {taxRate > 0 ? (
           <Row l={`Tax ${Math.round(taxRate * 100)}%`} r={money(tax)} />
         ) : (
           <Row l="Pricing" r="VAT Inclusive" />
         )}
         <div style={{ height: u(5) }} />
-        <Row l="Total" r={money(total + tax)} strong />
+        <Row l="Total" r={money(grandTotal)} strong />
         {notes?.trim() && (
           <>
             <Rule />

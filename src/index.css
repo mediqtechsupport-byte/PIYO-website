@@ -148,6 +148,12 @@ html {
   }
 }
 
+/* Disable landing-page scroll snapping & scroll-padding inside Staff views (/kitchen/ and /rider/) */
+html[data-staff-view="true"] {
+  scroll-snap-type: none !important;
+  scroll-padding-top: 0px !important;
+}
+
 /* Smooth GPU-composited Hero plate cross-fade (avoids animating drop-shadow filter on iOS/Linux) */
 .hero-plate-slide {
   transition-property: transform, opacity;
@@ -1019,6 +1025,13 @@ html {
 
 .piyo-page-fade {
   animation: piyo-backdrop-in 260ms ease-out both;
+}
+
+/* Custom Leaflet delivery & live rider pin reset (keeps menu map markers crisp) */
+.piyo-leaflet-pin,
+.piyo-leaflet-rider {
+  background: transparent !important;
+  border: none !important;
 }
 
 

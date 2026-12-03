@@ -9,12 +9,14 @@ import {
   Flame,
   Plus,
   Minus,
+  Search,
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
   Users,
+  X,
 } from 'lucide-react';
-import { MENU_CATEGORIES, MENU_ITEMS, RESTAURANT_INFO } from '../data/menuData';
+import { MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
 import { formatPeso } from '../utils/hours';
 import { SushiConveyorMenu } from './ui/sushi-conveyor-menu';
 import { useSectionReveal } from '../hooks/useSectionReveal';
@@ -130,8 +132,10 @@ export function RestaurantMenuBoard({
   const [boardRevealRef, boardRevealed] = useSectionReveal({ threshold: 0.04 });
   const lockedScrollRef = useRef(null);
   const catRailRef = useRef(null);
+  const portalSearchRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+  const [portalSearch, setPortalSearch] = useState('');
 
   const isLockedCategory = selectedCat !== 'bestsellers';
 
@@ -142,7 +146,7 @@ export function RestaurantMenuBoard({
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
   };
 
-  // Allow Escape key to exit the locked Full-Screen Category Portal cleanly (only when no drawer/modal sits above it)
+  // Allow Escape key to exit the locked Full-Screen Category Portal cleanly
   useEffect(() => {
     if (!isLockedCategory) return undefined;
     const onKey = (e) => {
@@ -162,22 +166,26 @@ export function RestaurantMenuBoard({
 
   // Reset locked-category scroll container to top & keep active category pill scrolled into view
   useEffect(() => {
-    if (!isLockedCategory) return;
+    if (!isLockedCategory) {
+      setPortalSearch('');
+      return undefined;
+    }
     if (lockedScrollRef.current) {
       lockedScrollRef.current.scrollTop = 0;
     }
     const raf = window.requestAnimationFrame(() => {
       const rail = catRailRef.current;
-      if (!rail) return;
-      const activeTab = rail.querySelector('[aria-selected="true"]');
-      if (activeTab && typeof activeTab.scrollIntoView === 'function') {
-        activeTab.scrollIntoView({
-          behavior: 'smooth',
-          inline: 'center',
-          block: 'nearest',
-        });
+      if (rail) {
+        const activeTab = rail.querySelector('[aria-selected="true"]');
+        if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+          activeTab.scrollIntoView({
+            behavior: 'smooth',
+            inline: 'center',
+            block: 'nearest',
+          });
+        }
+        syncCatRailArrows();
       }
-      syncCatRailArrows();
     });
     window.addEventListener('resize', syncCatRailArrows);
     return () => {
@@ -232,9 +240,21 @@ export function RestaurantMenuBoard({
   );
 
   const visibleItems = useMemo(() => {
+    const q = portalSearch.trim().toLowerCase();
+    if (q) {
+      return MENU_ITEMS.filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) ||
+          item.shortDesc.toLowerCase().includes(q) ||
+          item.fullDesc.toLowerCase().includes(q) ||
+          (item.badge && item.badge.toLowerCase().includes(q)) ||
+          (item.ingredients &&
+            item.ingredients.some((ing) => ing.toLowerCase().includes(q)))
+      );
+    }
     if (selectedCat === 'bestsellers') return MENU_ITEMS;
     return MENU_ITEMS.filter((item) => item.category === selectedCat);
-  }, [selectedCat]);
+  }, [selectedCat, portalSearch]);
 
   const activeCategoryMeta =
     MENU_CATEGORIES.find((c) => c.id === selectedCat) || MENU_CATEGORIES[0];
@@ -682,12 +702,12 @@ export function RestaurantMenuBoard({
           </div>
         </div>
 
-        {/* Sticky Category Navigation + Cart Bar (Desktop/Tablet) + Woven Banig Strip */}
+        {/* Sticky Category Navigation + Woven Banig Strip */}
         <div className="sticky top-[var(--nav-h,64px)] z-30 w-full shrink-0 shadow-[0_12px_28px_-14px_rgba(5,13,7,0.68)]">
-          <div className="hidden bg-[#EFE6D2]/96 py-2.5 backdrop-blur-md md:block">
-            <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
+          <div className="hidden bg-[#EFE6D2]/96 py-2.5 md:block">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-5 sm:px-8">
               <div
-                className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5 py-0.5"
+                className="flex min-w-0 flex-wrap items-center justify-center gap-1.5 py-0.5"
                 role="tablist"
                 aria-label="Filipino menu categories"
               >
@@ -711,23 +731,6 @@ export function RestaurantMenuBoard({
                   );
                 })}
               </div>
-
-              <button
-                type="button"
-                onClick={onOpenTray}
-                className={`inline-flex min-h-[34px] shrink-0 items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold shadow-sm transition ${
-                  trayCount > 0
-                    ? 'bg-[#DFB96F] text-[#08130B] ring-1 ring-[#0D1C11]/20 hover:bg-[#E7C88B]'
-                    : 'bg-[#0D1C11] text-[#F5EFE2] hover:bg-[#162719]'
-                }`}
-              >
-                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {trayCount > 0
-                    ? `Cart (${trayCount}) · ${formatPeso(trayTotal)}`
-                    : 'Cart'}
-                </span>
-              </button>
             </div>
           </div>
 
@@ -972,6 +975,35 @@ export function RestaurantMenuBoard({
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
+
+                {/* Clean Menu Search Input Inside Full-Screen Category Portal */}
+                <div className="mx-auto mt-2 max-w-xl sm:mt-2.5">
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7E5A30]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      ref={portalSearchRef}
+                      type="search"
+                      value={portalSearch}
+                      onChange={(e) => setPortalSearch(e.target.value)}
+                      placeholder="Search all 37 dishes (Cansi, Inasal, Pizza, Shakes...)"
+                      aria-label="Search PIYO online menu"
+                      className="h-8 w-full rounded-full border border-[#0D1C11]/20 bg-[#FAF6EC]/95 pl-8 pr-8 text-xs text-[#0D1C11] placeholder-[#6A7B6F] shadow-xs focus:border-[#0D1C11] focus:outline-none sm:h-9"
+                    />
+                    {portalSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setPortalSearch('')}
+                        aria-label="Clear search"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#5E7063] hover:bg-[#0D1C11]/10 hover:text-[#0D1C11]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1012,8 +1044,18 @@ export function RestaurantMenuBoard({
                   WebkitOverflowScrolling: 'touch',
                 }}
               >
-                <div key={selectedCat} className="piyo-page-fade">
-                  {activeCategoryMeta?.subtitle && (
+                <div key={`${selectedCat}-${portalSearch ? 'search' : 'cat'}`} className="piyo-page-fade">
+                  {portalSearch.trim() ? (
+                    <div className="mx-auto mb-5 flex max-w-2xl flex-col items-center px-5 text-center sm:mb-6 sm:px-8">
+                      <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#DFB96F]">
+                        Search Results · {visibleItems.length}{' '}
+                        {visibleItems.length === 1 ? 'Dish' : 'Dishes'} Found
+                      </p>
+                      <p className="mt-1 font-serif text-sm italic text-[#E7DEC9]/90">
+                        Matching &ldquo;{portalSearch.trim()}&rdquo; across all PIYO menu categories
+                      </p>
+                    </div>
+                  ) : activeCategoryMeta?.subtitle ? (
                     <div className="mx-auto mb-5 flex max-w-2xl flex-col items-center px-5 text-center sm:mb-6 sm:px-8">
                       <div className="flex items-center justify-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.22em] text-[#DFB96F]/85">
                         <span
@@ -1033,8 +1075,29 @@ export function RestaurantMenuBoard({
                         {activeCategoryMeta.subtitle}
                       </p>
                     </div>
+                  ) : null}
+
+                  {visibleItems.length > 0 ? (
+                    renderDishCards(visibleItems)
+                  ) : (
+                    <div className="mx-auto max-w-md px-5 py-10 text-center text-[#FAF6EC]">
+                      <div className="rounded-3xl border border-[#DFB96F]/25 bg-[#0D1C11]/90 p-6 shadow-xl">
+                        <p className="font-serif text-xl font-semibold">
+                          No dishes matched &ldquo;{portalSearch.trim()}&rdquo;
+                        </p>
+                        <p className="mt-1.5 text-xs text-[#B7C7BD]">
+                          Try searching for Cansi, Inasal, Bulalo, Crispy Pata, Pizza, or Mango.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setPortalSearch('')}
+                          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#DFB96F] px-5 py-2 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B]"
+                        >
+                          Clear Search
+                        </button>
+                      </div>
+                    </div>
                   )}
-                  {renderDishCards(visibleItems)}
                 </div>
               </div>
             </div>
