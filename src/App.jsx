@@ -417,13 +417,14 @@ export default function App() {
           }
         } else {
           pageStops.push({ id, sub: 0, y: startY });
-          // If a desktop section is noticeably taller than 1 viewport, add its clean bottom reading frame too
-          if (height > stageH + 140) {
+          // If a desktop section is taller than 1 viewport (e.g. shorter laptop screen or zoomed browser),
+          // add its clean bottom reading frame so the bottom of the section is never skipped or cut off
+          if (height > stageH + 36) {
             const endStop = Math.max(
               0,
               Math.min(maxScroll, Math.round(startY + height - stageH))
             );
-            if (endStop - startY > 120) {
+            if (endStop - startY > 32) {
               pageStops.push({ id, sub: 1, y: endStop });
             }
           }

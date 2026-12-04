@@ -177,7 +177,7 @@ export function HeritageAndReviews({
         </div>
 
         {/* Uniform Champagne-Gold Caption Strip */}
-        <div className="relative border-t border-[#DFB96F]/15 bg-gradient-to-b from-[#0E1E12] to-[#08130B] px-3.5 py-3 sm:px-4">
+        <div className="heritage-tile-caption relative border-t border-[#DFB96F]/15 bg-gradient-to-b from-[#0E1E12] to-[#08130B] px-3.5 py-3 sm:px-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#DFB96F]">
             {tile.eyebrow}
           </p>
@@ -341,13 +341,13 @@ export function HeritageAndReviews({
         <div data-page-stage="reviews" className="relative mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-14 2xl:px-8">
           {/* Header + Verified Tagaytay Diner Rating Summary Banner */}
           <div
-            className="piyo-reveal flex flex-col items-center text-center"
+            className="reviews-header piyo-reveal flex flex-col items-center text-center"
             data-revealed={reviewsRevealed ? 'true' : 'false'}
           >
             <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#DFB96F]">
               Verified Guest Notes · Tagaytay
             </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#FAF6EC] sm:text-4xl">
+            <h2 className="reviews-title mt-2 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#FAF6EC] sm:text-4xl">
               Loved by{' '}
               <span className="italic font-medium text-[#DFB96F]">
                 Tagaytay Diners
@@ -355,7 +355,7 @@ export function HeritageAndReviews({
             </h2>
 
             {/* Signature Obsidian & Champagne-Gold Rating Summary Crest */}
-            <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-[#DFB96F]/30 bg-gradient-to-r from-[#09150C]/95 via-[#102014]/95 to-[#09150C]/95 px-4 py-2.5 shadow-[0_18px_36px_-18px_rgba(0,0,0,0.7)] sm:rounded-full sm:px-6">
+            <div className="reviews-crest mt-4 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-[#DFB96F]/30 bg-gradient-to-r from-[#09150C]/95 via-[#102014]/95 to-[#09150C]/95 px-4 py-2.5 shadow-[0_18px_36px_-18px_rgba(0,0,0,0.7)] sm:rounded-full sm:px-6">
               <div className="flex items-center gap-2">
                 <span className="font-serif text-2xl font-bold leading-none text-[#DFB96F]">
                   {RESTAURANT_INFO.rating.score}
@@ -393,7 +393,7 @@ export function HeritageAndReviews({
           </div>
 
           {/* 3 Handcrafted Torn-Parchment Guest Notes with Subtle Organic Tilt & Deckled Bottom Edge */}
-          <div className="mt-11 grid grid-cols-1 items-stretch gap-10 md:grid-cols-3 md:gap-7">
+          <div className="reviews-grid mt-11 grid grid-cols-1 items-stretch gap-10 md:grid-cols-3 md:gap-7">
             {TESTIMONIALS.map((item, idx) => {
               const noteStyle = NOTE_STYLES[idx % NOTE_STYLES.length];
               const linkedDishId = REVIEW_DISH_LINKS[item.id];
@@ -411,7 +411,7 @@ export function HeritageAndReviews({
                   className="piyo-reveal-scale flex"
                 >
                   <article
-                    className={`group relative flex w-full flex-col transition-transform duration-300 ease-out will-change-transform ${noteStyle.cardTilt}`}
+                    className={`reviews-card group relative flex w-full flex-col transition-transform duration-300 ease-out will-change-transform ${noteStyle.cardTilt}`}
                   >
                     {/* Hand-Pinned Masking Tape Strip at Top Center */}
                     <span
@@ -420,7 +420,7 @@ export function HeritageAndReviews({
                     />
 
                     {/* Main Archival Parchment Body */}
-                    <div className="parchment-note relative flex flex-1 flex-col justify-between rounded-t-xl border-x border-t border-[#E0D2B4] px-5 pb-5 pt-7 text-[#222B23] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.68)] sm:px-6">
+                    <div className="reviews-note-body parchment-note relative flex flex-1 flex-col justify-between rounded-t-xl border-x border-t border-[#E0D2B4] px-5 pb-5 pt-7 text-[#222B23] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.68)] sm:px-6">
                       {/* Subtle Archival Inner Hairline Border */}
                       <div
                         aria-hidden="true"
@@ -446,7 +446,7 @@ export function HeritageAndReviews({
                         </div>
 
                         {item.highlightDish && (
-                          <div className="mt-2.5">
+                          <div className="reviews-dish-wrap mt-2.5">
                             {linkedDishId && onSelectDishById ? (
                               <button
                                 type="button"
@@ -464,16 +464,16 @@ export function HeritageAndReviews({
                           </div>
                         )}
 
-                        <p className="mt-3 text-[13.5px] leading-[1.68] text-[#253127]">
+                        <p className="reviews-quote mt-3 text-[13.5px] leading-[1.68] text-[#253127]">
                           &ldquo;{item.quote}&rdquo;
                         </p>
                       </div>
 
                       {/* Signature Author Footer + Crisp 3-Chip Rating Row */}
-                      <div className="relative mt-5 border-t border-dashed border-[#0D1C11]/20 pt-3.5">
+                      <div className="reviews-footer relative mt-5 border-t border-dashed border-[#0D1C11]/20 pt-3.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate font-serif text-lg font-bold text-[#0D1C11]">
+                            <p className="reviews-author truncate font-serif text-lg font-bold text-[#0D1C11]">
                               — {item.author}
                             </p>
                             <p className="truncate text-[11px] font-medium text-[#4D6152]">
@@ -483,20 +483,20 @@ export function HeritageAndReviews({
                           <img
                             src="./logo.svg"
                             alt="PIYO Verified Seal"
-                            className="h-9 w-9 shrink-0 -rotate-6 rounded-full opacity-90 ring-1 ring-[#0D1C11]/25 transition-transform duration-300 group-hover:rotate-0"
+                            className="reviews-seal h-9 w-9 shrink-0 -rotate-6 rounded-full opacity-90 ring-1 ring-[#0D1C11]/25 transition-transform duration-300 group-hover:rotate-0"
                           />
                         </div>
 
-                        <div className="mt-3 grid grid-cols-3 gap-1.5">
+                        <div className="reviews-chips mt-3 grid grid-cols-3 gap-1.5">
                           {scoreChips.map((chip) => (
                             <div
                               key={chip.label}
-                              className="flex flex-col items-center rounded-lg border border-[#0D1C11]/10 bg-[#0D1C11]/[0.055] px-2 py-1.5 text-center"
+                              className="reviews-chip flex flex-col items-center rounded-lg border border-[#0D1C11]/10 bg-[#0D1C11]/[0.055] px-2 py-1.5 text-center"
                             >
                               <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#526557]">
                                 {chip.label}
                               </span>
-                              <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-bold tabular-nums text-[#0D1C11]">
+                              <span className="reviews-chip-val mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-bold tabular-nums text-[#0D1C11]">
                                 <span
                                   aria-hidden="true"
                                   className="h-1.5 w-1.5 rounded-full bg-[#C29645]"
