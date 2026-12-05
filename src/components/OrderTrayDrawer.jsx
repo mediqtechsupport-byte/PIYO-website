@@ -26,8 +26,8 @@ import {
   Wallet,
   Landmark,
   ShieldCheck,
-  Sparkles,
   Navigation,
+  Search,
 } from 'lucide-react';
 import { RESTAURANT_INFO } from '../data/menuData';
 import { formatPeso } from '../utils/hours';
@@ -45,10 +45,11 @@ import {
   getPaymentMethodConfig,
   getPaymentMethodLabel,
   DELIVERY_ZONES,
+  TAGAYTAY_QUICK_PLACES,
+  inferDeliveryZoneForCoords,
   ONLINE_PAYMENT_METHODS,
   ONLINE_PROMOS,
   SCHEDULE_SLOTS,
-  FREE_DELIVERY_THRESHOLD,
   IS_CLOUD_API_ENABLED,
 } from '@/services/orderService';
 
@@ -109,6 +110,67 @@ export function OrderTrayDrawer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [liveOrder, setLiveOrder] = useState(null);
+  const [isSearchingAddress, setIsSearchingAddress] = useState(false);
+  const [addressSearchHint, setAddressSearchHint] = useState('');
+  const [liveRouteMetrics, setLiveRouteMetrics] = useState(() =>
+    typeof deliveryPrefs?.routeDistanceKm === 'number'
+      ? { distanceKm: deliveryPrefs.routeDistanceKm, isLiveOsrm: false }
+      : null
+  );
+
+  const handleLocateTypedAddress = async () => {
+    const query = deliveryAddress.trim();
+    if (!query || isSearchingAddress) return;
+    setIsSearchingAddress(true);
+    setAddressSearchHint('');
+    try {
+      // Wide viewbox spanning all of Metro Manila, Cavite, Laguna, Tagaytay & Northern Batangas
+      const viewbox = '120.78,14.80,121.20,13.98';
+      const hasExplicitRegion =
+        /manila|makati|bgc|bonifacio|taguig|pasay|pasig|ortigas|mandaluyong|quezon|\bqc\b|alabang|muntinlupa|paranaque|parañaque|las\s*pinas|las\s*piñas|san\s*juan|marikina|caloocan|malabon|navotas|valenzuela|pateros|moa|mall of asia|greenbelt|glorietta|megamall|rockwell|eastwood|binondo|intramuros|ermita|malate|nuvali|sta\.?\s*rosa|santa\s*rosa|silang|dasmarinas|dasmariñas|imus|bacoor|cavite|laguna|batangas|tagaytay|alfonso|mendez|laurel|nasugbu/i.test(
+          query
+        );
+
+      const candidates = hasExplicitRegion
+        ? [`${query}, Philippines`]
+        : [
+            `${query}, Philippines`,
+            `${query}, Metro Manila, Philippines`,
+            `${query}, Tagaytay, Cavite, Philippines`,
+          ];
+
+      let hit = null;
+      for (const candidate of candidates) {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ph&viewbox=${viewbox}&q=${encodeURIComponent(
+          candidate
+        )}`;
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        const data = res.ok ? await res.json() : [];
+        if (Array.isArray(data) && data[0]?.lat && data[0]?.lon) {
+          hit = data[0];
+          break;
+        }
+      }
+
+      if (hit) {
+        const nextLat = parseFloat(hit.lat);
+        const nextLng = parseFloat(hit.lon);
+        const matchedZone = inferDeliveryZoneForCoords(nextLat, nextLng);
+        patchPrefs({
+          lat: nextLat,
+          lng: nextLng,
+          zoneId: matchedZone.id,
+        });
+        setAddressSearchHint(`Pinned live · ${matchedZone.shortName}`);
+      } else {
+        setAddressSearchHint('Location not found — tap or drag the red pin on the map.');
+      }
+    } catch {
+      setAddressSearchHint('Could not reach map search — tap or drag the red pin.');
+    } finally {
+      setIsSearchingAddress(false);
+    }
+  };
 
   const patchPrefs = (partial) => {
     if (onUpdateDeliveryPrefs) {
@@ -154,7 +216,7 @@ export function OrderTrayDrawer({
         // Keep last known status
       }
     };
-    const unsubscribe = subscribeToOrderUpdates(refresh, 2500);
+    const unsubscribe = subscribeToOrderUpdates(refresh, 1500);
     return () => {
       active = false;
       unsubscribe();
@@ -173,8 +235,20 @@ export function OrderTrayDrawer({
         orderType,
         zoneId,
         promoCode: appliedPromoCode,
+        distanceKm: liveRouteMetrics?.distanceKm ?? deliveryPrefs?.routeDistanceKm,
+        lat: deliveryPrefs?.lat,
+        lng: deliveryPrefs?.lng,
       }),
-    [subtotal, orderType, zoneId, appliedPromoCode]
+    [
+      subtotal,
+      orderType,
+      zoneId,
+      appliedPromoCode,
+      liveRouteMetrics?.distanceKm,
+      deliveryPrefs?.routeDistanceKm,
+      deliveryPrefs?.lat,
+      deliveryPrefs?.lng,
+    ]
   );
 
   const activePayment = useMemo(
@@ -214,10 +288,6 @@ export function OrderTrayDrawer({
   if (!isOpen) return null;
 
   const isDelivery = orderType === 'Delivery';
-  const freeDeliveryPct = Math.min(
-    100,
-    Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100)
-  );
 
   const receiptItems = items.map((entry) => {
     const metaParts = [];
@@ -244,17 +314,13 @@ export function OrderTrayDrawer({
     }
     const promo = ONLINE_PROMOS[cleaned];
     if (!promo) {
-      setPromoFeedback('Invalid code. Try PIYO10, FREEDEL, or TAGAYTAY.');
+      setPromoFeedback('Invalid code. Try PIYO10 or TAGAYTAY.');
       return;
     }
     if (subtotal < promo.minSubtotal) {
       setPromoFeedback(
         `${promo.code} requires at least ${formatPeso(promo.minSubtotal)} food subtotal.`
       );
-      return;
-    }
-    if (promo.type === 'free_delivery' && !isDelivery) {
-      setPromoFeedback('FREEDEL applies to Delivery orders.');
       return;
     }
     setAppliedPromoCode(promo.code);
@@ -297,7 +363,7 @@ export function OrderTrayDrawer({
       }
       if (isDelivery && !deliveryAddress.trim()) {
         setSubmitError(
-          'Please enter your Tagaytay delivery address (house, condo, or hotel).'
+          'Please enter your delivery address (house, condo, office, or hotel).'
         );
         return;
       }
@@ -400,7 +466,7 @@ export function OrderTrayDrawer({
       '---',
       `Subtotal: ${formatPeso(order.subtotal)}`,
       order.orderType === 'Delivery'
-        ? `Delivery Fee: ${order.deliveryFee ? formatPeso(order.deliveryFee) : 'FREE'}`
+        ? `Delivery Fee: ${formatPeso(order.deliveryFee || 0)}`
         : null,
       order.discountAmount
         ? `Voucher (${order.promoCode || 'Promo'}): -${formatPeso(order.discountAmount)}`
@@ -445,7 +511,7 @@ export function OrderTrayDrawer({
       '---',
       `Subtotal: ${formatPeso(subtotal)}`,
       isDelivery
-        ? `Delivery Fee: ${pricing.deliveryFee > 0 ? formatPeso(pricing.deliveryFee) : 'FREE'}`
+        ? `Delivery Fee (${pricing.deliveryDistanceKm} km): ${formatPeso(pricing.deliveryFee)}`
         : null,
       pricing.discountAmount > 0
         ? `Voucher (${pricing.appliedPromo?.code}): -${formatPeso(pricing.discountAmount)}`
@@ -716,7 +782,7 @@ export function OrderTrayDrawer({
               <p className="mt-1 max-w-xs text-xs text-[#4B5E50]">
                 {trackedOrders.length > 0
                   ? 'Your live rider map stays tracked above. Browse the menu anytime to add extra rice, coolers, or desserts.'
-                  : 'Order Bacolod Cansi, Chicken Inasal, Crispy Pata, or shakes online with live rider tracking in Tagaytay.'}
+                  : 'Order Bacolod Cansi, Chicken Inasal, Crispy Pata, or shakes online with live rider tracking in Tagaytay & Metro Manila.'}
               </p>
               <button
                 type="button"
@@ -786,46 +852,6 @@ export function OrderTrayDrawer({
                   );
                 })}
               </div>
-
-              {/* Free Delivery Progress Bar */}
-              {isDelivery && (
-                <div
-                  className={`rounded-2xl border px-3.5 py-2.5 text-xs ${
-                    pricing.freeDeliveryUnlocked
-                      ? 'border-emerald-600/30 bg-emerald-50/90 text-emerald-950'
-                      : 'border-[#C69C4E]/35 bg-[#F2E9D5] text-[#2B392E]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 font-semibold">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-[#B08334]" aria-hidden="true" />
-                      {pricing.freeDeliveryUnlocked ? (
-                        <span className="text-emerald-800">
-                          Free Tagaytay Delivery Unlocked!
-                        </span>
-                      ) : (
-                        <span>
-                          Add <strong>{formatPeso(pricing.amountToFreeDelivery)}</strong> more for{' '}
-                          <strong>FREE delivery</strong>
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 font-mono text-[10.5px] font-bold text-[#6E4B11]">
-                      {pricing.freeDeliveryUnlocked ? 'FREE' : formatPeso(pricing.rawDeliveryFee)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#0D1C11]/12">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        pricing.freeDeliveryUnlocked ? 'bg-emerald-600' : 'bg-[#C29645]'
-                      }`}
-                      style={{
-                        width: `${pricing.freeDeliveryUnlocked ? 100 : freeDeliveryPct}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
 
               {/* Line Items */}
               <div className="space-y-2.5">
@@ -929,14 +955,43 @@ export function OrderTrayDrawer({
                         });
                         if (submitError) setSubmitError('');
                       }}
+                      onRouteMetricsChange={({ distanceKm, isLiveOsrm }) => {
+                        setLiveRouteMetrics({ distanceKm, isLiveOsrm });
+                        if (isLiveOsrm && deliveryPrefs?.routeDistanceKm !== distanceKm) {
+                          patchPrefs({ routeDistanceKm: distanceKm });
+                        }
+                      }}
                     />
+
+                    {/* Live PH Per-Km Motorcycle Delivery Rate Summary */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-[#0D1C11]/12 bg-[#FAF6EC] px-3 py-2 text-[10.5px]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#33483A]">
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            liveRouteMetrics?.isLiveOsrm
+                              ? 'bg-emerald-500'
+                              : 'bg-[#B08334]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {pricing.feeBreakdown.rateLabel} ·{' '}
+                          <strong className="tabular-nums text-[#0D1C11]">
+                            {pricing.deliveryDistanceKm} km
+                          </strong>
+                        </span>
+                      </span>
+                      <span className="font-mono font-bold tabular-nums text-[#0D1C11]">
+                        {formatPeso(pricing.feeBreakdown.totalFee)}
+                      </span>
+                    </div>
 
                     <div>
                       <label
                         htmlFor="checkout-zone"
                         className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#5A6D5F]"
                       >
-                        Tagaytay Delivery Area
+                        Delivery Area (Tagaytay &amp; Metro Manila)
                       </label>
                       <select
                         id="checkout-zone"
@@ -945,14 +1000,20 @@ export function OrderTrayDrawer({
                           const nextZone = DELIVERY_ZONES.find((z) => z.id === e.target.value);
                           patchPrefs({
                             zoneId: e.target.value,
-                            ...(nextZone ? { lat: nextZone.lat, lng: nextZone.lng } : {}),
+                            ...(nextZone
+                              ? {
+                                  lat: nextZone.lat,
+                                  lng: nextZone.lng,
+                                  routeDistanceKm: nextZone.distanceKm,
+                                }
+                              : {}),
                           });
                         }}
                         className="w-full rounded-xl border border-[#0D1C11]/18 bg-[#FAF6EC] px-3 py-2 text-xs font-semibold text-[#0D1C11] focus:border-[#0D1C11] focus:outline-none"
                       >
                         {DELIVERY_ZONES.map((z) => (
                           <option key={z.id} value={z.id}>
-                            {z.shortName} ({z.eta}) · {formatPeso(z.fee)}
+                            {z.shortName} (~{z.distanceKm} km · {z.eta}) · ~{formatPeso(z.fee)}
                           </option>
                         ))}
                       </select>
@@ -965,17 +1026,66 @@ export function OrderTrayDrawer({
                       >
                         Full Delivery Address *
                       </label>
-                      <input
-                        id="checkout-address"
-                        type="text"
-                        value={deliveryAddress}
-                        onChange={(e) => {
-                          patchPrefs({ address: e.target.value });
-                          if (submitError) setSubmitError('');
-                        }}
-                        placeholder="House / Condo / Hotel & Street (e.g. Wind Residences T3)"
-                        className="w-full rounded-xl border border-[#0D1C11]/18 bg-[#FAF6EC] px-3 py-2 text-xs text-[#1D231E] placeholder-[#718275] focus:border-[#0D1C11] focus:outline-none"
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id="checkout-address"
+                          type="text"
+                          value={deliveryAddress}
+                          onChange={(e) => {
+                            patchPrefs({ address: e.target.value });
+                            if (submitError) setSubmitError('');
+                            if (addressSearchHint) setAddressSearchHint('');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleLocateTypedAddress();
+                            }
+                          }}
+                          placeholder="Tagaytay or Metro Manila address (e.g. BGC, Makati, Wind Residences)"
+                          className="min-w-0 flex-1 rounded-xl border border-[#0D1C11]/18 bg-[#FAF6EC] px-3 py-2 text-xs text-[#1D231E] placeholder-[#718275] focus:border-[#0D1C11] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleLocateTypedAddress}
+                          disabled={isSearchingAddress || !deliveryAddress.trim()}
+                          title="Find & pin this address live on the map"
+                          className="inline-flex h-[34px] shrink-0 items-center gap-1 rounded-xl border border-[#0D1C11]/20 bg-[#0D1C11] px-2.5 text-[11px] font-bold text-[#FAF6EC] transition hover:bg-[#19301F] disabled:opacity-45"
+                        >
+                          {isSearchingAddress ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#DFB96F]" />
+                          ) : (
+                            <Search className="h-3.5 w-3.5 text-[#DFB96F]" />
+                          )}
+                          <span>Pin</span>
+                        </button>
+                      </div>
+                      {addressSearchHint && (
+                        <p className="mt-1 text-[10.5px] font-medium text-[#4D6354]">
+                          {addressSearchHint}
+                        </p>
+                      )}
+                      <div className="mt-1.5 flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {TAGAYTAY_QUICK_PLACES.map((place) => (
+                          <button
+                            key={place.id}
+                            type="button"
+                            onClick={() => {
+                              patchPrefs({
+                                address: place.address,
+                                zoneId: place.zoneId,
+                                lat: place.lat,
+                                lng: place.lng,
+                              });
+                              setAddressSearchHint(`Pinned live · ${place.name}`);
+                              if (submitError) setSubmitError('');
+                            }}
+                            className="shrink-0 whitespace-nowrap rounded-full border border-[#0D1C11]/15 bg-[#FAF6EC] px-2.5 py-0.5 text-[10px] font-semibold text-[#1D2E22] transition hover:border-[#B08334] hover:bg-[#EFE5CF]"
+                          >
+                            {place.name}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     <input
@@ -1020,6 +1130,12 @@ export function OrderTrayDrawer({
                     className="w-full rounded-xl border border-[#0D1C11]/18 bg-[#FAF6EC] px-3 py-2 text-xs text-[#1D231E] placeholder-[#718275] focus:border-[#0D1C11] focus:outline-none"
                   />
                 </div>
+                {orderType !== 'Dine-In' && (
+                  <p className="flex items-center gap-1.5 text-[10.5px] font-medium text-[#4D6354]">
+                    <MessageSquare className="h-3 w-3 shrink-0 text-[#B08334]" aria-hidden="true" />
+                    <span>Required mobile # receives live order &amp; rider SMS updates.</span>
+                  </p>
+                )}
 
                 {/* Schedule */}
                 {orderType !== 'Dine-In' && (
@@ -1078,13 +1194,10 @@ export function OrderTrayDrawer({
                 <div className="flex flex-wrap gap-1.5">
                   {Object.values(ONLINE_PROMOS).map((promo) => {
                     const isApplied = pricing.appliedPromo?.code === promo.code;
-                    const disabledByMode =
-                      promo.type === 'free_delivery' && !isDelivery;
                     return (
                       <button
                         key={promo.code}
                         type="button"
-                        disabled={disabledByMode}
                         onClick={() =>
                           isApplied
                             ? applyVoucherCode('')
@@ -1093,8 +1206,6 @@ export function OrderTrayDrawer({
                         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
                           isApplied
                             ? 'border-[#0D1C11] bg-[#0D1C11] text-[#DFB96F]'
-                            : disabledByMode
-                            ? 'cursor-not-allowed border-[#0D1C11]/10 bg-[#F3EFE6] text-[#9AA89D]'
                             : 'border-[#C69C4E]/45 bg-[#FAF6EC] text-[#6E4B11] hover:border-[#0D1C11]'
                         }`}
                       >
@@ -1300,21 +1411,21 @@ export function OrderTrayDrawer({
                 </span>
               </div>
               {isDelivery && (
-                <div className="flex items-center justify-between text-[#4B5E50]">
-                  <span>Delivery ({pricing.zone.shortName})</span>
-                  <span className="font-mono font-semibold">
-                    {pricing.freeDeliveryUnlocked ? (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="text-[11px] line-through opacity-55">
-                          {formatPeso(pricing.rawDeliveryFee)}
-                        </span>
-                        <span className="font-bold text-emerald-700">FREE</span>
-                      </span>
-                    ) : (
-                      <span className="text-[#0D1C11]">
-                        {formatPeso(pricing.deliveryFee)}
-                      </span>
-                    )}
+                <div className="flex items-start justify-between gap-2 text-[#4B5E50]">
+                  <div className="min-w-0">
+                    <span className="block truncate">
+                      Delivery ·{' '}
+                      <strong className="tabular-nums text-[#0D1C11]">
+                        {pricing.deliveryDistanceKm} km
+                      </strong>{' '}
+                      ({pricing.zone.shortName})
+                    </span>
+                    <span className="block text-[10px] text-[#64786A]">
+                      {pricing.feeBreakdown.rateLabel} · PH courier rate
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono font-semibold text-[#0D1C11]">
+                    {formatPeso(pricing.deliveryFee)}
                   </span>
                 </div>
               )}
@@ -1562,6 +1673,16 @@ export function OrderTrayDrawer({
                         Recipient: <strong className="text-[#08130B]">{liveOrder.customer}</strong>
                         {liveOrder.phone ? ` · ${liveOrder.phone}` : ''}
                       </p>
+                      {liveOrder.phone && (
+                        <p className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/20 bg-emerald-50/80 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-900">
+                          <MessageSquare className="h-3 w-3 shrink-0 text-emerald-700" aria-hidden="true" />
+                          <span>
+                            {liveOrder.smsNotifiedStatus
+                              ? `SMS update sent (${liveOrder.smsNotifiedVia === 'Auto' ? 'Auto SMS' : 'SMS'}) → ${liveOrder.phone}`
+                              : `SMS alerts enabled → ${liveOrder.phone}`}
+                          </span>
+                        </p>
+                      )}
                     </div>
 
                     <ul className="mt-3 space-y-1 border-t border-dashed border-[#0D1C11]/15 pt-2.5">

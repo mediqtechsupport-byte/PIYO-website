@@ -41,6 +41,7 @@ const CATEGORY_ARC_FALLBACK = {
   grill: 'CHARCOAL SINUGBA',
   'pasta-pizza': 'PASTA & 10" PIZZA',
   appetizers: 'PULUTAN & SHARE',
+  desserts: 'ARTISAN PASTRY',
   drinks: 'TROPICAL COOLER',
   coffee: 'FRESHLY BREWED',
   sides: 'HAPAG PAIRING',
@@ -988,7 +989,7 @@ export function RestaurantMenuBoard({
                       type="search"
                       value={portalSearch}
                       onChange={(e) => setPortalSearch(e.target.value)}
-                      placeholder="Search all 37 dishes (Cansi, Inasal, Pizza, Shakes...)"
+                      placeholder={`Search all ${MENU_ITEMS.length} dishes (Cansi, Molo, BBQ, Cheesecake...)`}
                       aria-label="Search PIYO online menu"
                       className="h-8 w-full rounded-full border border-[#0D1C11]/20 bg-[#FAF6EC]/95 pl-8 pr-8 text-xs text-[#0D1C11] placeholder-[#6A7B6F] shadow-xs focus:border-[#0D1C11] focus:outline-none sm:h-9"
                     />
@@ -1030,7 +1031,7 @@ export function RestaurantMenuBoard({
                     className="h-full w-full object-cover object-center opacity-[0.58]"
                   />
                 </picture>
-                <div className="absolute inset-0 bg-[#0B190F]/48" />
+                <div className="absolute inset-0 bg-[#08120A]/44" />
               </div>
 
               <div

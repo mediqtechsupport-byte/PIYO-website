@@ -29,6 +29,7 @@ import {
   User,
 } from "lucide-react";
 import {
+  buildCustomerOrderSmsHref,
   computeDistanceKm,
   createOrder,
   getDeliveryZoneForOrder,
@@ -36,6 +37,7 @@ import {
   getPaymentMethodLabel,
   IS_CLOUD_API_ENABLED,
   listOrders,
+  markOrderSmsNotified,
   PIYO_ORIGIN_MAP,
   playKitchenBell,
   RIDER_CHECKPOINTS,
@@ -317,7 +319,7 @@ export function RiderDashboard({
     void fetchOrders(activePin);
     return subscribeToOrderUpdates(() => {
       void fetchOrders(activePin);
-    }, 2500);
+    }, 1500);
   }, [unlocked, activePin, fetchOrders]);
 
   const deliveryOrders = useMemo(
@@ -460,8 +462,13 @@ export function RiderDashboard({
       ),
     );
 
+    let lastBroadcastAt = 0;
     gpsWatchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
+        const now = Date.now();
+        if (lastBroadcastAt > 0 && now - lastBroadcastAt < 1500) return;
+        lastBroadcastAt = now;
+
         const curLat = pos.coords.latitude;
         const curLng = pos.coords.longitude;
         const remDist = computeDistanceKm(curLat, curLng, destLat, destLng);
@@ -485,7 +492,7 @@ export function RiderDashboard({
         );
         stopPhoneGps();
       },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 },
+      { enableHighAccuracy: true, maximumAge: 2500, timeout: 10000 },
     );
   };
 
@@ -498,11 +505,14 @@ export function RiderDashboard({
         return;
       }
       const nextPct = Math.min(95, (target.riderProgress || 15) + 8);
+      const isMetroRoute = (target.deliveryLat ?? 14.1) >= 14.37;
       const checkpoint =
         nextPct >= 85
           ? "Arriving near drop-off gate"
           : nextPct >= 45
-            ? "Cruising Tagaytay–Nasugbu Hwy"
+            ? isMetroRoute
+              ? "Cruising SLEX / Skyway → Metro Manila"
+              : "Cruising Tagaytay–Nasugbu Hwy"
             : "Departed PIYO Km. 64";
 
       void updateOrderStatus(target.id, "out_for_delivery", activePin, {
@@ -850,14 +860,19 @@ export function RiderDashboard({
     : 0;
   const activeGmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${activeDestLat},${activeDestLng}&travelmode=driving&dir_action=navigate`;
   const activeWazeUrl = `https://waze.com/ul?ll=${activeDestLat},${activeDestLng}&navigate=yes`;
-  const activeSmsHref = activeOrder?.phone
-    ? `sms:${activeOrder.phone.replace(/\s+/g, "")}?body=${encodeURIComponent(
-        `Hi ${activeOrder.customer || "Ma'am/Sir"}, this is ${
+  const activeSmsHref = activeOrder
+    ? buildCustomerOrderSmsHref(activeOrder, "out_for_delivery") || ""
+    : "";
+  const activeArrivedSmsHref = activeOrder
+    ? buildCustomerOrderSmsHref(
+        activeOrder,
+        "out_for_delivery",
+        `PIYO Grill: Hi ${activeOrder.customer || "Ma'am/Sir"}, this is ${
           activeOrder.riderName || riderProfile.name
-        } from PIYO Grill Tagaytay! I'm on the way with your Order #${String(
+        }. I've arrived outside your drop-off gate with Order #${String(
           activeOrder.orderNumber,
-        ).padStart(4, "0")}.`,
-      )}`
+        ).padStart(4, "0")}!`,
+      ) || ""
     : "";
   const isBroadcastingActiveGps = Boolean(
     activeOrder && gpsOrderId === activeOrder.id,
@@ -1799,6 +1814,16 @@ export function RiderDashboard({
                             </a>
                             <a
                               href={activeSmsHref}
+                              onClick={() => {
+                                if (activeOrder) {
+                                  void markOrderSmsNotified(
+                                    activeOrder.id,
+                                    activeOrder.status,
+                                    "SMS",
+                                    activePin,
+                                  );
+                                }
+                              }}
                               className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/[0.09] bg-[#0B160F] px-2 py-2.5 text-[11px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/45 hover:bg-[#112217]"
                             >
                               <MessageSquare className="h-4 w-4 text-[#DFB96F]" />
@@ -1807,6 +1832,25 @@ export function RiderDashboard({
                           </>
                         )}
                       </div>
+                      {activeArrivedSmsHref && (
+                        <a
+                          href={activeArrivedSmsHref}
+                          onClick={() => {
+                            if (activeOrder) {
+                              void markOrderSmsNotified(
+                                activeOrder.id,
+                                activeOrder.status,
+                                "SMS",
+                                activePin,
+                              );
+                            }
+                          }}
+                          className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] font-bold text-emerald-200 transition hover:border-emerald-400/50 hover:bg-emerald-500/18"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5 text-emerald-400" />
+                          <span>1-Tap SMS Customer: &ldquo;I&apos;ve Arrived Outside&rdquo;</span>
+                        </a>
+                      )}
                     </div>
 
                     {/* Grab / Uber-Style Vertical Route Leg Timeline (PIYO Km. 64 -> Drop-Off) */}

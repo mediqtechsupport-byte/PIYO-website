@@ -10,6 +10,7 @@ import {
   Flame,
   Pizza,
   Sparkles,
+  CakeSlice,
   CupSoda,
   Coffee,
   CircleDot,
@@ -35,6 +36,7 @@ const CATEGORY_ICONS = {
   Flame,
   Pizza,
   Sparkles,
+  CakeSlice,
   CupSoda,
   Coffee,
   Bowl: CircleDot,
@@ -45,6 +47,7 @@ const TOP_CATEGORY_TABS = [
   { id: 'grill', label: 'Sinugba & Specials', icon: 'Flame' },
   { id: 'pasta-pizza', label: 'Pasta & Pizza', icon: 'Pizza' },
   { id: 'appetizers', label: 'Appetizers', icon: 'Sparkles' },
+  { id: 'desserts', label: 'Desserts', icon: 'CakeSlice' },
   { id: 'drinks', label: 'Drinks', icon: 'CupSoda' },
   { id: 'coffee', label: 'Coffee', icon: 'Coffee' },
   { id: 'sides', label: 'Sides', icon: 'Bowl' },
@@ -52,16 +55,16 @@ const TOP_CATEGORY_TABS = [
 ];
 
 const ADDON_IMAGES = {
-  'garlic-rice': './images/addon-garlic-rice-3d.jpg',
-  'plain-rice': './images/addon-steamed-rice-3d.jpg',
+  'garlic-rice': './images/dish-garlic-rice.jpg',
+  'plain-rice': './images/dish-plain-rice.jpg',
   'extra-marrow': './images/ing-marrow-3d.jpg',
-  atchara: './images/addon-atchara-3d.jpg',
+  atchara: './images/dish-atchara.jpg',
   'calamansi-patis': './images/ing-calamansi-3d.jpg',
   'calamansi-chili': './images/ing-calamansi-3d.jpg',
   'chili-oil': './images/ing-chili-3d.jpg',
   'garlic-bread': './images/ing-garlic-3d.jpg',
   'mashed-potato': './images/dish-mashed-atchara.jpg',
-  'extra-egg': './images/dish-silog.jpg',
+  'extra-egg': './images/dish-bangus-silog.jpg',
 };
 
 const UNIVERSAL_ADDONS = [
@@ -69,6 +72,12 @@ const UNIVERSAL_ADDONS = [
   { id: 'plain-rice', label: 'Plain Rice', price: 63 },
   { id: 'atchara', label: 'Atchara', price: 33 },
 ];
+
+const SIDE_SELF_ADDON_MAP = {
+  'garlic-rice-side': 'garlic-rice',
+  'plain-rice-side': 'plain-rice',
+  'atchara-side': 'atchara',
+};
 
 function getAddonImage(addonId) {
   return ADDON_IMAGES[addonId] || './images/ing-calamansi-3d.jpg';
@@ -90,6 +99,8 @@ function getDishBuildOptions(dish) {
     shortLabel: getShortAddonLabel(a.label),
   }));
   const seen = new Set(existing.map((a) => a.id));
+  const selfAddonId = SIDE_SELF_ADDON_MAP[dish?.id];
+  if (selfAddonId) seen.add(selfAddonId);
   const merged = [...existing];
   for (const fallback of UNIVERSAL_ADDONS) {
     if (merged.length >= 3) break;
@@ -107,8 +118,9 @@ function getRecommendedPairings(dish) {
     grill: ['bacolod-cansi', 'garlic-rice-side', 'guyabano-breeze'],
     'pasta-pizza': ['piyo-savory-wings', 'cheesy-beef-lumpia', 'avocado-chill'],
     appetizers: ['bacolod-chicken-inasal', 'garlic-rice-side', 'cucumber-lemonade'],
+    desserts: ['coffee-spanish-latte', 'coffee-americano', 'mango-dragon-swirl'],
     drinks: ['bacolod-cansi', 'bacolod-chicken-inasal', 'cheesy-beef-lumpia'],
-    coffee: ['truffle-mushroom-pasta', 'creamy-carbonara', 'crispy-eggplant-sticks'],
+    coffee: ['biscoff-cheesecake', 'triple-chocolate-cheesecake', 'truffle-mushroom-pasta'],
     sides: ['bacolod-cansi', 'bacolod-chicken-inasal', 'mango-dragon-swirl'],
   };
   const preferredIds = byCategory[dish?.category] || [
@@ -240,8 +252,12 @@ export function MenuSection({
 
   useEffect(() => {
     setSelectedVariantIdx(0);
+    const shouldAutoSelectAddon =
+      featuredDish?.addons && featuredDish.addons.length > 0;
     const defaultAddons = getDishBuildOptions(featuredDish);
-    setSelectedAddonIds(defaultAddons[0] ? [defaultAddons[0].id] : []);
+    setSelectedAddonIds(
+      shouldAutoSelectAddon && defaultAddons[0] ? [defaultAddons[0].id] : []
+    );
     setQuantity(1);
   }, [featuredDish?.id]);
 
@@ -285,8 +301,19 @@ export function MenuSection({
         orderType: activeOrderType,
         zoneId: activeZoneId,
         promoCode: appliedPromoCode,
+        distanceKm: deliveryPrefs?.routeDistanceKm,
+        lat: deliveryPrefs?.lat,
+        lng: deliveryPrefs?.lng,
       }),
-    [orderSubtotal, activeOrderType, activeZoneId, appliedPromoCode]
+    [
+      orderSubtotal,
+      activeOrderType,
+      activeZoneId,
+      appliedPromoCode,
+      deliveryPrefs?.routeDistanceKm,
+      deliveryPrefs?.lat,
+      deliveryPrefs?.lng,
+    ]
   );
   const promoObj = orderPricing.appliedPromo;
   const discountAmount = orderPricing.discountAmount;
@@ -335,17 +362,13 @@ export function MenuSection({
     if (!cleaned) return;
     const promo = ONLINE_PROMOS[cleaned];
     if (!promo) {
-      setPromoError('Try PIYO10, FREEDEL, or TAGAYTAY');
+      setPromoError('Try PIYO10 or TAGAYTAY');
       return;
     }
     if (orderSubtotal < promo.minSubtotal) {
       setPromoError(
         `${promo.code} requires at least ${formatPeso(promo.minSubtotal)} subtotal.`
       );
-      return;
-    }
-    if (promo.type === 'free_delivery' && activeOrderType !== 'Delivery') {
-      setPromoError('FREEDEL applies to Delivery orders.');
       return;
     }
     setAppliedPromoCode(promo.code);
@@ -390,7 +413,7 @@ export function MenuSection({
       {menuView === 'customize' &&
         createPortal(
           <div
-            className="piyo-portal-in fixed inset-0 z-[46] flex flex-col overflow-y-auto bg-[#08130B] py-5 text-[#FAF6EC] sm:py-6"
+            className="piyo-portal-in fixed inset-0 z-[46] flex flex-col overflow-y-auto bg-[#08120A] py-3 text-[#FAF6EC] sm:py-4 lg:py-5"
             onWheel={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -404,16 +427,16 @@ export function MenuSection({
                   src="./images/piyo-pine-forest-bg.jpg"
                   alt=""
                   decoding="async"
-                  className="h-full w-full object-cover object-center opacity-[0.42]"
+                  className="h-full w-full object-cover object-center opacity-[0.45]"
                 />
               </picture>
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(12,30,18,0.45),rgba(8,19,11,0.82)_72%),radial-gradient(circle_at_85%_82%,rgba(223,185,111,0.08),transparent_48%)]" />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(10,24,12,0.42),rgba(8,18,10,0.82)_72%),radial-gradient(circle_at_85%_82%,rgba(223,185,111,0.08),transparent_48%)]" />
             </div>
 
-            {/* Full-Screen Dedicated Customizer Container */}
-            <div className="relative z-10 mx-auto my-auto w-full max-w-7xl px-5 sm:px-8">
+            {/* Full-Screen Whole-Layout Customizer Container */}
+            <div className="relative z-10 mx-auto flex min-h-full w-full max-w-[1640px] flex-col px-4 sm:px-6 lg:px-8">
         {/* Top Full-Width Category & Cart Navigation Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-[#DFB96F]/20 bg-[#0D1C11]/95 px-4 py-2 shadow-[0_14px_36px_-18px_rgba(0,0,0,0.65)] backdrop-blur-md sm:px-5 lg:flex-nowrap">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[22px] border border-[#DFB96F]/20 bg-[#0D1C11]/95 px-4 py-2 shadow-[0_14px_36px_-18px_rgba(0,0,0,0.65)] backdrop-blur-md sm:px-5 lg:flex-nowrap lg:gap-3">
           {/* Left Brand Mark */}
           <div className="flex shrink-0 items-center gap-2">
             <span className="font-serif text-xl font-bold tracking-tight text-[#FAF6EC] sm:text-2xl">
@@ -424,41 +447,52 @@ export function MenuSection({
             </span>
           </div>
 
-          {/* Center Icon Category Tabs — Wrapped Cleanly on Mobile so Every Category Is Visible & Tappable */}
+          {/* Center Icon Category Tabs — Full-Width Scroll-Safe Rail with Zero Overlap */}
           <div
-            className="order-3 flex w-full min-w-0 flex-wrap items-center justify-center gap-1 pb-0.5 pt-1 lg:order-2 lg:w-auto lg:flex-nowrap lg:justify-start lg:gap-0.5 lg:py-0"
-            role="tablist"
-            aria-label="Menu categories"
+            onWheel={(e) => {
+              const el = e.currentTarget;
+              if (el.scrollWidth <= el.clientWidth) return;
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                el.scrollLeft += e.deltaY;
+              }
+            }}
+            className="order-3 w-full min-w-0 pb-0.5 pt-1 lg:order-2 lg:flex-1 lg:overflow-x-auto lg:py-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {TOP_CATEGORY_TABS.map((tab) => {
-              const Icon = CATEGORY_ICONS[tab.icon] || UtensilsCrossed;
-              const isActive = activeCategory === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => {
-                    setActiveCategory(tab.id);
-                    setActiveFilter('all');
-                  }}
-                  className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-all xl:px-3 ${
-                    isActive
-                      ? 'bg-[#182A1B] text-[#DFB96F] shadow-sm ring-1 ring-[#DFB96F]/45'
-                      : 'text-[#C6D5CB] hover:bg-white/[0.06] hover:text-[#FAF6EC]'
-                  }`}
-                >
-                  <Icon
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isActive ? 'text-[#DFB96F]' : 'text-[#9BB0A1]'
+            <div
+              className="mx-auto flex w-full flex-wrap items-center justify-center gap-1 lg:w-max lg:flex-nowrap lg:gap-0.5 xl:gap-1"
+              role="tablist"
+              aria-label="Menu categories"
+            >
+              {TOP_CATEGORY_TABS.map((tab) => {
+                const Icon = CATEGORY_ICONS[tab.icon] || UtensilsCrossed;
+                const isActive = activeCategory === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setActiveCategory(tab.id);
+                      setActiveFilter('all');
+                    }}
+                    className={`inline-flex min-h-[34px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold transition-all xl:px-2.5 xl:text-[11.5px] 2xl:px-3 2xl:text-xs ${
+                      isActive
+                        ? 'bg-[#182A1B] text-[#DFB96F] shadow-sm ring-1 ring-[#DFB96F]/45'
+                        : 'text-[#C6D5CB] hover:bg-white/[0.06] hover:text-[#FAF6EC]'
                     }`}
-                    aria-hidden="true"
-                  />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+                  >
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isActive ? 'text-[#DFB96F]' : 'text-[#9BB0A1]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Right Back-to-Menu + Search + Cart Pill */}
@@ -466,7 +500,7 @@ export function MenuSection({
             <button
               type="button"
               onClick={handleBackToMenuBoard}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#F5EFE2]/45 bg-[#F5EFE2] px-3.5 py-1.5 text-xs font-bold text-[#0D1C11] shadow-sm transition hover:bg-[#EAE0CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5EFE2]"
+              className="inline-flex min-h-[36px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border border-[#F5EFE2]/45 bg-[#F5EFE2] px-3.5 py-1.5 text-xs font-bold text-[#0D1C11] shadow-sm transition hover:bg-[#EAE0CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5EFE2]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Filipino Menu</span>
@@ -527,9 +561,9 @@ export function MenuSection({
         </div>
 
         {/* Main Full-Page 2-Column Dark Forest Green Ordering Workbench */}
-        <div className="mt-4 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+        <div className="mt-3 grid flex-1 grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
           {/* LEFT 8-COL: Meal Category + Featured Dish Builder + Recommended Pairings */}
-          <div className="flex flex-col justify-between rounded-[26px] border border-[#DFB96F]/20 bg-[#0D1C11]/95 p-5 shadow-[0_24px_54px_-22px_rgba(0,0,0,0.72)] sm:p-6 lg:col-span-8">
+          <div className="flex flex-col justify-between rounded-[26px] border border-[#DFB96F]/20 bg-[#0D1C11]/95 p-4 shadow-[0_24px_54px_-22px_rgba(0,0,0,0.72)] sm:p-5 lg:col-span-8">
             <div>
               {/* Meal Category Header + Filter Toggle */}
               <div className="flex items-center justify-between gap-3">
@@ -583,99 +617,98 @@ export function MenuSection({
               )}
 
               {/* Horizontal Pill Strip to Switch Featured Dish */}
-              <div
-                onWheel={(e) => {
-                  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                    e.currentTarget.scrollLeft += e.deltaY;
-                  }
-                }}
-                className="mt-3.5 flex items-center gap-2 overflow-x-auto pb-1.5"
-              >
-                {filteredItems.length > 0 ? (
-                  filteredItems.map((item) => {
-                    const isSelected = featuredDish?.id === item.id;
-                    return (
+              <div className="relative mt-3">
+                <div
+                  onWheel={(e) => {
+                    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                      e.currentTarget.scrollLeft += e.deltaY;
+                    }
+                  }}
+                  className="flex items-center gap-2 overflow-x-auto pb-0.5 pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {filteredItems.length > 0 ? (
+                    filteredItems.map((item) => {
+                      const isSelected = featuredDish?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setFeaturedDishId(item.id)}
+                          className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-semibold transition-all ${
+                            isSelected
+                              ? 'bg-[#DFB96F] text-[#08130B] shadow-sm'
+                              : 'border border-white/10 bg-[#08130B]/75 text-[#D2DFD6] hover:border-[#DFB96F]/40 hover:text-[#FAF6EC]'
+                          }`}
+                        >
+                          {item.name}
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-[#08130B]/65 px-4 py-3 text-xs text-[#C6D5CB]">
+                      <span>No dishes match &ldquo;{searchQuery}&rdquo;.</span>
                       <button
-                        key={item.id}
                         type="button"
-                        onClick={() => setFeaturedDishId(item.id)}
-                        className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
-                          isSelected
-                            ? 'bg-[#DFB96F] text-[#08130B] shadow-sm'
-                            : 'border border-white/10 bg-[#08130B]/75 text-[#D2DFD6] hover:border-[#DFB96F]/40 hover:text-[#FAF6EC]'
-                        }`}
+                        onClick={() => {
+                          setSearchQuery('');
+                          setActiveCategory('all');
+                          setActiveFilter('all');
+                        }}
+                        className="font-bold text-[#DFB96F] underline"
                       >
-                        {item.name}
+                        Reset filters
                       </button>
-                    );
-                  })
-                ) : (
-                  <div className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-[#08130B]/65 px-4 py-3 text-xs text-[#C6D5CB]">
-                    <span>No dishes match &ldquo;{searchQuery}&rdquo;.</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        setActiveCategory('all');
-                        setActiveFilter('all');
-                      }}
-                      className="font-bold text-[#DFB96F] underline"
-                    >
-                      Reset filters
-                    </button>
-                  </div>
-                )}
+                    </div>
+                  )}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#0D1C11] to-transparent"
+                />
               </div>
 
               {/* Center Featured Dish Spotlight & Customizer */}
               {featuredDish && (
-                <div className="mt-5 grid grid-cols-1 items-center gap-6 md:grid-cols-12">
-                  {/* Larger Levitating Circular Dish Showcase with Botanical Sprigs & Synced Ground Shadow */}
+                <div className="mt-4 grid grid-cols-1 items-center gap-5 md:grid-cols-12">
+                  {/* Sleek Minimal Luxury Circular Dish Showcase with Ambient Gold Halo */}
                   <div className="relative flex flex-col items-center justify-center md:col-span-5">
-                    <div className="piyo-float-dish relative flex h-68 w-68 items-center justify-center sm:h-76 sm:w-76 xl:h-[330px] xl:w-[330px]">
-                      <svg
-                        viewBox="0 0 320 320"
-                        fill="none"
+                    <div className="piyo-float-dish relative flex h-60 w-60 items-center justify-center sm:h-68 sm:w-68 xl:h-[300px] xl:w-[300px]">
+                      {/* Soft Warm Ambient Champagne Spotlight */}
+                      <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute -inset-3.5 h-[calc(100%+28px)] w-[calc(100%+28px)] opacity-90"
-                      >
-                        <path
-                          d="M52 96C26 70 28 38 64 36C74 62 72 82 52 96Z"
-                          fill="#243D29"
-                        />
-                        <path
-                          d="M84 62C68 30 82 14 108 26C106 46 96 58 84 62Z"
-                          fill="#478C5D"
-                        />
-                        <path
-                          d="M36 122C12 110 8 84 36 78C46 94 46 110 36 122Z"
-                          fill="#1E3322"
-                        />
-                        <path
-                          d="M258 242C284 252 292 278 264 288C246 274 246 256 258 242Z"
-                          fill="#243D29"
-                        />
-                        <path
-                          d="M226 266C240 294 224 312 200 296C202 278 212 268 226 266Z"
-                          fill="#478C5D"
-                        />
-                        <path
-                          d="M274 210C298 208 310 232 288 248C272 238 268 224 274 210Z"
-                          fill="#1E3322"
-                        />
-                      </svg>
+                        className="pointer-events-none absolute -inset-5 rounded-full"
+                        style={{
+                          background:
+                            'radial-gradient(circle, rgba(223,185,111,0.16) 0%, rgba(223,185,111,0.04) 54%, transparent 72%)',
+                        }}
+                      />
 
-                      <div className="relative h-64 w-64 overflow-hidden rounded-full border-[5px] border-[#DFB96F]/60 bg-[#08130B] shadow-[0_32px_60px_-14px_rgba(0,0,0,0.78),0_0_40px_-12px_rgba(223,185,111,0.22)] sm:h-72 sm:w-72 xl:h-[312px] xl:w-[312px]">
+                      {/* Whisper-Fine Architectural Outer Halo Ring with Minimal Gold Cardinal Accents */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-full border border-[#DFB96F]/18"
+                      >
+                        <span className="absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#DFB96F]/65" />
+                        <span className="absolute left-0 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#DFB96F]/40" />
+                        <span className="absolute right-0 top-1/2 h-1 w-1 translate-x-1/2 -translate-y-1/2 rounded-full bg-[#DFB96F]/40" />
+                      </div>
+
+                      {/* Sleek Brushed-Gold Rim Dish Medallion */}
+                      <div className="relative h-54 w-54 overflow-hidden rounded-full bg-[#08120A] ring-[1.5px] ring-[#DFB96F]/55 shadow-[0_28px_60px_-14px_rgba(0,0,0,0.85),0_0_44px_-14px_rgba(223,185,111,0.22)] sm:h-[252px] sm:w-[252px] xl:h-[276px] xl:w-[276px]">
                         <img
                           key={featuredDish.id}
                           src={featuredDish.image}
                           alt={featuredDish.name}
                           className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
                         />
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-white/10"
+                        />
                       </div>
 
                       {featuredDish.badge && (
-                        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#DFB96F]/50 bg-[#08130B]/95 px-3.5 py-1 text-[11px] font-bold tracking-wide text-[#DFB96F] shadow-lg backdrop-blur-xs">
+                        <span className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#DFB96F]/40 bg-[#08120A]/90 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E8CA88] shadow-[0_10px_24px_-6px_rgba(0,0,0,0.85)] backdrop-blur-md">
                           {featuredDish.badge}
                         </span>
                       )}
@@ -684,16 +717,16 @@ export function MenuSection({
                     {/* Soft Levitation Ground Shadow synced with float */}
                     <div
                       aria-hidden="true"
-                      className="piyo-float-shadow mt-4 h-3.5 w-44 rounded-full bg-black/55 blur-md sm:w-52"
+                      className="piyo-float-shadow mt-3 h-3 w-44 rounded-full bg-black/60 blur-md sm:w-52"
                     />
 
                     <button
                       type="button"
                       onClick={() => onSelectDish && onSelectDish(featuredDish)}
-                      className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#A9BEB0] transition hover:text-[#DFB96F]"
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/18 bg-white/[0.03] px-3.5 py-1.5 text-[11px] font-medium text-[#B8CABD] transition hover:border-[#DFB96F]/45 hover:bg-[#DFB96F]/10 hover:text-[#FAF6EC]"
                     >
-                      <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Ingredients &amp; prep ({featuredDish.prepTime})</span>
+                      <Info className="h-3.5 w-3.5 text-[#DFB96F]/85" aria-hidden="true" />
+                      <span>Ingredients &amp; prep · {featuredDish.prepTime}</span>
                     </button>
                   </div>
 
@@ -743,6 +776,8 @@ export function MenuSection({
                       <div className="mt-2 grid grid-cols-3 gap-2.5 sm:gap-3">
                         {buildAddons.map((addon) => {
                           const checked = selectedAddonIds.includes(addon.id);
+                          const addonImgSrc = getAddonImage(addon.id);
+                          const is3dCutout = addonImgSrc.includes('-3d.');
                           return (
                             <button
                               key={addon.id}
@@ -755,12 +790,21 @@ export function MenuSection({
                                   : 'border-white/18 bg-[#08130B]/65 hover:border-[#DFB96F]/40'
                               }`}
                             >
-                              {/* Crisp Warm-Cream Medallion so 3D studio renders stay ultra-crisp on dark green */}
-                              <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-[#FAF6EC] p-1 shadow-xs">
+                              <div
+                                className={`flex h-12 w-12 items-center justify-center overflow-hidden rounded-full shadow-xs ${
+                                  is3dCutout
+                                    ? 'bg-[#FAF6EC] p-1'
+                                    : 'border border-[#DFB96F]/45 bg-[#08120A]'
+                                }`}
+                              >
                                 <img
-                                  src={getAddonImage(addon.id)}
+                                  src={addonImgSrc}
                                   alt={addon.shortLabel}
-                                  className="h-10 w-10 object-contain brightness-[1.03] contrast-[1.04] mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+                                  className={
+                                    is3dCutout
+                                      ? 'h-10 w-10 object-contain brightness-[1.03] contrast-[1.04] mix-blend-multiply transition-transform duration-300 group-hover:scale-105'
+                                      : 'h-full w-full object-cover transition-transform duration-300 group-hover:scale-105'
+                                  }
                                 />
                               </div>
                               <span className="mt-1.5 line-clamp-1 text-[11px] font-semibold text-[#FAF6EC]">
@@ -1068,23 +1112,17 @@ export function MenuSection({
                 <div className="flex items-center justify-between text-[#B7C7BD]">
                   <span className="font-semibold uppercase tracking-wide">
                     {activeOrderType === 'Delivery'
-                      ? `Delivery (${orderPricing.zone.shortName})`
+                      ? `Delivery (${orderPricing.deliveryDistanceKm} km · ${orderPricing.zone.shortName})`
                       : activeOrderType === 'Pickup'
                       ? 'Store Pick-up'
                       : 'Table Service'}
                   </span>
-                  <span
-                    className={`font-bold ${
-                      orderPricing.deliveryFee === 0
-                        ? 'text-[#6EE7B7]'
-                        : 'text-[#FAF6EC]'
-                    }`}
-                  >
+                  <span className="font-bold text-[#FAF6EC]">
                     {orderSubtotal === 0
                       ? '—'
-                      : orderPricing.deliveryFee === 0
-                      ? 'FREE'
-                      : formatPeso(orderPricing.deliveryFee)}
+                      : activeOrderType === 'Delivery'
+                      ? formatPeso(orderPricing.deliveryFee)
+                      : '₱0'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-white/10 pt-3 text-sm">

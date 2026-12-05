@@ -7,7 +7,7 @@ import {
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
-import { RESTAURANT_INFO, TESTIMONIALS } from '../data/menuData';
+import { MENU_ITEMS, RESTAURANT_INFO, TESTIMONIALS } from '../data/menuData';
 import { useSectionReveal } from '../hooks/useSectionReveal';
 
 const SOLIHIYA_GOLD_BG =
@@ -25,9 +25,9 @@ const HERITAGE_STATS = [
     note: 'Authentic Ilonggo souring fruit, kadyos, tanglad & annatto oil.',
   },
   {
-    figure: '37+',
+    figure: `${MENU_ITEMS.length}`,
     label: 'Cooked-to-Order Dishes',
-    note: 'Slow-simmered soups, outdoor charcoal sinugba, 10″ pizzas & coolers.',
+    note: 'Slow-simmered soups, outdoor charcoal sinugba, 10″ pizzas, cheesecakes & coolers.',
   },
 ];
 

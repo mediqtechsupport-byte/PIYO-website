@@ -44,7 +44,7 @@ export type OnlinePromo = {
   code: string;
   label: string;
   description: string;
-  type: "percent" | "flat" | "free_delivery";
+  type: "percent" | "flat";
   value: number;
   minSubtotal: number;
 };
@@ -56,6 +56,7 @@ export type DeliveryPreferences = {
   landmark: string;
   lat?: number;
   lng?: number;
+  routeDistanceKm?: number;
   recipientName: string;
   phone: string;
   paymentMethod: PaymentMethod;
@@ -98,6 +99,9 @@ export type KitchenOrder = {
   riderProgress?: number; // 0..100 along route from PIYO Km. 64 to delivery pin
   riderCheckpoint?: string;
   dispatchedAt?: string;
+  smsNotifiedStatus?: OrderStatus;
+  smsNotifiedAt?: string;
+  smsNotifiedVia?: "Auto" | "SMS";
   notes: string;
   items: KitchenOrderItem[];
   subtotal: number;
@@ -130,14 +134,84 @@ export type CreateOrderPayload = {
   subtotal: number;
 };
 
-export const FREE_DELIVERY_THRESHOLD = 1500;
+/**
+ * Current Philippines motorcycle delivery rate card (benchmarked to Lalamove / GrabExpress PH
+ * Metro Manila & South Luzon motorcycle tiered per-km pricing):
+ * - Base dispatch fare: ₱49
+ * - 0–3 km: ₱6.50 / km
+ * - 3–7 km: ₱6.20 / km
+ * - 7–10 km: ₱6.00 / km
+ * - 10+ km: ₱5.00 / km
+ */
+export const PH_DELIVERY_RATE_CARD = {
+  providerBenchmark: "PH Motorcycle Standard (Lalamove / GrabExpress)",
+  baseFare: 49,
+  tiers: [
+    { upToKm: 3, ratePerKm: 6.5 },
+    { upToKm: 7, ratePerKm: 6.2 },
+    { upToKm: 10, ratePerKm: 6.0 },
+    { upToKm: Number.POSITIVE_INFINITY, ratePerKm: 5.0 },
+  ],
+} as const;
+
+export type DeliveryFeeBreakdown = {
+  distanceKm: number;
+  baseFare: number;
+  distanceCharge: number;
+  totalFee: number;
+  effectiveRatePerKm: number;
+  rateLabel: string;
+};
+
+/** Computes exact dynamic PH motorcycle delivery fee from real road distance in km. */
+export function calculateDistanceDeliveryFee(
+  distanceKm: number,
+): DeliveryFeeBreakdown {
+  const km = Math.max(0.4, Number(distanceKm.toFixed(1)));
+  let remaining = km;
+  let prevCap = 0;
+  let distanceCharge = 0;
+
+  for (const tier of PH_DELIVERY_RATE_CARD.tiers) {
+    if (remaining <= 0) break;
+    const span =
+      tier.upToKm === Number.POSITIVE_INFINITY
+        ? remaining
+        : Math.min(remaining, tier.upToKm - prevCap);
+    distanceCharge += span * tier.ratePerKm;
+    remaining -= span;
+    prevCap = tier.upToKm;
+  }
+
+  const roundedDistCharge = Math.round(distanceCharge);
+  const totalFee = PH_DELIVERY_RATE_CARD.baseFare + roundedDistCharge;
+  const effectiveRatePerKm = Number((distanceCharge / km).toFixed(2));
+  const rateLabel =
+    km <= 3
+      ? `₱${PH_DELIVERY_RATE_CARD.baseFare} base + ₱6.50/km`
+      : km <= 7
+        ? `₱${PH_DELIVERY_RATE_CARD.baseFare} base + ₱6.20–₱6.50/km`
+        : km <= 10
+          ? `₱${PH_DELIVERY_RATE_CARD.baseFare} base + ₱6–₱6.50/km`
+          : `₱${PH_DELIVERY_RATE_CARD.baseFare} base + ₱5–₱6.50/km`;
+
+  return {
+    distanceKm: km,
+    baseFare: PH_DELIVERY_RATE_CARD.baseFare,
+    distanceCharge: roundedDistCharge,
+    totalFee,
+    effectiveRatePerKm,
+    rateLabel,
+  };
+}
 
 export const PIYO_ORIGIN_MAP = {
   name: "PIYO Grill · Km. 64",
   x: 278,
   y: 136,
-  lat: 14.0928,
-  lng: 120.9182,
+  // Verified Google Maps / Foodpanda location: Km. 64, Brgy. Bagong Tubig, Tagaytay–Nasugbu Hwy (3WQ4+6F)
+  lat: 14.088086,
+  lng: 120.906166,
 };
 
 export const ONLINE_PAYMENT_METHODS: OnlinePaymentConfig[] = [
@@ -197,7 +271,7 @@ export const DELIVERY_ZONES: DeliveryZone[] = [
     id: "tagaytay-ridge",
     name: "Tagaytay Ridge / Bagong Tubig (Km. 64)",
     shortName: "Tagaytay Ridge · Km. 64",
-    fee: 49,
+    fee: 61,
     eta: "20–30 min",
     etaMins: 22,
     distanceKm: 1.8,
@@ -212,7 +286,7 @@ export const DELIVERY_ZONES: DeliveryZone[] = [
     id: "mahogany-mendez",
     name: "Mahogany / Mendez Crossing / Sky Ranch",
     shortName: "Mahogany / Sky Ranch",
-    fee: 69,
+    fee: 71,
     eta: "25–35 min",
     etaMins: 28,
     distanceKm: 3.4,
@@ -242,7 +316,7 @@ export const DELIVERY_ZONES: DeliveryZone[] = [
     id: "twin-lakes-alfonso",
     name: "Twin Lakes / Splendido / Alfonso",
     shortName: "Twin Lakes / Alfonso",
-    fee: 95,
+    fee: 86,
     eta: "30–45 min",
     etaMins: 36,
     distanceKm: 5.9,
@@ -257,7 +331,7 @@ export const DELIVERY_ZONES: DeliveryZone[] = [
     id: "nasugbu-canyon",
     name: "Nasugbu Border / Canyon Woods / Laurel",
     shortName: "Nasugbu / Canyon Woods",
-    fee: 119,
+    fee: 102,
     eta: "40–55 min",
     etaMins: 45,
     distanceKm: 8.4,
@@ -267,6 +341,66 @@ export const DELIVERY_ZONES: DeliveryZone[] = [
     viaY: 168,
     lat: 14.0548,
     lng: 120.855,
+  },
+  {
+    id: "silang-nuvali-cavite",
+    name: "Silang / Nuvali / Sta. Rosa / Cavite",
+    shortName: "Silang / Nuvali / Cavite",
+    fee: 174,
+    eta: "45–65 min",
+    etaMins: 55,
+    distanceKm: 22.5,
+    mapX: 515,
+    mapY: 64,
+    viaX: 460,
+    viaY: 92,
+    lat: 14.2345,
+    lng: 121.0558,
+  },
+  {
+    id: "south-metro-manila",
+    name: "South Metro Manila (Alabang / Parañaque / Las Piñas)",
+    shortName: "Alabang / South Metro",
+    fee: 277,
+    eta: "75–100 min",
+    etaMins: 85,
+    distanceKm: 43.2,
+    mapX: 525,
+    mapY: 48,
+    viaX: 485,
+    viaY: 76,
+    lat: 14.4234,
+    lng: 121.0315,
+  },
+  {
+    id: "metro-manila-central",
+    name: "Metro Manila (Makati / BGC / Pasay / Manila)",
+    shortName: "Makati / BGC / Pasay",
+    fee: 354,
+    eta: "90–120 min",
+    etaMins: 105,
+    distanceKm: 58.6,
+    mapX: 535,
+    mapY: 34,
+    viaX: 500,
+    viaY: 64,
+    lat: 14.5507,
+    lng: 121.0498,
+  },
+  {
+    id: "metro-manila-north",
+    name: "North Metro Manila (Ortigas / Mandaluyong / Quezon City)",
+    shortName: "Ortigas / Quezon City",
+    fee: 398,
+    eta: "105–140 min",
+    etaMins: 120,
+    distanceKm: 67.4,
+    mapX: 545,
+    mapY: 22,
+    viaX: 512,
+    viaY: 54,
+    lat: 14.5873,
+    lng: 121.0615,
   },
 ];
 
@@ -319,20 +453,52 @@ export const TAGAYTAY_QUICK_PLACES: TagaytayQuickPlace[] = [
     lng: 120.8691,
   },
   {
-    id: "mahogany-market",
-    name: "Mahogany Market",
-    address: "Mahogany Ave, Kaybagal South, Tagaytay",
-    zoneId: "mahogany-mendez",
-    lat: 14.1003,
-    lng: 120.9333,
+    id: "bgc-high-street",
+    name: "BGC High Street",
+    address: "Bonifacio High Street, BGC, Taguig, Metro Manila",
+    zoneId: "metro-manila-central",
+    lat: 14.5507,
+    lng: 121.0498,
   },
   {
-    id: "canyon-woods",
-    name: "Canyon Woods",
-    address: "Canyon Woods Resort Club, Diokno Hwy, Laurel",
-    zoneId: "nasugbu-canyon",
-    lat: 14.0548,
-    lng: 120.855,
+    id: "makati-cbd",
+    name: "Makati CBD",
+    address: "Greenbelt / Ayala Center, Makati, Metro Manila",
+    zoneId: "metro-manila-central",
+    lat: 14.5529,
+    lng: 121.0216,
+  },
+  {
+    id: "sm-moa",
+    name: "SM Mall of Asia",
+    address: "SM Mall of Asia, Bay City, Pasay, Metro Manila",
+    zoneId: "metro-manila-central",
+    lat: 14.5352,
+    lng: 120.9822,
+  },
+  {
+    id: "alabang-filinvest",
+    name: "Alabang",
+    address: "Alabang Town Center / Filinvest City, Muntinlupa, Metro Manila",
+    zoneId: "south-metro-manila",
+    lat: 14.4234,
+    lng: 121.0315,
+  },
+  {
+    id: "ortigas-megamall",
+    name: "Ortigas",
+    address: "SM Megamall, Ortigas Center, Mandaluyong, Metro Manila",
+    zoneId: "metro-manila-north",
+    lat: 14.5847,
+    lng: 121.0567,
+  },
+  {
+    id: "quezon-city",
+    name: "Quezon City",
+    address: "Trinoma / SM North EDSA, Quezon City, Metro Manila",
+    zoneId: "metro-manila-north",
+    lat: 14.6534,
+    lng: 121.0332,
   },
 ];
 
@@ -353,12 +519,29 @@ export function computeDistanceKm(
       Math.sin(dLng / 2) *
       Math.sin(dLng / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  // Multiply straight-line distance by ~1.28 to reflect winding Tagaytay ridge roads
+  // Multiply straight-line distance by ~1.28 to reflect real Luzon highway routes
   return Math.max(0.4, Number((R * c * 1.28).toFixed(1)));
 }
 
-/** Auto-selects the matching Tagaytay delivery zone based on GPS pin coordinates. */
+/** Auto-selects the matching Tagaytay or Metro Manila delivery zone based on GPS pin coordinates. */
 export function inferDeliveryZoneForCoords(lat: number, lng: number): DeliveryZone {
+  // North Metro Manila (Ortigas, Mandaluyong, Pasig, San Juan, QC, Marikina, Caloocan)
+  if (lat >= 14.575) {
+    return DELIVERY_ZONES.find((z) => z.id === "metro-manila-north") || DELIVERY_ZONES[DELIVERY_ZONES.length - 1];
+  }
+  // Central Metro Manila (Makati, BGC, Taguig, Pasay, Manila, MOA)
+  if (lat >= 14.5) {
+    return DELIVERY_ZONES.find((z) => z.id === "metro-manila-central") || DELIVERY_ZONES[DELIVERY_ZONES.length - 1];
+  }
+  // South Metro Manila (Alabang, Muntinlupa, Parañaque, Las Piñas)
+  if (lat >= 14.37) {
+    return DELIVERY_ZONES.find((z) => z.id === "south-metro-manila") || DELIVERY_ZONES[DELIVERY_ZONES.length - 1];
+  }
+  // Silang / Nuvali / Sta. Rosa / Cavite corridor
+  if (lat >= 14.16) {
+    return DELIVERY_ZONES.find((z) => z.id === "silang-nuvali-cavite") || DELIVERY_ZONES[5];
+  }
+
   const distKm = computeDistanceKm(
     PIYO_ORIGIN_MAP.lat,
     PIYO_ORIGIN_MAP.lng,
@@ -371,6 +554,9 @@ export function inferDeliveryZoneForCoords(lat: number, lng: number): DeliveryZo
   }
   if (distKm <= 4.6) return DELIVERY_ZONES[1]; // Mahogany / Sky Ranch
   if (distKm <= 7.8) return DELIVERY_ZONES[2]; // Rotonda / Serin
+  if (lat > PIYO_ORIGIN_MAP.lat + 0.035 || lng > PIYO_ORIGIN_MAP.lng + 0.08) {
+    return DELIVERY_ZONES.find((z) => z.id === "silang-nuvali-cavite") || DELIVERY_ZONES[4];
+  }
   return DELIVERY_ZONES[4];
 }
 
@@ -382,14 +568,6 @@ export const ONLINE_PROMOS: Record<string, OnlinePromo> = {
     type: "percent",
     value: 10,
     minSubtotal: 0,
-  },
-  FREEDEL: {
-    code: "FREEDEL",
-    label: "Free Delivery",
-    description: "Free Tagaytay delivery (min. ₱500)",
-    type: "free_delivery",
-    value: 0,
-    minSubtotal: 500,
   },
   TAGAYTAY: {
     code: "TAGAYTAY",
@@ -572,29 +750,39 @@ export function calculateOrderTotals({
   orderType,
   zoneId,
   promoCode,
+  distanceKm,
+  lat,
+  lng,
 }: {
   subtotal: number;
   orderType: OrderMode;
   zoneId?: string;
   promoCode?: string;
+  distanceKm?: number;
+  lat?: number;
+  lng?: number;
 }) {
   const isDelivery = orderType === "Delivery";
   const zone = getDeliveryZoneById(zoneId);
-  const rawDeliveryFee = isDelivery && subtotal > 0 ? zone.fee : 0;
+
+  const resolvedDistanceKm =
+    typeof distanceKm === "number" && Number.isFinite(distanceKm) && distanceKm > 0
+      ? Number(distanceKm.toFixed(1))
+      : typeof lat === "number" &&
+          typeof lng === "number" &&
+          Number.isFinite(lat) &&
+          Number.isFinite(lng)
+        ? computeDistanceKm(PIYO_ORIGIN_MAP.lat, PIYO_ORIGIN_MAP.lng, lat, lng)
+        : zone.distanceKm;
+
+  const feeBreakdown = calculateDistanceDeliveryFee(resolvedDistanceKm);
+  const rawDeliveryFee = isDelivery && subtotal > 0 ? feeBreakdown.totalFee : 0;
 
   const cleanedCode = (promoCode || "").trim().toUpperCase();
   const promo = cleanedCode ? ONLINE_PROMOS[cleanedCode] || null : null;
   const promoEligible = Boolean(promo && subtotal >= promo.minSubtotal);
 
-  const freeByThreshold = isDelivery && subtotal >= FREE_DELIVERY_THRESHOLD;
-  const freeByPromo =
-    isDelivery && promoEligible && promo?.type === "free_delivery";
-  const freeDeliveryUnlocked = freeByThreshold || freeByPromo;
-  const deliveryFee = isDelivery
-    ? freeDeliveryUnlocked
-      ? 0
-      : rawDeliveryFee
-    : 0;
+  const deliveryFee = isDelivery ? rawDeliveryFee : 0;
 
   let discountAmount = 0;
   if (promoEligible && promo && subtotal > 0) {
@@ -606,15 +794,14 @@ export function calculateOrderTotals({
   }
 
   const total = Math.max(0, subtotal - discountAmount + deliveryFee);
-  const amountToFreeDelivery = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
 
   return {
     zone,
     subtotal,
+    deliveryDistanceKm: feeBreakdown.distanceKm,
+    feeBreakdown,
     rawDeliveryFee,
     deliveryFee,
-    freeDeliveryUnlocked,
-    amountToFreeDelivery,
     discountAmount,
     appliedPromo: promoEligible ? promo : null,
     total,
@@ -1011,6 +1198,8 @@ export async function updateOrderStatus(
     riderLng?: number;
     riderProgress?: number;
     riderCheckpoint?: string;
+    smsNotifiedStatus?: OrderStatus;
+    smsNotifiedVia?: "Auto" | "SMS";
   },
 ): Promise<KitchenOrder | null> {
   if (IS_CLOUD_API_ENABLED) {
@@ -1057,6 +1246,13 @@ export async function updateOrderStatus(
       ...(typeof extra?.riderLat === "number" ? { riderLat: extra.riderLat } : {}),
       ...(typeof extra?.riderLng === "number" ? { riderLng: extra.riderLng } : {}),
       ...(extra?.riderCheckpoint ? { riderCheckpoint: extra.riderCheckpoint } : {}),
+      ...(extra?.smsNotifiedStatus
+        ? {
+            smsNotifiedStatus: extra.smsNotifiedStatus,
+            smsNotifiedAt: now,
+            smsNotifiedVia: extra.smsNotifiedVia || "SMS",
+          }
+        : {}),
       ...(status === "out_for_delivery" && !o.dispatchedAt
         ? { dispatchedAt: now }
         : {}),
@@ -1068,6 +1264,154 @@ export async function updateOrderStatus(
   writeLocalOrders(next);
   notifyTabs("orders-updated", id);
   return updated;
+}
+
+/** Normalizes Philippine mobile inputs (+639..., 639..., 09..., 9...) into 11-digit 09XXXXXXXXX. */
+export function normalizePhMobile(raw?: string | null): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("09")) return digits;
+  if (digits.length === 12 && digits.startsWith("639")) return `0${digits.slice(2)}`;
+  if (digits.length === 10 && digits.startsWith("9")) return `0${digits}`;
+  return null;
+}
+
+/** Builds a crisp customer-facing SMS notification for any PIYO order stage. */
+export function buildCustomerOrderSmsText(
+  order: KitchenOrder,
+  overrideStatus?: OrderStatus,
+): string {
+  const status = overrideStatus || order.status;
+  const num = `#${String(order.orderNumber).padStart(4, "0")}`;
+  const firstName = (order.customer || "Ma'am/Sir").trim().split(/\s+/)[0];
+  const isDelivery = order.orderType === "Delivery";
+  const grandTotal = getOrderGrandTotal(order);
+  const trackUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}${window.location.pathname.replace(/\/(kitchen|rider)\/?$/i, "/")}?order=${encodeURIComponent(order.id)}`
+      : "";
+
+  switch (status) {
+    case "new":
+      return `PIYO Grill: Salamat ${firstName}! We received Order ${num} (PHP ${grandTotal.toLocaleString("en-US")}). Verifying your payment now.${trackUrl ? ` Track: ${trackUrl}` : ""}`;
+    case "accepted":
+      return `PIYO Grill: Hi ${firstName}, payment confirmed for Order ${num}! Our Tagaytay kitchen is preparing your food fresh.${trackUrl ? ` Track: ${trackUrl}` : ""}`;
+    case "preparing":
+      return `PIYO Grill: Hi ${firstName}, Order ${num} is now on the charcoal grill & simmering fresh at Km. 64!`;
+    case "ready":
+      return isDelivery
+        ? `PIYO Grill: Order ${num} is freshly packed! Assigning your PIYO rider now.`
+        : `PIYO Grill: Hi ${firstName}, your Pick-up Order ${num} is packed & ready at our Km. 64 Tagaytay counter!`;
+    case "out_for_delivery": {
+      const rider = order.riderName || "Your PIYO Rider";
+      const riderContact = order.riderPhone ? ` (${order.riderPhone})` : "";
+      return `PIYO Grill: ${rider}${riderContact} is on the way with Order ${num}!${trackUrl ? ` Live map: ${trackUrl}` : ""}`;
+    }
+    case "completed":
+      return isDelivery
+        ? `PIYO Grill: Order ${num} has been delivered! Salamat po & enjoy your meal!`
+        : `PIYO Grill: Order ${num} completed. Salamat po for dining with PIYO Grill!`;
+    case "cancelled":
+      return `PIYO Grill: Order ${num} was cancelled. For questions, call/text 0939 637 4163.`;
+    default:
+      return `PIYO Grill: Update on Order ${num}.`;
+  }
+}
+
+/** Builds a native 1-tap `sms:` link addressed to the customer's normalized PH mobile number. */
+export function buildCustomerOrderSmsHref(
+  order: KitchenOrder,
+  overrideStatus?: OrderStatus,
+  customBody?: string,
+): string | null {
+  const phNumber = normalizePhMobile(order.phone);
+  if (!phNumber) return null;
+  const body = customBody || buildCustomerOrderSmsText(order, overrideStatus);
+  return `sms:${phNumber}?body=${encodeURIComponent(body)}`;
+}
+
+export function getOrderSmsStageLabel(order: KitchenOrder): string {
+  switch (order.status) {
+    case "new":
+      return "SMS Received";
+    case "accepted":
+      return "SMS Confirmed";
+    case "preparing":
+      return "SMS Cooking";
+    case "ready":
+      return order.orderType === "Pickup" ? "SMS Ready" : "SMS Packed";
+    case "out_for_delivery":
+      return "SMS On Way";
+    case "completed":
+      return "SMS Delivered";
+    case "cancelled":
+      return "SMS Cancelled";
+    default:
+      return "SMS Customer";
+  }
+}
+
+export async function markOrderSmsNotified(
+  id: string,
+  status: OrderStatus,
+  via: "Auto" | "SMS" = "SMS",
+  pin?: string,
+): Promise<KitchenOrder | null> {
+  return updateOrderStatus(id, status, pin, {
+    smsNotifiedStatus: status,
+    smsNotifiedVia: via,
+  });
+}
+
+/** Triggers Automatic Semaphore SMS via the deployed kitchen-api Cloudflare Worker (PIN protected). */
+export async function sendAutoCustomerSms(
+  id: string,
+  status: OrderStatus,
+  pin?: string,
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!IS_CLOUD_API_ENABLED) {
+    return {
+      ok: false,
+      reason: "Connect VITE_ORDER_API_URL + Semaphore key for automatic SMS.",
+    };
+  }
+  try {
+    const res = await fetch(
+      `${ORDER_API_URL}/api/orders/${encodeURIComponent(id)}/sms`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(pin ? { "X-Kitchen-Pin": pin } : {}),
+        },
+        body: JSON.stringify({ status }),
+      },
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      reason?: string;
+      error?: string;
+    };
+    return {
+      ok: Boolean(res.ok && data.ok),
+      reason: data.reason || data.error,
+    };
+  } catch {
+    return { ok: false, reason: "Could not reach SMS server" };
+  }
+}
+
+/** Safely checks whether the connected kitchen-api Worker has Semaphore Automatic SMS enabled. */
+export async function checkCloudSmsAutoEnabled(): Promise<boolean> {
+  if (!IS_CLOUD_API_ENABLED) return false;
+  try {
+    const res = await fetch(`${ORDER_API_URL}/api/health`);
+    if (!res.ok) return false;
+    const data = (await res.json()) as { smsAutoEnabled?: boolean };
+    return Boolean(data.smsAutoEnabled);
+  } catch {
+    return false;
+  }
 }
 
 export function clearLocalCompletedOrders(): KitchenOrder[] {
@@ -1084,7 +1428,7 @@ export function clearLocalCompletedOrders(): KitchenOrder[] {
  */
 export function subscribeToOrderUpdates(
   onChange: () => void,
-  pollMs = 4000,
+  pollMs = 2000,
 ): () => void {
   const cleanups: Array<() => void> = [];
 
@@ -1105,6 +1449,17 @@ export function subscribeToOrderUpdates(
       // Ignore
     }
   }
+
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") onChange();
+  };
+  const onFocus = () => onChange();
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("focus", onFocus);
+  cleanups.push(() => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("focus", onFocus);
+  });
 
   const timer = window.setInterval(onChange, pollMs);
   cleanups.push(() => window.clearInterval(timer));

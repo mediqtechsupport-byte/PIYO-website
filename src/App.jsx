@@ -247,7 +247,7 @@ export default function App() {
     void syncOrders();
     const unsub = subscribeToOrderUpdates(() => {
       void syncOrders();
-    }, 3500);
+    }, 1500);
     return () => {
       active = false;
       unsub();
@@ -989,7 +989,7 @@ export default function App() {
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 90% 70% at 50% 24%, rgba(10,30,22,0.08) 0%, rgba(8,19,11,0.48) 70%, rgba(6,15,9,0.78) 100%)',
+              'radial-gradient(ellipse 90% 70% at 50% 24%, rgba(8,18,10,0.10) 0%, rgba(8,18,10,0.48) 70%, rgba(5,12,6,0.78) 100%)',
           }}
         />
       </div>

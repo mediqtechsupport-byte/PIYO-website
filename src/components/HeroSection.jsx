@@ -9,7 +9,7 @@ const HERO_PLATES = [
     price: '₱366',
     webp: './images/hero-plate-inasal.webp',
     image: './images/hero-plate-inasal.png',
-    alt: 'Overhead matte black stoneware plate of PIYO charcoal-grilled Bacolod Chicken Inasal with garlic java rice, banana leaf, charred calamansi, and chili',
+    alt: 'Overhead matte black stoneware plate of PIYO charcoal-grilled Bacolod Chicken Inasal on banana leaf with steamed white rice, curled scallions, atchara, and soy-calamansi chili dip',
   },
   {
     id: 'bacolod-cansi',
@@ -17,15 +17,15 @@ const HERO_PLATES = [
     price: '₱666',
     webp: './images/hero-plate-cansi.webp',
     image: './images/hero-plate-cansi.png',
-    alt: 'Overhead matte black stoneware bowl of PIYO authentic Bacolod Cansi beef bone marrow soup with langka, sili haba, lemongrass, and toasted garlic',
+    alt: 'Overhead matte black stoneware bowl of PIYO authentic Bacolod Cansi beef bone marrow soup with langka, tied tanglad, siling haba, red chili, and curled scallions',
   },
   {
-    id: 'pork-liempo-grilled',
+    id: 'grilled-liempo',
     name: 'Grilled Pork Liempo',
-    price: '₱401',
+    price: '₱516',
     webp: './images/hero-plate-liempo.webp',
     image: './images/hero-plate-liempo.png',
-    alt: 'Overhead matte black stoneware plate of PIYO charcoal-grilled marinated Pork Liempo with garlic rice and charred calamansi',
+    alt: 'Overhead matte black stoneware plate of PIYO whole scored charcoal-grilled Pork Liempo on banana leaf with wispy scallions, atchara, and fresh calamansi-chili ramekins',
   },
 ];
 

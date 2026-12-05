@@ -61,7 +61,7 @@ const PIYO_ORBIT_DISHES: Dish[] = [
   {
     title: 'Bacolod',
     subtitle: 'Cansi',
-    image: './images/dish-kansi.jpg',
+    image: './images/orbit-cansi.jpg',
     eyebrow: '#1 Most loved in Tagaytay · Free soup refills',
     label: 'Bacolod Cansi',
     rating: 4.9,
@@ -83,7 +83,7 @@ const PIYO_ORBIT_DISHES: Dish[] = [
   {
     title: 'Chicken',
     subtitle: 'Inasal',
-    image: './images/dish-inasal.jpg',
+    image: './images/orbit-inasal.jpg',
     eyebrow: '#2 Charcoal sinugba signature',
     label: 'Chicken Inasal',
     rating: 4.8,
@@ -105,7 +105,7 @@ const PIYO_ORBIT_DISHES: Dish[] = [
   {
     title: 'Sizzling',
     subtitle: 'Bulalo',
-    image: './images/dish-sizzling-bulalo.jpg',
+    image: './images/orbit-sizzling-bulalo.jpg',
     eyebrow: '#3 Cast-iron Tagaytay warmer',
     label: 'Sizzling Bulalo',
     rating: 4.8,
@@ -126,7 +126,7 @@ const PIYO_ORBIT_DISHES: Dish[] = [
   {
     title: 'Crispy',
     subtitle: 'Pata',
-    image: './images/dish-crispy-pata.jpg',
+    image: './images/orbit-crispy-pata.jpg',
     eyebrow: '#4 Family sharing centerpiece',
     label: 'Crispy Pata',
     rating: 4.9,
@@ -147,7 +147,7 @@ const PIYO_ORBIT_DISHES: Dish[] = [
   {
     title: 'Pork Adobo',
     subtitle: 'Pizza',
-    image: './images/dish-adobo-pizza.jpg',
+    image: './images/orbit-adobo-pizza.jpg',
     eyebrow: '#5 Filipino fusion favorite · 10-inch',
     label: 'Adobo Pizza',
     rating: 4.7,

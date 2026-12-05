@@ -31,14 +31,20 @@ import {
   Plus,
 } from "lucide-react";
 import {
+  buildCustomerOrderSmsHref,
+  checkCloudSmsAutoEnabled,
   clearLocalCompletedOrders,
   createOrder,
   getOrderGrandTotal,
+  getOrderSmsStageLabel,
   getOrderStatusDisplay,
   getPaymentMethodLabel,
   IS_CLOUD_API_ENABLED,
   listOrders,
+  markOrderSmsNotified,
+  normalizePhMobile,
   playKitchenBell,
+  sendAutoCustomerSms,
   subscribeToOrderUpdates,
   updateOrderStatus,
   type KitchenOrder,
@@ -422,6 +428,9 @@ export function KitchenDashboard({
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [cloudSmsAutoEnabled, setCloudSmsAutoEnabled] = useState(false);
+  const [smsSendingId, setSmsSendingId] = useState<string | null>(null);
+  const [smsToast, setSmsToast] = useState<string>("");
   const [flashNewOrder, setFlashNewOrder] = useState<KitchenOrder | null>(null);
   const [reservations, setReservations] = useState<TableReservation[]>([]);
   const [reservationFilter, setReservationFilter] = useState<
@@ -529,9 +538,10 @@ export function KitchenDashboard({
   useEffect(() => {
     if (!unlocked) return undefined;
     void fetchOrders(activePin);
+    void checkCloudSmsAutoEnabled().then(setCloudSmsAutoEnabled);
     return subscribeToOrderUpdates(() => {
       void fetchOrders(activePin);
-    }, 3500);
+    }, 1500);
   }, [unlocked, activePin, fetchOrders]);
 
   const fetchReservations = useCallback(async () => {
@@ -711,6 +721,33 @@ export function KitchenDashboard({
     }
   };
 
+  const handleMarkManualOrderSms = async (order: KitchenOrder) => {
+    try {
+      await markOrderSmsNotified(order.id, order.status, "SMS", activePin);
+      await fetchOrders(activePin);
+    } catch {
+      // Ignore secondary logging error
+    }
+  };
+
+  const handleSendAutoOrderSms = async (order: KitchenOrder) => {
+    setSmsSendingId(order.id);
+    try {
+      const res = await sendAutoCustomerSms(order.id, order.status, activePin);
+      if (res.ok) {
+        setSmsToast(
+          `Auto SMS sent to ${order.phone} for Order #${String(order.orderNumber).padStart(4, "0")}`,
+        );
+        await fetchOrders(activePin);
+      } else {
+        setSmsToast(res.reason || "Could not send Auto SMS — use Phone SMS.");
+      }
+      window.setTimeout(() => setSmsToast(""), 4200);
+    } finally {
+      setSmsSendingId(null);
+    }
+  };
+
   const handleSendSampleOrder = async () => {
     const sampleAddresses = [
       {
@@ -722,7 +759,7 @@ export function KitchenDashboard({
         landmark: "Call upon arrival at Tower 3 Lobby",
         lat: 14.1038,
         lng: 120.9462,
-        fee: 69,
+        fee: 82,
         eta: "25–35 min",
         payment: "GCash" as const,
         paymentRef: "GC-9014823751",
@@ -736,7 +773,7 @@ export function KitchenDashboard({
         landmark: "Gate 2 guardhouse",
         lat: 14.0725,
         lng: 120.8691,
-        fee: 95,
+        fee: 86,
         eta: "30–45 min",
         payment: "QRPh" as const,
         paymentRef: "QRPH-88294103",
@@ -1643,11 +1680,7 @@ export function KitchenDashboard({
                               <span>
                                 Food {formatPeso(order.subtotal)}
                                 {isDelivery
-                                  ? ` · Delivery ${
-                                      order.deliveryFee
-                                        ? formatPeso(order.deliveryFee)
-                                        : "FREE"
-                                    }`
+                                  ? ` · Delivery ${formatPeso(order.deliveryFee || 0)}`
                                   : ""}
                                 {(order.discountAmount || 0) > 0
                                   ? ` · ${order.promoCode || "Promo"} -${formatPeso(
@@ -1666,6 +1699,82 @@ export function KitchenDashboard({
                             </span>
                           </div>
                         </div>
+
+                        {/* Customer SMS Notification Bar (Automatic Semaphore SMS + Free 1-Tap Phone SMS) */}
+                        {(() => {
+                          const customerSmsHref = buildCustomerOrderSmsHref(order);
+                          const normalizedPhone = normalizePhMobile(order.phone);
+                          if (!customerSmsHref || !normalizedPhone) return null;
+                          const smsSentForStage = order.smsNotifiedStatus === order.status;
+                          const isSendingSms = smsSendingId === order.id;
+
+                          return (
+                            <div
+                              className={`mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-[11px] ${
+                                smsSentForStage
+                                  ? "border-emerald-700/25 bg-emerald-50/85 text-emerald-950"
+                                  : "border-[#0D1C11]/12 bg-[#FAF6EC] text-[#2B3E31]"
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <MessageSquare
+                                  className={`h-3.5 w-3.5 shrink-0 ${
+                                    smsSentForStage ? "text-emerald-700" : "text-[#8A5316]"
+                                  }`}
+                                />
+                                <span className="truncate font-semibold">
+                                  {smsSentForStage
+                                    ? `${
+                                        order.smsNotifiedVia === "Auto" ? "Auto SMS Sent" : "SMS Sent"
+                                      } · ${normalizedPhone}`
+                                    : cloudSmsAutoEnabled
+                                      ? `Auto SMS Ready · ${normalizedPhone}`
+                                      : `Customer SMS · ${normalizedPhone}`}
+                                </span>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {cloudSmsAutoEnabled && (
+                                  <button
+                                    type="button"
+                                    disabled={isSendingSms}
+                                    onClick={() => void handleSendAutoOrderSms(order)}
+                                    className="inline-flex items-center gap-1 rounded-full bg-[#0D1C11] px-2.5 py-1 text-[10.5px] font-bold text-[#DFB96F] transition hover:bg-[#19301F] disabled:opacity-50"
+                                    title="Send automatic background SMS via Semaphore PH"
+                                  >
+                                    <Send className="h-3 w-3" />
+                                    <span>{isSendingSms ? "Sending…" : "Auto SMS"}</span>
+                                  </button>
+                                )}
+                                <a
+                                  href={customerSmsHref}
+                                  onClick={() => void handleMarkManualOrderSms(order)}
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-bold transition ${
+                                    smsSentForStage
+                                      ? "border-emerald-700/30 bg-white text-emerald-900 hover:bg-emerald-100"
+                                      : "border-emerald-700/35 bg-emerald-700 text-white hover:bg-emerald-800"
+                                  }`}
+                                  title={`Open SMS app pre-filled for ${normalizedPhone}`}
+                                >
+                                  <MessageSquare className="h-3 w-3" />
+                                  <span>
+                                    {cloudSmsAutoEnabled
+                                      ? "Phone SMS"
+                                      : smsSentForStage
+                                        ? "Resend SMS"
+                                        : getOrderSmsStageLabel(order)}
+                                  </span>
+                                </a>
+                              </div>
+                            </div>
+                          );
+                        })()}
+
+                        {smsToast && (
+                          <p className="mb-2 rounded-xl border border-emerald-700/20 bg-emerald-50 px-3 py-1.5 text-[10.5px] font-semibold text-emerald-900">
+                            {smsToast}
+                          </p>
+                        )}
 
                         <div className="flex items-center gap-2">
                           {order.status === "new" && (
@@ -1741,33 +1850,19 @@ export function KitchenDashboard({
                           )}
 
                           {order.status === "ready" && !isDelivery && (
-                            <>
-                              {order.orderType === "Pickup" && order.phone && (
-                                <a
-                                  href={`sms:${order.phone.replace(/\s+/g, "")}?body=${encodeURIComponent(
-                                    `Hello ${order.customer || "Guest"}! Your PIYO Pick-up Order #${String(order.orderNumber).padStart(4, "0")} is freshly packed and ready at our Km. 64 Tagaytay counter. See you shortly!`,
-                                  )}`}
-                                  className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-700/30 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
-                                  title="Text customer that pickup order is ready"
-                                >
-                                  <MessageSquare className="h-3.5 w-3.5" />
-                                  <span>Text Ready</span>
-                                </a>
-                              )}
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleAdvanceStatus(order, "completed")}
-                                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2.5 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B] disabled:opacity-50"
-                              >
-                                <Check className="h-4 w-4" />
-                                <span>
-                                  {order.orderType === "Pickup"
-                                    ? "Picked Up · Complete"
-                                    : "Served · Complete"}
-                                </span>
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleAdvanceStatus(order, "completed")}
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2.5 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B] disabled:opacity-50"
+                            >
+                              <Check className="h-4 w-4" />
+                              <span>
+                                {order.orderType === "Pickup"
+                                  ? "Picked Up · Complete"
+                                  : "Served · Complete"}
+                              </span>
+                            </button>
                           )}
 
                           {order.status === "out_for_delivery" && (
