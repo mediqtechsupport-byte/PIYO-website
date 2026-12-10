@@ -92,6 +92,7 @@ export type KitchenOrder = {
 export type CreateCheckoutPayload = {
   orderType: OrderMode;
   tableNumber?: string | null;
+  tableSig?: string | null;
   customer?: string;
   phone?: string;
   scheduledFor?: string;
@@ -215,9 +216,28 @@ export const SCHEDULE_SLOTS = [
   "Late Dinner · 8:00 PM",
 ];
 
+export const FIXED_TABLE_COUNT = 12;
+export const FIXED_TABLE_NUMBERS = Array.from(
+  { length: FIXED_TABLE_COUNT },
+  (_, i) => String(i + 1),
+);
+const FIXED_TABLE_SET = new Set(FIXED_TABLE_NUMBERS);
+
+export type SignedTableQr = {
+  tableNumber: string;
+  label: string;
+  sig: string;
+  url: string;
+};
+
+export type LockedTableSession = {
+  tableNumber: string;
+  tableSig: string;
+};
+
 const STORAGE_ORDERS_KEY = "piyo_live_orders_v2";
 const STORAGE_SEQ_KEY = "piyo_order_seq_v1";
-const STORAGE_TABLE_KEY = "piyo_active_table_v1";
+const STORAGE_TABLE_KEY = "piyo_locked_table_v2";
 const STORAGE_CUSTOMER_ORDER_KEY = "piyo_customer_active_order_v1";
 const STORAGE_CUSTOMER_ORDERS_KEY = "piyo_customer_orders_v1";
 const STORAGE_ORDER_PREFS_KEY = "piyo_order_prefs_v2";
@@ -345,7 +365,7 @@ export function getDefaultOrderPrefs(activeTable?: string | null): OrderPreferen
   return {
     orderType: activeTable ? "Dine-In" : "Pickup",
     tableNumber: activeTable || "",
-    recipientName: activeTable ? `Table #${activeTable}` : "",
+    recipientName: "",
     phone: "",
     paymentMethod: "GCash",
     payAtCounter: Boolean(activeTable),
@@ -366,6 +386,8 @@ export function getSavedOrderPrefs(activeTable?: string | null): OrderPreference
     const validPayment = ONLINE_PAYMENT_METHODS.some(
       (m) => m.id === parsed.paymentMethod,
     );
+    const savedName = (parsed.recipientName || "").trim();
+    const cleanRecipient = /^table\s*#?\d+$/i.test(savedName) ? "" : savedName;
     return {
       ...defaults,
       ...parsed,
@@ -374,7 +396,7 @@ export function getSavedOrderPrefs(activeTable?: string | null): OrderPreference
         : validMode
           ? (parsed.orderType as OrderMode)
           : "Pickup",
-      tableNumber: activeTable || parsed.tableNumber || "",
+      tableNumber: activeTable || "",
       paymentMethod: validPayment
         ? (parsed.paymentMethod as PaymentMethod)
         : "GCash",
@@ -382,10 +404,7 @@ export function getSavedOrderPrefs(activeTable?: string | null): OrderPreference
         typeof parsed.payAtCounter === "boolean"
           ? parsed.payAtCounter
           : Boolean(activeTable),
-      recipientName:
-        activeTable && !parsed.recipientName
-          ? `Table #${activeTable}`
-          : parsed.recipientName || "",
+      recipientName: cleanRecipient,
     };
   } catch {
     return defaults;
@@ -532,21 +551,147 @@ function notifyTabs(eventType: "orders-updated", orderId?: string) {
   }
 }
 
-export function getActiveTableFromUrl(): string | null {
+export function getLockedTableSession(): LockedTableSession | null {
   try {
-    const params = new URLSearchParams(window.location.search);
-    const raw = params.get("table")?.trim();
-    if (raw) {
-      const cleaned = raw.replace(/[^a-zA-Z0-9\-\s]/g, "").slice(0, 16);
-      if (cleaned) {
-        window.sessionStorage.setItem(STORAGE_TABLE_KEY, cleaned);
-        return cleaned;
-      }
-    }
-    return window.sessionStorage.getItem(STORAGE_TABLE_KEY);
+    const raw = window.sessionStorage.getItem(STORAGE_TABLE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LockedTableSession>;
+    const tableNumber = String(parsed.tableNumber || "").trim();
+    const tableSig = String(parsed.tableSig || "").trim();
+    if (!FIXED_TABLE_SET.has(tableNumber) || !tableSig) return null;
+    return { tableNumber, tableSig };
   } catch {
     return null;
   }
+}
+
+function saveLockedTableSession(session: LockedTableSession | null) {
+  try {
+    if (!session) {
+      window.sessionStorage.removeItem(STORAGE_TABLE_KEY);
+    } else {
+      window.sessionStorage.setItem(STORAGE_TABLE_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function stripTableParamsFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("table") && !url.searchParams.has("sig")) return;
+    url.searchParams.delete("table");
+    url.searchParams.delete("sig");
+    const nextSearch = url.searchParams.toString();
+    const nextUrl = `${url.pathname}${nextSearch ? `?${nextSearch}` : ""}${url.hash}`;
+    window.history.replaceState(null, "", nextUrl);
+  } catch {
+    // Ignore
+  }
+}
+
+export async function resolveLockedTableFromUrl(): Promise<{
+  table: LockedTableSession | null;
+  rejectedTamper: boolean;
+}> {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawTable = params.get("table")?.trim() || "";
+    const rawSig = params.get("sig")?.trim() || "";
+
+    if (!rawTable) {
+      return { table: getLockedTableSession(), rejectedTamper: false };
+    }
+
+    // Immediately scrub ?table=&sig= from the browser address bar so customers cannot edit it
+    stripTableParamsFromUrl();
+
+    if (!FIXED_TABLE_SET.has(rawTable) || !rawSig) {
+      saveLockedTableSession(null);
+      return { table: null, rejectedTamper: true };
+    }
+
+    if (IS_SUPABASE_LIVE) {
+      const res = await fetch(
+        `${SUPABASE_FUNCTIONS_URL}/kitchen-api/verify-table?table=${encodeURIComponent(rawTable)}&sig=${encodeURIComponent(rawSig)}`,
+        { headers: supabaseFunctionHeaders() },
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        valid?: boolean;
+        tableNumber?: string;
+      };
+      if (!res.ok || !data.valid || !data.tableNumber) {
+        saveLockedTableSession(null);
+        return { table: null, rejectedTamper: true };
+      }
+      const locked: LockedTableSession = {
+        tableNumber: data.tableNumber,
+        tableSig: rawSig,
+      };
+      saveLockedTableSession(locked);
+      return { table: locked, rejectedTamper: false };
+    }
+
+    if (rawSig !== `local-fixed-t${rawTable}`) {
+      saveLockedTableSession(null);
+      return { table: null, rejectedTamper: true };
+    }
+    const locked: LockedTableSession = {
+      tableNumber: rawTable,
+      tableSig: rawSig,
+    };
+    saveLockedTableSession(locked);
+    return { table: locked, rejectedTamper: false };
+  } catch {
+    return { table: getLockedTableSession(), rejectedTamper: false };
+  }
+}
+
+export function getActiveTableFromUrl(): string | null {
+  return getLockedTableSession()?.tableNumber || null;
+}
+
+export async function fetchSignedTableQrs(pin?: string): Promise<{
+  fixedTableCount: number;
+  baseUrl: string;
+  tables: SignedTableQr[];
+}> {
+  const defaultOrigin =
+    typeof window !== "undefined"
+      ? `${window.location.origin}${window.location.pathname.replace(/\/kitchen\/?$/i, "/")}`
+      : "https://mediqtechsupport-byte.github.io/PIYO-website/";
+  const normalizedBase = defaultOrigin.endsWith("/")
+    ? defaultOrigin
+    : `${defaultOrigin}/`;
+
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/table-qrs`, {
+      headers: supabaseFunctionHeaders(pin),
+    });
+    if (!res.ok) {
+      throw await parseStaffApiError(res, "Table QR API error");
+    }
+    return (await res.json()) as {
+      fixedTableCount: number;
+      baseUrl: string;
+      tables: SignedTableQr[];
+    };
+  }
+
+  return {
+    fixedTableCount: FIXED_TABLE_COUNT,
+    baseUrl: normalizedBase,
+    tables: FIXED_TABLE_NUMBERS.map((tableNumber) => {
+      const sig = `local-fixed-t${tableNumber}`;
+      return {
+        tableNumber,
+        label: `Table #${tableNumber}`,
+        sig,
+        url: `${normalizedBase}?table=${tableNumber}&sig=${sig}`,
+      };
+    }),
+  };
 }
 
 export function getPaymentReturnParams(): {

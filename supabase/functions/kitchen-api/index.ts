@@ -3,6 +3,8 @@ import {
   broadcastRealtimeEvent,
   buildCustomerOrderSms,
   consumeRateLimit,
+  FIXED_TABLE_COUNT,
+  FIXED_TABLE_NUMBERS,
   getClientIp,
   getCorsHeaders,
   getServiceSupabase,
@@ -17,8 +19,10 @@ import {
   normalizePaymentRefKey,
   normalizePhMobile,
   sendSemaphoreSms,
+  signFixedTableNumber,
   VALID_ORDER_STATUSES,
   VALID_RESERVATION_STATUSES,
+  verifyFixedTableSignature,
   verifyKitchenPin,
   verifyKitchenPinWithLockout,
   verifyPaymentWebhookSecret,
@@ -179,7 +183,81 @@ Deno.serve(async (request: Request) => {
         paymongoEnabled: Boolean(pmKey),
         paymongoMode: pmKey.startsWith("sk_live_") ? "live" : pmKey ? "test" : "off",
         smsAutoEnabled: Boolean(Deno.env.get("SEMAPHORE_API_KEY")?.trim()),
+        fixedTableCount: FIXED_TABLE_COUNT,
         hardened: true,
+      },
+      200,
+      request,
+    );
+  }
+
+  // 1a. GET /table-qrs — Fixed Tables #1–#12 with server-signed anti-tamper tokens (PIN protected + lockout)
+  if (request.method === "GET" && route === "/table-qrs") {
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
+    const baseUrl = (
+      Deno.env.get("PUBLIC_SITE_URL")?.trim() ||
+      "https://mediqtechsupport-byte.github.io/PIYO-website/"
+    ).replace(/\?.*$/, "");
+    const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+
+    const tables = await Promise.all(
+      FIXED_TABLE_NUMBERS.map(async (tableNumber) => {
+        const sig = (await signFixedTableNumber(tableNumber)) || "";
+        return {
+          tableNumber,
+          label: `Table #${tableNumber}`,
+          sig,
+          url: `${normalizedBase}?table=${tableNumber}&sig=${sig}`,
+        };
+      }),
+    );
+
+    return jsonResponse(
+      {
+        fixedTableCount: FIXED_TABLE_COUNT,
+        baseUrl: normalizedBase,
+        tables,
+      },
+      200,
+      request,
+    );
+  }
+
+  // 1a-pub. GET /verify-table?table=...&sig=... — Verifies a scanned Table QR is genuine & unedited
+  if (request.method === "GET" && route === "/verify-table") {
+    const ip = getClientIp(request);
+    const rate = await consumeRateLimit(supabase, `verify_table:${ip}`, 30, 600);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { valid: false, error: "Too many table verification attempts. Please wait a moment." },
+        429,
+        request,
+        { "Retry-After": String(rate.retryAfterSeconds) },
+      );
+    }
+
+    const rawTable = url.searchParams.get("table");
+    const rawSig = url.searchParams.get("sig");
+    const verified = await verifyFixedTableSignature(rawTable, rawSig);
+    if (!verified.valid) {
+      return jsonResponse(
+        {
+          valid: false,
+          error:
+            "Invalid or edited Table QR link. Please scan the fixed QR stand on your PIYO table (Table #1 – #12).",
+        },
+        403,
+        request,
+      );
+    }
+
+    return jsonResponse(
+      {
+        valid: true,
+        tableNumber: verified.tableNumber,
+        label: `Table #${verified.tableNumber}`,
       },
       200,
       request,

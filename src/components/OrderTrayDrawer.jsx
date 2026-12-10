@@ -28,6 +28,7 @@ import {
   Navigation,
   Compass,
   Radio,
+  Lock,
 } from 'lucide-react';
 import { RESTAURANT_INFO } from '../data/menuData';
 import { formatPeso } from '../utils/hours';
@@ -67,6 +68,7 @@ export function OrderTrayDrawer({
   onRemoveItem,
   onClear,
   activeTable = null,
+  activeTableSig = null,
   deliveryPrefs,
   onUpdateDeliveryPrefs,
   onOrderCreated,
@@ -77,9 +79,10 @@ export function OrderTrayDrawer({
   const rawOrderType =
     deliveryPrefs?.orderType || (activeTable ? 'Dine-In' : 'Pickup');
   const orderType = rawOrderType === 'Dine-In' ? 'Dine-In' : 'Pickup';
-  const tableNumber = activeTable || deliveryPrefs?.tableNumber || '';
-  const recipientName =
-    deliveryPrefs?.recipientName || (activeTable ? `Table #${activeTable}` : '');
+  // Strictly locked to verified Table QR (cannot be edited by user)
+  const tableNumber = activeTable || '';
+  const hasVerifiedTable = Boolean(activeTable && activeTableSig);
+  const recipientName = deliveryPrefs?.recipientName || '';
   const phone = deliveryPrefs?.phone || '';
   const paymentMethod = ONLINE_PAYMENT_METHODS.some(
     (m) => m.id === deliveryPrefs?.paymentMethod
@@ -316,8 +319,10 @@ export function OrderTrayDrawer({
         );
         return;
       }
-    } else if (!tableNumber.trim() && !recipientName.trim()) {
-      setSubmitError('Please enter your Table # or name so our servers know where to serve.');
+    } else if (!hasVerifiedTable) {
+      setSubmitError(
+        'Dine-In table numbers are fixed & locked. Please scan the official QR stand on your PIYO table (Table #1 – #12), or switch to Pick-up.'
+      );
       return;
     }
 
@@ -335,7 +340,8 @@ export function OrderTrayDrawer({
     try {
       const result = await createCheckoutOrder({
         orderType,
-        tableNumber: isDineIn ? tableNumber.trim() || null : null,
+        tableNumber: isDineIn ? tableNumber : null,
+        tableSig: isDineIn ? activeTableSig : null,
         customer:
           recipientName.trim() || (tableNumber ? `Table #${tableNumber}` : 'PIYO Guest'),
         phone: phone.trim() || undefined,
@@ -444,6 +450,9 @@ export function OrderTrayDrawer({
     : '';
 
   const ctaLabel = (() => {
+    if (isDineIn && !hasVerifiedTable) {
+      return 'Scan Fixed Table QR (#1–#12) to Order Dine-In';
+    }
     if (isSubmitting) {
       return isDineIn && payAtCounter
         ? 'Sending to Kitchen…'
@@ -808,17 +817,18 @@ export function OrderTrayDrawer({
             </div>
           ) : (
             <div className="space-y-4">
-              {/* QR Table Banner (when opened via ?table=5) */}
-              {activeTable && (
+              {/* Locked Table QR Banner (when verified via signed ?table=X&sig=...) */}
+              {hasVerifiedTable && (
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#DFB96F]/55 bg-[#08130B] px-3.5 py-2.5 text-xs text-[#FAF6EC]">
                   <span className="inline-flex items-center gap-2 font-semibold">
                     <QrCode className="h-4 w-4 text-[#DFB96F]" />
                     <span>
-                      Checked in at <strong className="text-[#DFB96F]">Table #{activeTable}</strong>
+                      Fixed at <strong className="text-[#DFB96F]">Table #{activeTable}</strong>
                     </span>
                   </span>
-                  <span className="rounded-full bg-[#DFB96F]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#DFB96F]">
-                    QR Dine-In
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DFB96F]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#DFB96F]">
+                    <Lock className="h-2.5 w-2.5" />
+                    <span>Locked</span>
                   </span>
                 </div>
               )}
@@ -937,17 +947,30 @@ export function OrderTrayDrawer({
                   </div>
                 )}
 
-                {isDineIn && !activeTable && (
-                  <input
-                    type="text"
-                    value={tableNumber}
-                    onChange={(e) => {
-                      patchPrefs({ tableNumber: e.target.value });
-                      if (submitError) setSubmitError('');
-                    }}
-                    placeholder="Table Number (e.g. Table 5 or Garden 2) *"
-                    className="w-full rounded-xl border border-[#0D1C11]/18 bg-[#FAF6EC] px-3 py-2 text-xs text-[#1D231E] placeholder-[#718275] focus:border-[#0D1C11] focus:outline-none"
-                  />
+                {isDineIn && (
+                  hasVerifiedTable ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#0D1C11]/20 bg-[#EFE7D6] px-3 py-2 text-xs text-[#0D1C11]">
+                      <div className="flex items-center gap-2">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-[#8A5316]" aria-hidden="true" />
+                        <span className="font-bold">Table #{activeTable}</span>
+                      </div>
+                      <span className="rounded-full bg-[#0D1C11]/10 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#46574A]">
+                        Fixed · Cannot Edit
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 rounded-xl border border-amber-700/30 bg-amber-50 px-3 py-2.5 text-[11px] leading-relaxed text-amber-950">
+                      <p className="flex items-center gap-1.5 font-bold text-[#08130B]">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-[#8A5316]" aria-hidden="true" />
+                        <span>Table Number Locked (Scan Fixed Table QR)</span>
+                      </p>
+                      <p>
+                        To prevent wrong-table orders, Dine-In requires scanning the fixed QR stand
+                        on your table (<strong>Table #1 – #12</strong>) at PIYO Tagaytay. Ordering
+                        ahead? Switch to <strong>Pick-up</strong> above.
+                      </p>
+                    </div>
+                  )
                 )}
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1359,8 +1382,8 @@ export function OrderTrayDrawer({
             <button
               type="button"
               onClick={handleSubmitOrder}
-              disabled={isSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-4 py-3 text-sm font-bold text-[#FAF6EC] shadow-md transition hover:bg-[#172B1C] disabled:opacity-60"
+              disabled={isSubmitting || (isDineIn && !hasVerifiedTable)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-4 py-3 text-sm font-bold text-[#FAF6EC] shadow-md transition hover:bg-[#172B1C] disabled:cursor-not-allowed disabled:opacity-55"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin text-[#DFB96F]" />

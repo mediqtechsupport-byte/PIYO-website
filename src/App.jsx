@@ -1,10 +1,11 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Facebook, Instagram, ExternalLink, ArrowRight, QrCode, Bell, X, Check } from 'lucide-react';
+import { Facebook, Instagram, ExternalLink, ArrowRight, QrCode, Lock, Bell, X, Check } from 'lucide-react';
 import { RESTAURANT_INFO, MENU_ITEMS } from './data/menuData';
 import { getTagaytayOpenStatus, formatPeso } from './utils/hours';
 import {
-  getActiveTableFromUrl,
+  getLockedTableSession,
+  resolveLockedTableFromUrl,
   getPaymentReturnParams,
   clearPaymentReturnParams,
   getOrderById,
@@ -66,13 +67,20 @@ function isKitchenLocation() {
 export default function App() {
   const [isKitchenView, setIsKitchenView] = useState(() => isKitchenLocation());
   const isStaffView = isKitchenView;
-  const [activeTable] = useState(() => getActiveTableFromUrl());
+  const [lockedTable, setLockedTable] = useState(() => getLockedTableSession());
+  const activeTable = lockedTable?.tableNumber || null;
+  const activeTableSig = lockedTable?.tableSig || null;
   const [deliveryPrefs, setDeliveryPrefs] = useState(() =>
-    getSavedOrderPrefs(getActiveTableFromUrl())
+    getSavedOrderPrefs(getLockedTableSession()?.tableNumber || null)
   );
   const updateDeliveryPrefs = (partial) => {
     setDeliveryPrefs((prev) => {
-      const next = { ...prev, ...partial };
+      const next = {
+        ...prev,
+        ...partial,
+        // Never allow client edits to overwrite the locked Table QR number
+        tableNumber: lockedTable?.tableNumber || '',
+      };
       saveOrderPrefs(next);
       return next;
     });
@@ -317,6 +325,35 @@ export default function App() {
       active = false;
     };
   }, [isStaffView]);
+
+  // Verify & cryptographically lock any scanned Table QR (?table=X&sig=...) on load, scrubbing URL params immediately
+  useEffect(() => {
+    let active = true;
+    void resolveLockedTableFromUrl().then(({ table, rejectedTamper }) => {
+      if (!active) return;
+      if (table) {
+        setLockedTable(table);
+        setDeliveryPrefs((prev) => {
+          const next = {
+            ...prev,
+            orderType: 'Dine-In',
+            tableNumber: table.tableNumber,
+            payAtCounter: true,
+          };
+          saveOrderPrefs(next);
+          return next;
+        });
+      } else if (rejectedTamper) {
+        setLockedTable(null);
+        setToastText(
+          'Invalid or edited Table QR link. Please scan the fixed QR stand on your PIYO table (Table #1 – #12).'
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Sync #kitchen / /kitchen route changes
   useEffect(() => {
@@ -1032,14 +1069,18 @@ export default function App() {
         activeOrdersCount={activeTrackedOrders.length}
       />
 
-      {/* Active Table QR Check-In Strip (shown automatically when opened via ?table=5) */}
+      {/* Active Fixed Table QR Check-In Strip (locked via signed Table #1–#12 QR) */}
       {activeTable && (
         <div className="relative z-10 border-b border-[#DFB96F]/30 bg-[#08130B]/85 px-4 py-2 text-center text-xs text-[#FAF6EC] backdrop-blur-xs">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2">
             <QrCode className="h-3.5 w-3.5 text-[#DFB96F]" />
             <span>
-              Dine-In QR active for <strong className="text-[#DFB96F]">Table #{activeTable}</strong> —
-              your table number is auto-filled in your order tray.
+              Dine-In QR locked to <strong className="text-[#DFB96F]">Table #{activeTable}</strong> —
+              fixed table number (cannot be edited).
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#DFB96F]">
+              <Lock className="h-2.5 w-2.5" />
+              <span>Locked</span>
             </span>
           </div>
         </div>
@@ -1187,6 +1228,7 @@ export default function App() {
             onRemoveItem={removeTrayItem}
             onClear={() => setTrayItems([])}
             activeTable={activeTable}
+            activeTableSig={activeTableSig}
             deliveryPrefs={deliveryPrefs}
             onUpdateDeliveryPrefs={updateDeliveryPrefs}
             trackedOrders={trackedOrders}

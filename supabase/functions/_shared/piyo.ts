@@ -130,6 +130,68 @@ function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
+export const FIXED_TABLE_COUNT = 12;
+export const FIXED_TABLE_NUMBERS = Array.from(
+  { length: FIXED_TABLE_COUNT },
+  (_, i) => String(i + 1),
+);
+const FIXED_TABLE_SET = new Set(FIXED_TABLE_NUMBERS);
+
+export function normalizeFixedTableNumber(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = String(raw)
+    .trim()
+    .replace(/^table\s*#?/i, "")
+    .replace(/^#/, "");
+  return FIXED_TABLE_SET.has(cleaned) ? cleaned : null;
+}
+
+async function getTableQrKeyMaterial(): Promise<string> {
+  const custom = Deno.env.get("TABLE_QR_SECRET")?.trim();
+  if (custom) return custom;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() || "";
+  return `piyo-fixed-table-qr-v1:${serviceKey}`;
+}
+
+export async function signFixedTableNumber(rawTable: string): Promise<string | null> {
+  const tableNum = normalizeFixedTableNumber(rawTable);
+  if (!tableNum) return null;
+  const secret = await getTableQrKeyMaterial();
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sigBuf = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    enc.encode(`piyo-tagaytay-table:${tableNum}`),
+  );
+  return Array.from(new Uint8Array(sigBuf))
+    .slice(0, 8)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function verifyFixedTableSignature(
+  rawTable?: string | null,
+  rawSig?: string | null,
+): Promise<{ valid: true; tableNumber: string } | { valid: false }> {
+  const tableNum = normalizeFixedTableNumber(rawTable);
+  const provided = String(rawSig || "").trim().toLowerCase();
+  if (!tableNum || !/^[0-9a-f]{16}$/.test(provided)) {
+    return { valid: false };
+  }
+  const expected = await signFixedTableNumber(tableNum);
+  if (!expected) return { valid: false };
+  const enc = new TextEncoder();
+  const ok = timingSafeEqualBytes(enc.encode(provided), enc.encode(expected));
+  return ok ? { valid: true, tableNumber: tableNum } : { valid: false };
+}
+
 export async function verifyKitchenPin(request: Request): Promise<boolean> {
   const expected = Deno.env.get("KITCHEN_PIN")?.trim() || "2025";
   const provided = request.headers.get("X-Kitchen-Pin") || "";

@@ -47,6 +47,8 @@ import {
   clearLocalCompletedOrders,
   confirmPaymentReceived,
   createCheckoutOrder,
+  fetchSignedTableQrs,
+  FIXED_TABLE_COUNT,
   formatKitchenAuthError,
   getLiveBackendCapabilities,
   getOrderGrandTotal,
@@ -66,6 +68,7 @@ import {
   type KitchenOrder,
   type LiveBackendCapabilities,
   type OrderStatus,
+  type SignedTableQr,
 } from "@/services/orderService";
 import {
   buildOwnerEmailHref,
@@ -3136,7 +3139,7 @@ export function KitchenDashboard({
             )}
           </div>
         ) : (
-          <TableQrStudio />
+          <TableQrStudio activePin={activePin} />
         )}
       </main>
 
@@ -3326,146 +3329,151 @@ export function KitchenDashboard({
   );
 }
 
-function TableQrStudio() {
-  const defaultOrigin =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${window.location.pathname.replace(/\/kitchen\/?$/i, "/")}`
-      : "https://mediqtechsupport-byte.github.io/PIYO-website/";
-  const [baseUrl, setBaseUrl] = useState(defaultOrigin);
-  const [tableCount, setTableCount] = useState(12);
-  const [qrMap, setQrMap] = useState<Record<number, string>>({});
+function TableQrStudio({ activePin }: { activePin: string }) {
+  const [signedTables, setSignedTables] = useState<SignedTableQr[]>([]);
+  const [qrMap, setQrMap] = useState<Record<string, string>>({});
+  const [qrLoading, setQrLoading] = useState(true);
+  const [qrError, setQrError] = useState("");
 
   useEffect(() => {
     let active = true;
-    const cleanBase = baseUrl.trim().replace(/\?.*$/, "");
-    const generate = async () => {
-      const next: Record<number, string> = {};
-      for (let t = 1; t <= tableCount; t += 1) {
-        const url = `${cleanBase}?table=${t}`;
-        try {
-          next[t] = await QRCode.toDataURL(url, {
-            width: 320,
-            margin: 1,
-            color: { dark: "#08130B", light: "#FAF6EC" },
-          });
-        } catch {
-          // Ignore malformed URLs while typing
+    const loadSignedQrs = async () => {
+      try {
+        setQrLoading(true);
+        setQrError("");
+        const data = await fetchSignedTableQrs(activePin);
+        if (!active) return;
+        setSignedTables(data.tables || []);
+        const next: Record<string, string> = {};
+        for (const t of data.tables || []) {
+          try {
+            next[t.tableNumber] = await QRCode.toDataURL(t.url, {
+              width: 320,
+              margin: 1,
+              color: { dark: "#08130B", light: "#FAF6EC" },
+            });
+          } catch {
+            // Skip malformed QR
+          }
         }
+        if (active) setQrMap(next);
+      } catch (err) {
+        if (active) {
+          setQrError(
+            err instanceof Error
+              ? err.message
+              : "Could not load fixed Table QR codes right now.",
+          );
+        }
+      } finally {
+        if (active) setQrLoading(false);
       }
-      if (active) setQrMap(next);
     };
-    void generate();
+    void loadSignedQrs();
     return () => {
       active = false;
     };
-  }, [baseUrl, tableCount]);
-
-  const cleanBase = baseUrl.trim().replace(/\?.*$/, "");
+  }, [activePin]);
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#DFB96F]/25 bg-[#0D1C11] p-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4 sm:rounded-3xl sm:p-5">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#DFB96F]/25 bg-[#0D1C11] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:rounded-3xl sm:p-5">
         <div className="min-w-0 flex-1 space-y-1 sm:min-w-[260px] sm:space-y-2">
-          <p className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-[#DFB96F] sm:text-[10px] sm:tracking-[0.22em]">
-            Dine-In Table Tent Generator
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFB96F]">
+              <Lock className="h-3 w-3" />
+              <span>Fixed · Tables #1 – #{FIXED_TABLE_COUNT}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+              <ShieldCheck className="h-3 w-3" />
+              <span>Signed Anti-Tamper QR</span>
+            </span>
+          </div>
           <h2 className="font-serif text-xl font-semibold leading-tight text-[#FAF6EC] sm:text-2xl">
-            Unique QR Codes per Table
+            Fixed Table QR Tents (Locked)
           </h2>
           <p className="text-[11.5px] leading-relaxed text-[#B7C7BD] sm:text-xs">
-            Scanning opens PIYO&apos;s menu with{" "}
-            <strong className="text-[#FAF6EC]">Dine-In</strong> &amp;{" "}
-            <strong className="text-[#DFB96F]">Table #</strong> auto-filled.
+            Tables #1 to #{FIXED_TABLE_COUNT} are{" "}
+            <strong className="text-[#FAF6EC]">permanently fixed &amp; cryptographically signed</strong>.
+            Scanning locks the guest&apos;s Dine-In <strong className="text-[#DFB96F]">Table #</strong>{" "}
+            automatically so nobody can edit the URL or change table numbers.
           </p>
         </div>
 
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end sm:gap-3">
-          <div className="w-full sm:w-auto">
-            <label className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-[#9BB0A1] sm:text-[10px]">
-              Menu URL
-            </label>
-            <input
-              type="url"
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              className="w-full rounded-xl border border-[#DFB96F]/25 bg-[#061009] px-3 py-2 text-xs text-[#FAF6EC] focus:border-[#DFB96F] focus:outline-none sm:w-72"
-            />
-          </div>
-          <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:gap-3">
-            <div className="min-w-0">
-              <label className="mb-1 block text-[9.5px] font-bold uppercase tracking-wider text-[#9BB0A1] sm:text-[10px]">
-                Tables
-              </label>
-              <select
-                value={tableCount}
-                onChange={(e) => setTableCount(Number(e.target.value))}
-                className="h-[36px] w-full rounded-xl border border-[#DFB96F]/25 bg-[#061009] px-3 text-xs font-bold text-[#FAF6EC] focus:border-[#DFB96F] focus:outline-none sm:h-auto sm:w-auto sm:py-2"
-              >
-                {[6, 10, 12, 16, 20].map((n) => (
-                  <option key={n} value={n}>
-                    Tables 1–{n}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#DFB96F] px-3.5 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B] sm:h-auto sm:px-4 sm:py-2"
-            >
-              <Printer className="h-3.5 w-3.5 shrink-0" />
-              <span>Print QR Cards</span>
-            </button>
-          </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#DFB96F] px-4 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B]"
+          >
+            <Printer className="h-3.5 w-3.5 shrink-0" />
+            <span>Print Fixed QR Cards</span>
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-        {Array.from({ length: tableCount }, (_, i) => i + 1).map((tableNum) => {
-          const tableUrl = `${cleanBase}?table=${tableNum}`;
-          return (
-            <div
-              key={tableNum}
-              className="flex flex-col items-center rounded-2xl border border-[#DFB96F]/30 bg-[#FAF6EC] p-3 text-center text-[#08130B] shadow-lg sm:rounded-3xl sm:p-5"
-            >
-              <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#8A5316] sm:text-[10px] sm:tracking-[0.22em]">
-                PIYO · Tagaytay
-              </span>
-              <h3 className="mt-0.5 font-serif text-lg font-bold sm:mt-1 sm:text-2xl">
-                Table #{tableNum}
-              </h3>
-              <p className="text-[10px] text-[#4B5E50] sm:text-[11px]">
-                Scan to browse &amp; order
-              </p>
+      {qrError && (
+        <p className="rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-xs font-semibold text-rose-200">
+          {qrError}
+        </p>
+      )}
 
-              <div className="my-2.5 rounded-xl border border-[#08130B]/10 bg-[#FAF6EC] p-1.5 shadow-inner sm:my-4 sm:rounded-2xl sm:p-2">
-                {qrMap[tableNum] ? (
-                  <img
-                    src={qrMap[tableNum]}
-                    alt={`QR Code for PIYO Table #${tableNum}`}
-                    className="h-28 w-28 object-contain sm:h-40 sm:w-40"
-                  />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: FIXED_TABLE_COUNT }, (_, i) => String(i + 1)).map(
+          (tableNum) => {
+            const signed = signedTables.find((t) => t.tableNumber === tableNum);
+            const tableUrl = signed?.url || "";
+            return (
+              <div
+                key={tableNum}
+                className="flex flex-col items-center rounded-2xl border border-[#DFB96F]/30 bg-[#FAF6EC] p-3 text-center text-[#08130B] shadow-lg sm:rounded-3xl sm:p-5"
+              >
+                <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#8A5316] sm:text-[10px] sm:tracking-[0.22em]">
+                  PIYO · Tagaytay
+                </span>
+                <h3 className="mt-0.5 font-serif text-lg font-bold sm:mt-1 sm:text-2xl">
+                  Table #{tableNum}
+                </h3>
+                <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#08130B]/8 px-2 py-0.5 text-[9.5px] font-bold text-[#3A4D40]">
+                  <Lock className="h-2.5 w-2.5 text-[#8A5316]" />
+                  <span>Fixed · Locked QR</span>
+                </span>
+
+                <div className="my-2.5 rounded-xl border border-[#08130B]/10 bg-[#FAF6EC] p-1.5 shadow-inner sm:my-4 sm:rounded-2xl sm:p-2">
+                  {!qrLoading && qrMap[tableNum] ? (
+                    <img
+                      src={qrMap[tableNum]}
+                      alt={`Signed Fixed QR Code for PIYO Table #${tableNum}`}
+                      className="h-28 w-28 object-contain sm:h-40 sm:w-40"
+                    />
+                  ) : (
+                    <div className="grid h-28 w-28 place-items-center text-xs text-[#6E8275] sm:h-40 sm:w-40">
+                      Signing QR…
+                    </div>
+                  )}
+                </div>
+
+                {tableUrl ? (
+                  <a
+                    href={tableUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#08130B] px-3 py-1.5 text-[10.5px] font-bold text-[#FAF6EC] transition hover:bg-[#152517] sm:px-3.5 sm:text-[11px]"
+                    title={`Open locked signed link for Table #${tableNum}`}
+                  >
+                    <span className="sm:hidden">Test #{tableNum}</span>
+                    <span className="hidden sm:inline">Test Table #{tableNum}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0 text-[#DFB96F]" />
+                  </a>
                 ) : (
-                  <div className="grid h-28 w-28 place-items-center text-xs text-[#6E8275] sm:h-40 sm:w-40">
-                    Generating…
-                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#08130B]/15 px-3 py-1.5 text-[10.5px] font-bold text-[#4B5E50]">
+                    Loading…
+                  </span>
                 )}
               </div>
-
-              <a
-                href={tableUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#08130B] px-3 py-1.5 text-[10.5px] font-bold text-[#FAF6EC] transition hover:bg-[#152517] sm:px-3.5 sm:text-[11px]"
-                title={tableUrl}
-              >
-                <span className="sm:hidden">Test #{tableNum}</span>
-                <span className="hidden sm:inline">Test Table #{tableNum}</span>
-                <ExternalLink className="h-3 w-3 shrink-0 text-[#DFB96F]" />
-              </a>
-            </div>
-          );
-        })}
+            );
+          },
+        )}
       </div>
     </div>
   );

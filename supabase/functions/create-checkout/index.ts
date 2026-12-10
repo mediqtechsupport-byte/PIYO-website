@@ -9,9 +9,11 @@ import {
   isPaymentRefActiveInTable,
   jsonResponse,
   mapOrderRow,
+  normalizeFixedTableNumber,
   normalizePaymentRefKey,
   normalizePhMobile,
   VALID_ORDER_MODES,
+  verifyFixedTableSignature,
   verifyKitchenPin,
   type OrderMode,
 } from "../_shared/piyo.ts";
@@ -42,6 +44,7 @@ Deno.serve(async (request: Request) => {
   let body: {
     orderType?: string;
     tableNumber?: string | null;
+    tableSig?: string | null;
     customer?: string;
     phone?: string;
     scheduledFor?: string;
@@ -148,7 +151,27 @@ Deno.serve(async (request: Request) => {
   }
 
   const total = Math.max(0, subtotal - discountAmount);
-  const tableNumber = body.tableNumber ? String(body.tableNumber).trim().slice(0, 24) : null;
+  let tableNumber: string | null = null;
+  if (orderType === "Dine-In") {
+    if (isStaffRequest) {
+      tableNumber =
+        normalizeFixedTableNumber(body.tableNumber) ||
+        (body.tableNumber ? String(body.tableNumber).trim().slice(0, 24) : null);
+    } else {
+      const verifiedTable = await verifyFixedTableSignature(body.tableNumber, body.tableSig);
+      if (!verifiedTable.valid) {
+        return jsonResponse(
+          {
+            error:
+              "Fixed Table QR verification is required for Dine-In orders. Please scan the official QR stand on your PIYO table (Table #1 – #12).",
+          },
+          403,
+          request,
+        );
+      }
+      tableNumber = verifiedTable.tableNumber;
+    }
+  }
   const scheduledFor = String(body.scheduledFor || "ASAP (Fastest)").trim().slice(0, 48);
   const notes = String(body.notes || "").trim().slice(0, 320);
 
