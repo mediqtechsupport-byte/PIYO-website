@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Facebook, Instagram, ExternalLink, ArrowRight, ChefHat, QrCode, Bell, X, Check } from 'lucide-react';
+import { Facebook, Instagram, ExternalLink, ArrowRight, QrCode, Bell, X, Check } from 'lucide-react';
 import { RESTAURANT_INFO, MENU_ITEMS } from './data/menuData';
 import { getTagaytayOpenStatus, formatPeso } from './utils/hours';
 import {
@@ -894,17 +894,6 @@ export default function App() {
     0
   );
 
-  const openKitchenView = () => {
-    cancelActiveGlide();
-    const basePath = getAppBasePath();
-    const nextUrl = `${basePath}${window.location.search}#kitchen`;
-    if (window.location.pathname !== basePath || !window.location.hash.toLowerCase().startsWith('#kitchen')) {
-      window.history.pushState(null, '', nextUrl);
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    setIsKitchenView(true);
-  };
-
   const exitStaffView = (targetSection = 'home') => {
     cancelActiveGlide();
     const basePath = getAppBasePath();
@@ -1143,12 +1132,12 @@ export default function App() {
             </div>
           </div>
 
-          <div className="grid w-full max-w-[330px] grid-cols-2 gap-2 sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <a
               href={RESTAURANT_INFO.facebook}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2 sm:text-xs"
+              className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
             >
               <Facebook className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
               <span>Facebook</span>
@@ -1157,7 +1146,7 @@ export default function App() {
               href={RESTAURANT_INFO.instagram}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2 sm:text-xs"
+              className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
             >
               <Instagram className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
               <span>Instagram</span>
@@ -1166,19 +1155,11 @@ export default function App() {
               href={RESTAURANT_INFO.foodpandaUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E21B70]/45 bg-[#E21B70]/18 px-3 text-[11.5px] font-semibold text-[#FFD5E6] transition hover:bg-[#E21B70]/30 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2 sm:text-xs"
+              className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E21B70]/45 bg-[#E21B70]/18 px-3.5 text-[11.5px] font-semibold text-[#FFD5E6] transition hover:bg-[#E21B70]/30 sm:h-auto sm:py-2 sm:text-xs"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#FF6DA8]" />
               <span>Foodpanda Delivery</span>
             </a>
-            <button
-              type="button"
-              onClick={openKitchenView}
-              className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/10 px-3 text-[11.5px] font-semibold text-[#DFB96F] transition hover:bg-[#DFB96F]/20 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2 sm:text-xs"
-            >
-              <ChefHat className="h-3.5 w-3.5 shrink-0" />
-              <span>Owner / Kitchen</span>
-            </button>
           </div>
         </div>
       </footer>
