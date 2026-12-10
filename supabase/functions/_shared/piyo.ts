@@ -52,17 +52,24 @@ export const AUTO_SMS_ORDER_STATUSES = new Set<OrderStatus>([
   "cancelled",
 ]);
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://mediqtechsupport-byte.github.io",
+  "https://www.piyogrill.com",
+  "https://piyogrill.com",
+  "http://localhost:5174",
+  "http://localhost:5173",
+  "http://127.0.0.1:5174",
+];
+
 export function getCorsHeaders(request: Request): HeadersInit {
   const origin = request.headers.get("Origin") || "";
-  const allowed = (Deno.env.get("ALLOWED_ORIGINS") || "")
+  const configured = (Deno.env.get("ALLOWED_ORIGINS") || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-
+  const allowedList = configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS;
   const allowOrigin =
-    allowed.length === 0 || allowed.includes(origin)
-      ? origin || "*"
-      : allowed[0];
+    origin && allowedList.includes(origin) ? origin : allowedList[0];
 
   return {
     "Access-Control-Allow-Origin": allowOrigin,
@@ -70,6 +77,8 @@ export function getCorsHeaders(request: Request): HeadersInit {
     "Access-Control-Allow-Headers":
       "Content-Type, Authorization, apikey, X-Kitchen-Pin, X-Payment-Webhook-Secret",
     "Access-Control-Max-Age": "86400",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
     Vary: "Origin",
   };
 }
@@ -78,12 +87,14 @@ export function jsonResponse(
   body: unknown,
   status: number,
   request: Request,
+  extraHeaders?: Record<string, string>,
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       ...getCorsHeaders(request),
+      ...(extraHeaders || {}),
     },
   });
 }
@@ -99,6 +110,15 @@ export function getServiceSupabase() {
   });
 }
 
+export function getClientIp(request: Request): string {
+  const raw =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0] ||
+    request.headers.get("x-real-ip") ||
+    "unknown";
+  return raw.trim().slice(0, 64) || "unknown";
+}
+
 function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -111,6 +131,7 @@ function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
 export async function verifyKitchenPin(request: Request): Promise<boolean> {
   const expected = Deno.env.get("KITCHEN_PIN")?.trim() || "2025";
   const provided = request.headers.get("X-Kitchen-Pin") || "";
+  if (!provided) return false;
 
   const enc = new TextEncoder();
   const [aBuf, bBuf] = await Promise.all([
@@ -118,6 +139,83 @@ export async function verifyKitchenPin(request: Request): Promise<boolean> {
     crypto.subtle.digest("SHA-256", enc.encode(expected)),
   ]);
   return timingSafeEqualBytes(new Uint8Array(aBuf), new Uint8Array(bBuf));
+}
+
+export async function consumeRateLimit(
+  supabase: ReturnType<typeof getServiceSupabase>,
+  bucket: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<{ allowed: boolean; hits: number; retryAfterSeconds: number }> {
+  try {
+    const { data, error } = await supabase.rpc("consume_rate_limit", {
+      p_bucket: bucket,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+    });
+    if (error || !Array.isArray(data) || !data[0]) {
+      return { allowed: true, hits: 1, retryAfterSeconds: 0 };
+    }
+    return {
+      allowed: Boolean(data[0].allowed),
+      hits: Number(data[0].current_hits || 1),
+      retryAfterSeconds: Number(data[0].retry_after_seconds || 0),
+    };
+  } catch {
+    return { allowed: true, hits: 1, retryAfterSeconds: 0 };
+  }
+}
+
+export async function verifyKitchenPinWithLockout(
+  request: Request,
+  supabase: ReturnType<typeof getServiceSupabase>,
+): Promise<{
+  ok: boolean;
+  locked?: boolean;
+  retryAfterSeconds?: number;
+  remainingAttempts?: number;
+}> {
+  const ip = getClientIp(request);
+  const bucket = `pin_fail:${ip}`;
+  const MAX_FAILS = 5;
+  const LOCKOUT_SECONDS = 900; // 15 minutes
+
+  try {
+    const { data } = await supabase.rpc("check_rate_limit_status", {
+      p_bucket: bucket,
+      p_limit: MAX_FAILS,
+      p_window_seconds: LOCKOUT_SECONDS,
+    });
+    if (Array.isArray(data) && data[0]?.blocked) {
+      return {
+        ok: false,
+        locked: true,
+        retryAfterSeconds: Number(data[0].retry_after_seconds || LOCKOUT_SECONDS),
+        remainingAttempts: 0,
+      };
+    }
+  } catch {
+    // Proceed to PIN check if RPC temporarily unavailable
+  }
+
+  const valid = await verifyKitchenPin(request);
+  if (valid) {
+    // Clear failed counter on successful login
+    await supabase
+      .from("api_rate_limits")
+      .update({ hits: 0, updated_at: new Date().toISOString() })
+      .eq("bucket", bucket);
+    return { ok: true };
+  }
+
+  const fail = await consumeRateLimit(supabase, bucket, MAX_FAILS - 1, LOCKOUT_SECONDS);
+  const remaining = Math.max(0, MAX_FAILS - fail.hits);
+  return {
+    ok: false,
+    locked: remaining === 0,
+    retryAfterSeconds: remaining === 0 ? fail.retryAfterSeconds || LOCKOUT_SECONDS : 0,
+    remainingAttempts: remaining,
+  };
 }
 
 export async function verifyPaymentWebhookSecret(request: Request): Promise<boolean> {
@@ -134,7 +232,19 @@ export async function verifyPaymentWebhookSecret(request: Request): Promise<bool
   return timingSafeEqualBytes(new Uint8Array(aBuf), new Uint8Array(bBuf));
 }
 
-/** Normalizes Philippine mobile inputs (+639..., 639..., 09..., 9...) into 11-digit 09XXXXXXXXX. */
+export function isBotTrapTriggered(body: {
+  websiteUrl?: unknown;
+  formFillMs?: unknown;
+}): boolean {
+  if (typeof body.websiteUrl === "string" && body.websiteUrl.trim().length > 0) {
+    return true;
+  }
+  if (typeof body.formFillMs === "number" && body.formFillMs >= 0 && body.formFillMs < 900) {
+    return true;
+  }
+  return false;
+}
+
 export function normalizePhMobile(raw?: string | null): string | null {
   if (!raw) return null;
   const digits = raw.replace(/\D/g, "");
@@ -146,10 +256,35 @@ export function normalizePhMobile(raw?: string | null): string | null {
   return null;
 }
 
-/**
- * Verifies PayMongo's `Paymongo-Signature` header (`t=<ts>,te=<hex>,li=<hex>`)
- * using HMAC-SHA256 over `${t}.${rawBody}` with constant-time comparison.
- */
+export function normalizePaymentRefKey(raw?: string | null): string {
+  return String(raw || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+
+export function isLowEntropyJunkRef(alnumRef: string): boolean {
+  if (alnumRef.length < 6) return true;
+  // Block obvious troll strings like 00000000, 11111111, AAAAAA
+  if (/^([A-Z0-9])\1+$/.test(alnumRef)) return true;
+  const uniqueChars = new Set(alnumRef.split("")).size;
+  if (uniqueChars <= 2) return true;
+  return false;
+}
+
+export function maskPhone(phone?: string): string | undefined {
+  if (!phone) return undefined;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length >= 8) {
+    return `${digits.slice(0, 4)} ••• ${digits.slice(-4)}`;
+  }
+  return "•••";
+}
+
+export function maskEmail(email?: string): string | undefined {
+  if (!email) return undefined;
+  const at = email.indexOf("@");
+  if (at <= 1) return "•••";
+  return `${email.slice(0, 2)}•••${email.slice(at)}`;
+}
+
 export async function verifyPaymongoWebhookSignature(
   rawBody: string,
   signatureHeader: string | null,
@@ -193,7 +328,6 @@ export async function verifyPaymongoWebhookSignature(
   );
 }
 
-/** Broadcasts a zero-PII wake-up signal over Supabase Realtime REST so Kitchen & customer UIs update in <150ms. */
 export async function broadcastRealtimeEvent(
   eventName: "order-updated" | "reservation-updated",
   payload: Record<string, unknown>,
@@ -264,6 +398,13 @@ export function mapOrderRow(row: Record<string, unknown>) {
   };
 }
 
+export function maskOrderForPublic(order: ReturnType<typeof mapOrderRow>) {
+  return {
+    ...order,
+    phone: maskPhone(order.phone),
+  };
+}
+
 export function mapReservationRow(row: Record<string, unknown>) {
   return {
     id: String(row.id),
@@ -283,6 +424,16 @@ export function mapReservationRow(row: Record<string, unknown>) {
     status: String(row.status) as ReservationStatus,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
+  };
+}
+
+export function maskReservationForPublic(
+  res: ReturnType<typeof mapReservationRow>,
+) {
+  return {
+    ...res,
+    phone: maskPhone(res.phone) || "•••",
+    email: maskEmail(res.email),
   };
 }
 

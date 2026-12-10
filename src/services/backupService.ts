@@ -8,6 +8,7 @@ import {
   getPaymentMethodLabel,
   listOrders,
   listPendingPayments,
+  parseStaffApiError,
   type KitchenOrder,
 } from "./orderService";
 import { listReservations, type TableReservation } from "./reservationService";
@@ -58,8 +59,7 @@ export async function fetchFullBackupSnapshot(
         ...(pin ? { "X-Kitchen-Pin": pin } : {}),
       },
     });
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) throw new Error(`Backup API error (${res.status})`);
+    if (!res.ok) throw await parseStaffApiError(res, "Backup API error");
     return (await res.json()) as FullBackupSnapshot;
   }
 

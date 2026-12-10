@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Navigation,
   Compass,
@@ -56,6 +56,8 @@ export function VisitAndReserveSection({ openStatus }) {
   const [partySize, setPartySize] = useState('1–2 Guests');
   const [occasion, setOccasion] = useState('General Dining');
   const [notes, setNotes] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
+  const formStartedAtRef = useRef(Date.now());
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [activeReservation, setActiveReservation] = useState(null);
@@ -155,9 +157,17 @@ export function VisitAndReserveSection({ openStatus }) {
         partySize,
         occasion,
         notes,
+        websiteUrl,
+        formFillMs: Date.now() - formStartedAtRef.current,
       });
       setActiveReservation(created);
       setLookupOpen(false);
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'Could not submit reservation right now. Please try again or call 0939 637 4163.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -881,6 +891,18 @@ export function VisitAndReserveSection({ openStatus }) {
                         />
                       </div>
                     </div>
+
+                    {/* Anti-spam bot honeypot (hidden from human visitors) */}
+                    <input
+                      type="text"
+                      name="websiteUrl"
+                      value={websiteUrl}
+                      onChange={(e) => setWebsiteUrl(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      className="sr-only"
+                    />
 
                     {formError && (
                       <p className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-xs font-medium text-rose-200">

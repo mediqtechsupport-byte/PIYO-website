@@ -4,6 +4,7 @@ import {
   SUPABASE_PUBLISHABLE_KEY,
   subscribeToSupabaseLiveEvent,
 } from "./supabaseClient";
+import { parseStaffApiError } from "./orderService";
 
 export type ReservationStatus =
   | "pending"
@@ -43,6 +44,8 @@ export type CreateReservationPayload = {
   partySize: string;
   occasion: string;
   notes?: string;
+  websiteUrl?: string;
+  formFillMs?: number;
 };
 
 const STORAGE_RESERVATIONS_KEY = "piyo_table_reservations_v1";
@@ -153,11 +156,12 @@ export function getBookingCodeFromUrl(): string | null {
 
 export async function createReservation(
   payload: CreateReservationPayload,
+  pin?: string,
 ): Promise<TableReservation> {
   if (IS_SUPABASE_LIVE) {
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations`, {
       method: "POST",
-      headers: supabaseHeaders(),
+      headers: supabaseHeaders(pin),
       body: JSON.stringify(payload),
     });
     const data = (await res.json().catch(() => ({}))) as {
@@ -201,8 +205,7 @@ export async function listReservations(pin?: string): Promise<TableReservation[]
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations`, {
       headers: supabaseHeaders(pin),
     });
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) throw new Error(`Reservations API error (${res.status})`);
+    if (!res.ok) throw await parseStaffApiError(res, "Reservations API error");
     const data = (await res.json()) as { reservations: TableReservation[] };
     return data.reservations || [];
   }
@@ -274,8 +277,12 @@ export async function updateReservationStatus(
         body: JSON.stringify({ status, ...(extra || {}) }),
       },
     );
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 429) {
+        throw await parseStaffApiError(res, "Reservation update error");
+      }
+      return null;
+    }
     const data = (await res.json()) as { reservation: TableReservation };
     return data.reservation || null;
   }

@@ -2,25 +2,27 @@ import {
   AUTO_SMS_ORDER_STATUSES,
   broadcastRealtimeEvent,
   buildCustomerOrderSms,
+  consumeRateLimit,
+  getClientIp,
   getCorsHeaders,
   getServiceSupabase,
+  isBotTrapTriggered,
   jsonResponse,
   mapOrderRow,
   mapReservationRow,
+  maskOrderForPublic,
+  maskReservationForPublic,
   normalizePhMobile,
   sendSemaphoreSms,
   VALID_ORDER_STATUSES,
   VALID_RESERVATION_STATUSES,
   verifyKitchenPin,
+  verifyKitchenPinWithLockout,
   verifyPaymentWebhookSecret,
   type OrderStatus,
   type ReservationStatus,
 } from "../_shared/piyo.ts";
 
-/**
- * Fallback live verification against PayMongo Checkout Session when the customer returns from
- * `?payment=success` before the webhook finishes delivering (zero-delay confirmation).
- */
 async function syncPendingPaymongoOrder(
   row: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
@@ -122,6 +124,35 @@ function extractRoutePath(pathname: string): string {
   return sub.replace(/\/+$/, "") || "/";
 }
 
+async function requireStaffPin(
+  request: Request,
+  supabase: ReturnType<typeof getServiceSupabase>,
+): Promise<Response | null> {
+  const auth = await verifyKitchenPinWithLockout(request, supabase);
+  if (auth.ok) return null;
+  if (auth.locked) {
+    const mins = Math.max(1, Math.ceil((auth.retryAfterSeconds || 900) / 60));
+    return jsonResponse(
+      {
+        error: `Too many wrong PIN attempts. Locked for ${mins} minute(s).`,
+        locked: true,
+        retryAfterSeconds: auth.retryAfterSeconds || 900,
+      },
+      429,
+      request,
+      { "Retry-After": String(auth.retryAfterSeconds || 900) },
+    );
+  }
+  return jsonResponse(
+    {
+      error: "Unauthorized",
+      remainingAttempts: auth.remainingAttempts,
+    },
+    401,
+    request,
+  );
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: getCorsHeaders(request) });
@@ -141,17 +172,18 @@ Deno.serve(async (request: Request) => {
         paymongoEnabled: Boolean(pmKey),
         paymongoMode: pmKey.startsWith("sk_live_") ? "live" : pmKey ? "test" : "off",
         smsAutoEnabled: Boolean(Deno.env.get("SEMAPHORE_API_KEY")?.trim()),
+        hardened: true,
       },
       200,
       request,
     );
   }
 
-  // 1b. GET /backup — Full Postgres snapshot for closing-time CSV/Excel & JSON backup (PIN protected)
+  // 1b. GET /backup — Full Postgres snapshot for closing-time CSV/Excel & JSON backup (PIN protected + lockout)
   if (request.method === "GET" && route === "/backup") {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const [ordersRes, resRes, eventsRes] = await Promise.all([
       supabase
         .from("orders")
@@ -204,10 +236,13 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 2. GET /orders/:id — Public customer live status check (by unguessable UUID)
+  // 2. GET /orders/:id — Public customer live status check (PII phone masked!)
   const orderIdMatch = route.match(/^\/orders\/([^/]+)$/);
   if (request.method === "GET" && orderIdMatch) {
     const id = decodeURIComponent(orderIdMatch[1]);
+    if (!/^[0-9a-f-]{32,36}$/i.test(id)) {
+      return jsonResponse({ error: "Order not found" }, 404, request);
+    }
     const { data: row } = await supabase
       .from("orders")
       .select("*")
@@ -219,15 +254,14 @@ Deno.serve(async (request: Request) => {
       url.searchParams.get("verify") === "1" || row.status === "pending_payment"
         ? await syncPendingPaymongoOrder(row)
         : row;
-    return jsonResponse({ order: mapOrderRow(synced) }, 200, request);
+    return jsonResponse({ order: maskOrderForPublic(mapOrderRow(synced)) }, 200, request);
   }
 
-  // 3. GET /orders — Cashier & Kitchen Console queue (PIN protected)
-  // STRICT PAYMENT-FIRST GATE: Pick-up / Takeout orders ONLY appear once payment_status = 'paid'!
+  // 3. GET /orders — Cashier & Kitchen Console queue (PIN protected + lockout + Payment-First Gate)
   if (request.method === "GET" && route === "/orders") {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const { data, error } = await supabase
       .from("orders")
       .select("*")
@@ -243,11 +277,11 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 3b. GET /payments/pending — Holding gate for unpaid Pick-up / online orders awaiting payment receipt (PIN protected)
+  // 3b. GET /payments/pending — Holding gate for unpaid Pick-up orders (PIN protected + lockout)
   if (request.method === "GET" && route === "/payments/pending") {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const { data, error } = await supabase
       .from("orders")
       .select("*")
@@ -262,14 +296,13 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 3c. POST /orders/:id/confirm-payment — Releases a held Pick-up order into the Cashier & Kitchen Dashboard ONLY once payment is received
-  // Authorized via Staff PIN OR external backend webhook secret (X-Payment-Webhook-Secret).
+  // 3c. POST /orders/:id/confirm-payment — Releases held Pick-up order into Cashier Dashboard ONLY once paid
   const confirmPayMatch = route.match(/^\/orders\/([^/]+)\/confirm-payment$/);
   if (request.method === "POST" && confirmPayMatch) {
-    const authorized =
-      (await verifyKitchenPin(request)) || (await verifyPaymentWebhookSecret(request));
-    if (!authorized) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    const webhookAuth = await verifyPaymentWebhookSecret(request);
+    if (!webhookAuth) {
+      const denied = await requireStaffPin(request, supabase);
+      if (denied) return denied;
     }
     const id = decodeURIComponent(confirmPayMatch[1]);
     const { data: existing } = await supabase
@@ -335,12 +368,12 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ order: mapped }, 200, request);
   }
 
-  // 3d. POST /orders/:id/reject-payment — Rejects an unpaid/invalid Pick-up order so it never enters the Cashier & Kitchen queue
+  // 3d. POST /orders/:id/reject-payment — Rejects unpaid/fake Pick-up order (PIN protected + lockout)
   const rejectPayMatch = route.match(/^\/orders\/([^/]+)\/reject-payment$/);
   if (request.method === "POST" && rejectPayMatch) {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const id = decodeURIComponent(rejectPayMatch[1]);
     const { data: updated, error } = await supabase
       .from("orders")
@@ -364,11 +397,11 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ order: mapped }, 200, request);
   }
 
-  // 4. PATCH /orders/:id — Staff Kitchen status update & optional counter payment settle (PIN protected)
+  // 4. PATCH /orders/:id — Staff Kitchen status update (PIN protected + lockout + Payment-First Guard)
   if (request.method === "PATCH" && orderIdMatch) {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const id = decodeURIComponent(orderIdMatch[1]);
     const { data: existing } = await supabase
       .from("orders")
@@ -394,7 +427,6 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ error: "Invalid status" }, 400, request);
     }
 
-    // Enforce Payment-First Gate on PATCH too: Pick-up orders cannot enter active kitchen stages while unpaid
     const willBePaid =
       body.paymentStatus === "paid" || existing.payment_status === "paid";
     if (
@@ -461,12 +493,12 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ order: mapped }, 200, request);
   }
 
-  // 5. POST /orders/:id/sms — Staff manual/resend Automatic Semaphore SMS (PIN protected)
+  // 5. POST /orders/:id/sms — Staff manual/resend Automatic Semaphore SMS (PIN protected + lockout)
   const orderSmsMatch = route.match(/^\/orders\/([^/]+)\/sms$/);
   if (request.method === "POST" && orderSmsMatch) {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const id = decodeURIComponent(orderSmsMatch[1]);
     const { data: row } = await supabase
       .from("orders")
@@ -509,7 +541,7 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 6. POST /reservations — Public customer creates a live Table Reservation
+  // 6. POST /reservations — Public customer creates a live Table Reservation (Anti-spam + Honeypot)
   if (request.method === "POST" && route === "/reservations") {
     let body: {
       guestName?: string;
@@ -520,11 +552,33 @@ Deno.serve(async (request: Request) => {
       partySize?: string;
       occasion?: string;
       notes?: string;
+      websiteUrl?: string;
+      formFillMs?: number;
     };
     try {
       body = await request.json();
     } catch {
       return jsonResponse({ error: "Invalid JSON" }, 400, request);
+    }
+
+    if (isBotTrapTriggered(body)) {
+      return jsonResponse({ error: "Unable to process automated booking." }, 400, request);
+    }
+
+    const isStaff = await verifyKitchenPin(request);
+    if (!isStaff) {
+      const ip = getClientIp(request);
+      const rate = await consumeRateLimit(supabase, `res_create:${ip}`, 3, 1800);
+      if (!rate.allowed) {
+        return jsonResponse(
+          {
+            error: `Too many table booking requests. Please wait ${Math.max(1, Math.ceil(rate.retryAfterSeconds / 60))} minute(s) or call 0939 637 4163.`,
+          },
+          429,
+          request,
+          { "Retry-After": String(rate.retryAfterSeconds) },
+        );
+      }
     }
 
     const guestName = String(body.guestName || "").trim().slice(0, 80);
@@ -569,8 +623,19 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ reservation }, 201, request);
   }
 
-  // 7. GET /reservations/lookup?q=... — Customer lookup by code or phone
+  // 7. GET /reservations/lookup?q=... — Customer lookup (Rate-limited + PII masked!)
   if (request.method === "GET" && route === "/reservations/lookup") {
+    const ip = getClientIp(request);
+    const rate = await consumeRateLimit(supabase, `res_lookup:${ip}`, 15, 600);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: "Too many booking lookups. Please try again in a few minutes." },
+        429,
+        request,
+        { "Retry-After": String(rate.retryAfterSeconds) },
+      );
+    }
+
     const q = (url.searchParams.get("q") || "").trim();
     const cleaned = q.toUpperCase().replace(/^#/, "");
     const digits = q.replace(/\D/g, "");
@@ -591,7 +656,7 @@ Deno.serve(async (request: Request) => {
         .eq("booking_code", bookingCodeQuery)
         .maybeSingle();
       return jsonResponse(
-        { reservation: data ? mapReservationRow(data) : null },
+        { reservation: data ? maskReservationForPublic(mapReservationRow(data)) : null },
         200,
         request,
       );
@@ -607,7 +672,7 @@ Deno.serve(async (request: Request) => {
         .limit(1)
         .maybeSingle();
       return jsonResponse(
-        { reservation: data ? mapReservationRow(data) : null },
+        { reservation: data ? maskReservationForPublic(mapReservationRow(data)) : null },
         200,
         request,
       );
@@ -616,24 +681,31 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ reservation: null }, 200, request);
   }
 
-  // 8. GET /reservations/:id — Customer live booking pass check
+  // 8. GET /reservations/:id — Customer live booking pass check (PII masked!)
   const resIdMatch = route.match(/^\/reservations\/([^/]+)$/);
   if (request.method === "GET" && resIdMatch) {
     const id = decodeURIComponent(resIdMatch[1]);
+    if (!/^[0-9a-f-]{32,36}$/i.test(id)) {
+      return jsonResponse({ error: "Reservation not found" }, 404, request);
+    }
     const { data } = await supabase
       .from("table_reservations")
       .select("*")
       .eq("id", id)
       .maybeSingle();
     if (!data) return jsonResponse({ error: "Reservation not found" }, 404, request);
-    return jsonResponse({ reservation: mapReservationRow(data) }, 200, request);
+    return jsonResponse(
+      { reservation: maskReservationForPublic(mapReservationRow(data)) },
+      200,
+      request,
+    );
   }
 
-  // 9. GET /reservations — Staff Kitchen/Host Console list (PIN protected)
+  // 9. GET /reservations — Staff Kitchen/Host Console list (PIN protected + lockout)
   if (request.method === "GET" && route === "/reservations") {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const { data, error } = await supabase
       .from("table_reservations")
       .select("*")
@@ -647,11 +719,11 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 10. PATCH /reservations/:id — Staff confirm/seat/cancel reservation (PIN protected)
+  // 10. PATCH /reservations/:id — Staff confirm/seat/cancel reservation (PIN protected + lockout)
   if (request.method === "PATCH" && resIdMatch) {
-    if (!(await verifyKitchenPin(request))) {
-      return jsonResponse({ error: "Unauthorized" }, 401, request);
-    }
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
     const id = decodeURIComponent(resIdMatch[1]);
     const { data: existing } = await supabase
       .from("table_reservations")
@@ -702,7 +774,6 @@ Deno.serve(async (request: Request) => {
       status: mapped.status,
     });
 
-    // Automatic Semaphore SMS on confirmation or cancellation
     if (
       existing.status !== nextStatus &&
       (nextStatus === "confirmed" || nextStatus === "cancelled") &&

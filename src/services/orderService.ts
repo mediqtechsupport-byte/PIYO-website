@@ -51,9 +51,12 @@ export type OrderPreferences = {
 };
 
 export type KitchenOrderItem = {
+  dishId?: string;
   name: string;
   qty: number;
   price: number;
+  variantLabel?: string;
+  addonIds?: string[];
   meta?: string;
 };
 
@@ -98,6 +101,8 @@ export type CreateCheckoutPayload = {
   paymentRef?: string;
   payAtCounter?: boolean;
   notes?: string;
+  websiteUrl?: string;
+  formFillMs?: number;
   items: KitchenOrderItem[];
   subtotal: number;
   discountAmount?: number;
@@ -224,6 +229,67 @@ function supabaseFunctionHeaders(pin?: string): HeadersInit {
     apikey: SUPABASE_PUBLISHABLE_KEY,
     Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
     ...(pin ? { "X-Kitchen-Pin": pin } : {}),
+  };
+}
+
+export async function parseStaffApiError(
+  res: Response,
+  fallback: string,
+): Promise<Error> {
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    locked?: boolean;
+    remainingAttempts?: number;
+  };
+  if (res.status === 429) {
+    return new Error(
+      `PIN_LOCKED:${data.error || "Too many wrong PIN attempts. Locked for 15 minute(s)."}`,
+    );
+  }
+  if (res.status === 401) {
+    if (typeof data.remainingAttempts === "number") {
+      return new Error(`INVALID_PIN:${data.remainingAttempts}`);
+    }
+    return new Error("INVALID_PIN");
+  }
+  return new Error(data.error || `${fallback} (${res.status})`);
+}
+
+export function formatKitchenAuthError(err: unknown): {
+  isAuthError: boolean;
+  isLocked: boolean;
+  message: string;
+} {
+  const msg = err instanceof Error ? err.message : "";
+  if (msg.startsWith("PIN_LOCKED:")) {
+    return {
+      isAuthError: true,
+      isLocked: true,
+      message: msg.slice("PIN_LOCKED:".length),
+    };
+  }
+  if (msg.startsWith("INVALID_PIN:")) {
+    const rem = Number(msg.slice("INVALID_PIN:".length));
+    return {
+      isAuthError: true,
+      isLocked: false,
+      message:
+        Number.isFinite(rem) && rem > 0
+          ? `Incorrect Kitchen PIN. ${rem} attempt${rem === 1 ? "" : "s"} remaining before 15-min lockout.`
+          : "Incorrect Kitchen PIN.",
+    };
+  }
+  if (msg === "INVALID_PIN") {
+    return {
+      isAuthError: true,
+      isLocked: false,
+      message: "Incorrect Kitchen PIN.",
+    };
+  }
+  return {
+    isAuthError: false,
+    isLocked: false,
+    message: msg || "Could not verify Kitchen PIN.",
   };
 }
 
@@ -674,6 +740,7 @@ export async function getLiveBackendCapabilities(): Promise<LiveBackendCapabilit
  */
 export async function createCheckoutOrder(
   payload: CreateCheckoutPayload,
+  pin?: string,
 ): Promise<CreateCheckoutResult> {
   if (IS_SUPABASE_LIVE) {
     const returnUrl =
@@ -683,7 +750,7 @@ export async function createCheckoutOrder(
 
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/create-checkout`, {
       method: "POST",
-      headers: supabaseFunctionHeaders(),
+      headers: supabaseFunctionHeaders(pin),
       body: JSON.stringify({
         ...payload,
         returnUrl,
@@ -715,6 +782,29 @@ export async function createCheckoutOrder(
   const isCounter = payload.orderType === "Dine-In" && Boolean(payload.payAtCounter);
   const cleanedRef = (payload.paymentRef || "").trim().toUpperCase().slice(0, 48);
   const isManualRef = !isCounter && (payload.paymentProvider === "manual_ref" || Boolean(cleanedRef));
+  const existing = readLocalOrders();
+
+  if (isManualRef && cleanedRef) {
+    const refKey = cleanedRef.replace(/[^A-Z0-9]/g, "");
+    const uniqueChars = new Set(refKey.split("")).size;
+    if (refKey.length < 6 || uniqueChars <= 2) {
+      throw new Error(
+        "Please enter a valid GCash / Maya / Bank reference number (at least 6 real characters) for payment verification.",
+      );
+    }
+    const duplicate = existing.find(
+      (o) =>
+        o.status !== "cancelled" &&
+        o.paymentStatus !== "failed" &&
+        o.paymentRef &&
+        o.paymentRef.replace(/[^A-Za-z0-9]/g, "").toUpperCase() === refKey,
+    );
+    if (duplicate) {
+      throw new Error(
+        "This payment reference number has already been used for an existing order. Please check your Ref # or call 0939 637 4163.",
+      );
+    }
+  }
 
   const order: KitchenOrder = {
     id:
@@ -747,7 +837,6 @@ export async function createCheckoutOrder(
     updatedAt: now,
   };
 
-  const existing = readLocalOrders();
   writeLocalOrders([order, ...existing].slice(0, 120));
   notifyTabs("orders-updated", order.id);
   return { order, isLivePaymongo: false };
@@ -762,8 +851,7 @@ export async function listOrders(pin?: string): Promise<KitchenOrder[]> {
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/orders`, {
       headers: supabaseFunctionHeaders(pin),
     });
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) throw new Error(`Kitchen API error (${res.status})`);
+    if (!res.ok) throw await parseStaffApiError(res, "Kitchen API error");
     const data = (await res.json()) as { orders: KitchenOrder[] };
     return (data.orders || []).filter(
       (o) =>
@@ -788,8 +876,7 @@ export async function listPendingPayments(pin?: string): Promise<KitchenOrder[]>
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/payments/pending`, {
       headers: supabaseFunctionHeaders(pin),
     });
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) throw new Error(`Payments API error (${res.status})`);
+    if (!res.ok) throw await parseStaffApiError(res, "Payments API error");
     const data = (await res.json()) as { orders: KitchenOrder[] };
     return data.orders || [];
   }
@@ -815,8 +902,7 @@ export async function confirmPaymentReceived(
         body: JSON.stringify(verifiedRef ? { paymentRef: verifiedRef } : {}),
       },
     );
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) throw new Error(`Payment confirm error (${res.status})`);
+    if (!res.ok) throw await parseStaffApiError(res, "Payment confirm error");
     const data = (await res.json()) as { order: KitchenOrder };
     return data.order || null;
   }
@@ -856,8 +942,7 @@ export async function rejectUnpaidOrder(
         headers: supabaseFunctionHeaders(pin),
       },
     );
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) throw new Error(`Payment reject error (${res.status})`);
+    if (!res.ok) throw await parseStaffApiError(res, "Payment reject error");
     const data = (await res.json()) as { order: KitchenOrder };
     return data.order || null;
   }
@@ -917,8 +1002,7 @@ export async function updateOrderStatus(
         body: JSON.stringify({ status, ...(extra || {}) }),
       },
     );
-    if (res.status === 401) throw new Error("INVALID_PIN");
-    if (!res.ok) throw new Error(`Kitchen API error (${res.status})`);
+    if (!res.ok) throw await parseStaffApiError(res, "Kitchen API error");
     const data = (await res.json()) as { order: KitchenOrder };
     return data.order || null;
   }

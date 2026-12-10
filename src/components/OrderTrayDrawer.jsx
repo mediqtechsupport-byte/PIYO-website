@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import {
@@ -91,6 +91,8 @@ export function OrderTrayDrawer({
   const scheduledFor = deliveryPrefs?.scheduledFor || SCHEDULE_SLOTS[0];
 
   const [notes, setNotes] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
+  const openedAtRef = useRef(Date.now());
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentQrDataUrl, setPaymentQrDataUrl] = useState('');
   const [copiedAccount, setCopiedAccount] = useState(false);
@@ -128,13 +130,16 @@ export function OrderTrayDrawer({
       setSubmitError('');
       setPromoFeedback('');
       setShowFoodpandaTab(false);
-    } else if (IS_SUPABASE_LIVE) {
-      void getLiveBackendCapabilities().then((caps) => {
-        setBackendCaps(caps);
-        if (caps.paymongoEnabled) {
-          setOnlinePayMode((prev) => prev || 'manual_ref');
-        }
-      });
+    } else {
+      openedAtRef.current = Date.now();
+      if (IS_SUPABASE_LIVE) {
+        void getLiveBackendCapabilities().then((caps) => {
+          setBackendCaps(caps);
+          if (caps.paymongoEnabled) {
+            setOnlinePayMode((prev) => prev || 'manual_ref');
+          }
+        });
+      }
     }
   }, [isOpen]);
 
@@ -264,9 +269,12 @@ export function OrderTrayDrawer({
       metaParts.push(`+ ${entry.addons.map((a) => a.label).join(', ')}`);
     }
     return {
+      dishId: entry.dish.id,
       name: entry.dish.name,
       qty: entry.quantity,
       price: entry.unitPrice,
+      variantLabel: entry.variantLabel,
+      addonIds: (entry.addons || []).map((a) => a.id),
       meta: metaParts.length > 0 ? metaParts.join(' · ') : undefined,
     };
   });
@@ -343,6 +351,8 @@ export function OrderTrayDrawer({
         paymentRef: isManualRefCheckout ? cleanedRef : undefined,
         payAtCounter: isDineIn && payAtCounter,
         notes: notes.trim(),
+        websiteUrl,
+        formFillMs: Date.now() - openedAtRef.current,
         items: receiptItems,
         subtotal,
         discountAmount: pricing.discountAmount,
@@ -999,6 +1009,17 @@ export function OrderTrayDrawer({
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Order notes (e.g. extra chili-calamansi, less salt, separate broth)"
                   className="w-full rounded-xl border border-[#0D1C11]/15 bg-[#FAF6EC] px-3 py-2 text-xs text-[#1D231E] placeholder-[#718275] focus:border-[#0D1C11] focus:outline-none"
+                />
+                {/* Anti-spam bot honeypot (hidden from human visitors) */}
+                <input
+                  type="text"
+                  name="websiteUrl"
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="sr-only"
                 />
               </div>
 

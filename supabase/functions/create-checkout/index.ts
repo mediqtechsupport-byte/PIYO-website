@@ -1,20 +1,23 @@
 import {
   broadcastRealtimeEvent,
+  consumeRateLimit,
+  getClientIp,
   getCorsHeaders,
   getServiceSupabase,
+  isBotTrapTriggered,
+  isLowEntropyJunkRef,
   jsonResponse,
   mapOrderRow,
+  normalizePaymentRefKey,
   normalizePhMobile,
   VALID_ORDER_MODES,
+  verifyKitchenPin,
   type OrderMode,
 } from "../_shared/piyo.ts";
-
-type IncomingItem = {
-  name?: string;
-  qty?: number;
-  price?: number;
-  meta?: string;
-};
+import {
+  resolveAuthoritativeItem,
+  type IncomingOrderItem,
+} from "../_shared/menuCatalog.ts";
 
 const PROMO_RULES: Record<
   string,
@@ -23,6 +26,9 @@ const PROMO_RULES: Record<
   PIYO10: { type: "percent", value: 10, minSubtotal: 0 },
   TAGAYTAY: { type: "flat", value: 100, minSubtotal: 800 },
 };
+
+const MAX_ITEMS_PER_ORDER = 30;
+const MAX_DINEIN_COUNTER_TOTAL_PHP = 15_000;
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") {
@@ -45,7 +51,9 @@ Deno.serve(async (request: Request) => {
     payAtCounter?: boolean;
     returnUrl?: string;
     notes?: string;
-    items?: IncomingItem[];
+    websiteUrl?: string;
+    formFillMs?: number;
+    items?: IncomingOrderItem[];
   };
   try {
     body = await request.json();
@@ -53,8 +61,32 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "Invalid JSON payload" }, 400, request);
   }
 
-  if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 60) {
-    return jsonResponse({ error: "Order must include 1–60 items" }, 400, request);
+  // Shield 4a: Bot honeypot & impossible sub-second submission trap
+  if (isBotTrapTriggered(body)) {
+    return jsonResponse({ error: "Unable to process automated submission." }, 400, request);
+  }
+
+  if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 30) {
+    return jsonResponse({ error: "Order must include 1–30 menu items." }, 400, request);
+  }
+
+  const supabase = getServiceSupabase();
+  const isStaffRequest = await verifyKitchenPin(request);
+
+  // Shield 4b: IP Rate Limit (max 6 orders per 15 min per IP; staff console bypasses with valid PIN)
+  if (!isStaffRequest) {
+    const ip = getClientIp(request);
+    const rate = await consumeRateLimit(supabase, `checkout_ip:${ip}`, 6, 900);
+    if (!rate.allowed) {
+      return jsonResponse(
+        {
+          error: `Too many order attempts. Please wait ${Math.max(1, Math.ceil(rate.retryAfterSeconds / 60))} minute(s) or call 0939 637 4163.`,
+        },
+        429,
+        request,
+        { "Retry-After": String(rate.retryAfterSeconds) },
+      );
+    }
   }
 
   const orderType: OrderMode = VALID_ORDER_MODES.has(body.orderType as OrderMode)
@@ -66,7 +98,7 @@ Deno.serve(async (request: Request) => {
   const normalizedPhone = normalizePhMobile(rawPhone);
 
   if (orderType !== "Dine-In") {
-    if (!customer) {
+    if (!customer || customer.length < 2) {
       return jsonResponse({ error: "Customer name is required" }, 400, request);
     }
     if (!normalizedPhone) {
@@ -78,12 +110,27 @@ Deno.serve(async (request: Request) => {
     }
   }
 
-  const sanitizedItems = body.items.map((it) => ({
-    name: String(it.name || "PIYO Dish").trim().slice(0, 120),
-    qty: Math.max(1, Math.min(99, Math.round(Number(it.qty) || 1))),
-    price: Math.max(1, Math.round(Number(it.price) || 0)),
-    meta: it.meta ? String(it.meta).trim().slice(0, 160) : undefined,
-  }));
+  // Shield 1: Authoritative Server-Side Menu Price Lock (NEVER trust client-sent price!)
+  const sanitizedItems: Array<{ name: string; qty: number; price: number; meta?: string }> = [];
+  let totalItemCount = 0;
+
+  for (const rawItem of body.items) {
+    const resolved = resolveAuthoritativeItem(rawItem);
+    if ("error" in resolved) {
+      return jsonResponse({ error: resolved.error }, 400, request);
+    }
+    totalItemCount += resolved.qty;
+    if (totalItemCount > MAX_ITEMS_PER_ORDER) {
+      return jsonResponse(
+        {
+          error: `Online orders are limited to ${MAX_ITEMS_PER_ORDER} items. For large party orders, please call 0939 637 4163.`,
+        },
+        400,
+        request,
+      );
+    }
+    sanitizedItems.push(resolved);
+  }
 
   const subtotal = sanitizedItems.reduce((sum, it) => sum + it.qty * it.price, 0);
   const cleanedPromo = String(body.promoCode || "").trim().toUpperCase();
@@ -104,11 +151,19 @@ Deno.serve(async (request: Request) => {
   const scheduledFor = String(body.scheduledFor || "ASAP (Fastest)").trim().slice(0, 48);
   const notes = String(body.notes || "").trim().slice(0, 320);
 
-  const supabase = getServiceSupabase();
-
   // Case 1: Dine-In QR order billed at the counter — enters Kitchen Console immediately!
   const isPayAtCounter = orderType === "Dine-In" && Boolean(body.payAtCounter);
   if (isPayAtCounter) {
+    if (total > MAX_DINEIN_COUNTER_TOTAL_PHP) {
+      return jsonResponse(
+        {
+          error: `For Dine-In orders above ₱${MAX_DINEIN_COUNTER_TOTAL_PHP.toLocaleString("en-US")}, please order directly with our Tagaytay server.`,
+        },
+        400,
+        request,
+      );
+    }
+
     const { data: row, error } = await supabase
       .from("orders")
       .insert({
@@ -146,22 +201,42 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ order }, 201, request);
   }
 
-  // Case 1b: Online Transfer with Customer Payment Reference # (cashier verifies Ref # before firing)
+  // Cap active unpaid pending_payment Pick-up orders per phone # to prevent flooding the Payments gate
+  if (!isStaffRequest && normalizedPhone) {
+    const { count } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("phone", normalizedPhone)
+      .eq("status", "pending_payment");
+    if ((count || 0) >= 3) {
+      return jsonResponse(
+        {
+          error:
+            "You already have 3 pending Pick-up orders awaiting payment confirmation. Please wait for verification or call 0939 637 4163.",
+        },
+        429,
+        request,
+      );
+    }
+  }
+
+  // Case 1b: Online Transfer with Customer Payment Reference # (strictly held in pending_payment until verified received)
   const cleanedPaymentRef = String(body.paymentRef || "")
     .trim()
     .toUpperCase()
     .replace(/\s+/g, " ")
     .slice(0, 48);
+  const normalizedRefKey = normalizePaymentRefKey(cleanedPaymentRef);
   const isManualRef =
     !isPayAtCounter &&
     (body.paymentProvider === "manual_ref" || Boolean(cleanedPaymentRef));
 
   if (isManualRef) {
-    if (cleanedPaymentRef.replace(/[^A-Z0-9]/g, "").length < 6) {
+    if (isLowEntropyJunkRef(normalizedRefKey)) {
       return jsonResponse(
         {
           error:
-            "Please enter a valid payment reference number (at least 6 characters) for verification.",
+            "Please enter a valid GCash / Maya / Bank reference number (at least 6 real characters) for payment verification.",
         },
         400,
         request,
@@ -187,21 +262,32 @@ Deno.serve(async (request: Request) => {
           ? String(body.paymentMethod).toLowerCase()
           : "gcash",
         payment_ref: cleanedPaymentRef,
-        // STRICT PAYMENT-FIRST GATE:
-        // Held in `pending_payment` — NEVER enters Cashier/Kitchen Dashboard until payment is confirmed received!
         status: "pending_payment",
         notes,
       })
       .select("*")
       .single();
 
-    if (error || !row) {
+    if (error) {
+      // Shield 2: Database-level unique Ref # violation (23505)
+      if (error.code === "23505") {
+        return jsonResponse(
+          {
+            error:
+              "This payment reference number has already been used for an existing order. Please check your Ref # or call 0939 637 4163.",
+          },
+          409,
+          request,
+        );
+      }
       console.error("Failed to insert manual-ref order:", error);
+      return jsonResponse({ error: "Could not save order" }, 500, request);
+    }
+    if (!row) {
       return jsonResponse({ error: "Could not save order" }, 500, request);
     }
 
     const order = mapOrderRow(row);
-    // Notify payment verification listeners (NOT Kitchen active queue)
     await broadcastRealtimeEvent("order-updated", {
       orderId: order.id,
       orderNumber: order.orderNumber,
@@ -218,7 +304,7 @@ Deno.serve(async (request: Request) => {
     return jsonResponse(
       {
         error:
-          "PayMongo is not configured on the server yet. Set PAYMONGO_SECRET_KEY in Supabase Edge Function secrets.",
+          "PayMongo is not configured on the server yet. Use GCash / Maya QR + Reference # verification instead.",
       },
       503,
       request,
@@ -263,7 +349,6 @@ Deno.serve(async (request: Request) => {
   const order = mapOrderRow(pendingRow);
   const orderRef = `PIYO-${String(order.orderNumber).padStart(4, "0")}`;
 
-  // Build exact centavo line_items matching `total` (PayMongo requires integer centavos >= 100 per line)
   const lineItems =
     discountAmount > 0
       ? [
@@ -283,17 +368,22 @@ Deno.serve(async (request: Request) => {
 
   const fallbackOrigin =
     Deno.env.get("PUBLIC_SITE_URL")?.trim() ||
-    request.headers.get("Origin") ||
     "https://mediqtechsupport-byte.github.io/PIYO-website/";
+  const allowedRedirectPrefixes = [
+    "https://mediqtechsupport-byte.github.io/",
+    "https://www.piyogrill.com/",
+    "https://piyogrill.com/",
+    "http://localhost:",
+  ];
   const rawReturn =
-    body.returnUrl && /^https?:\/\//i.test(body.returnUrl)
+    body.returnUrl &&
+    allowedRedirectPrefixes.some((p) => body.returnUrl!.startsWith(p))
       ? body.returnUrl
       : fallbackOrigin;
   const cleanReturnBase = rawReturn.split("#")[0].split("?")[0];
   const successUrl = `${cleanReturnBase}?order=${encodeURIComponent(order.id)}&payment=success`;
   const cancelUrl = `${cleanReturnBase}?order=${encodeURIComponent(order.id)}&payment=cancelled`;
 
-  // Prioritize customer's chosen e-wallet while keeping all supported PH channels available
   const allMethods = ["gcash", "paymaya", "qrph", "card"];
   const preferredMap: Record<string, string> = {
     gcash: "gcash",

@@ -47,6 +47,7 @@ import {
   clearLocalCompletedOrders,
   confirmPaymentReceived,
   createCheckoutOrder,
+  formatKitchenAuthError,
   getLiveBackendCapabilities,
   getOrderGrandTotal,
   getOrderSmsStageLabel,
@@ -539,10 +540,11 @@ export function KitchenDashboard({
           }
         }
       } catch (err) {
-        if (err instanceof Error && err.message === "INVALID_PIN") {
+        const authErr = formatKitchenAuthError(err);
+        if (authErr.isAuthError) {
           setUnlocked(false);
           setActivePin("");
-          setPinError("Incorrect Kitchen PIN. Please sign in again.");
+          setPinError(authErr.message);
           try {
             window.sessionStorage.removeItem(SESSION_PIN_KEY);
           } catch {
@@ -651,16 +653,19 @@ export function KitchenDashboard({
     const y = tomorrow.getFullYear();
     const m = String(tomorrow.getMonth() + 1).padStart(2, "0");
     const d = String(tomorrow.getDate()).padStart(2, "0");
-    await createReservation({
-      guestName: "Alessandro Santos",
-      phone: "0917 834 5521",
-      email: "alessandro.santos@email.com",
-      visitDate: `${y}-${m}-${d}`,
-      timeSlot: "Lunch (12:00 PM)",
-      partySize: "6–8 Guests (Family Table)",
-      occasion: "Birthday / Celebration",
-      notes: "Window / veranda seat preferred · Pre-order 2 Bacolod Cansi",
-    });
+    await createReservation(
+      {
+        guestName: "Alessandro Santos",
+        phone: "0917 834 5521",
+        email: "alessandro.santos@email.com",
+        visitDate: `${y}-${m}-${d}`,
+        timeSlot: "Lunch (12:00 PM)",
+        partySize: "6–8 Guests (Family Table)",
+        occasion: "Birthday / Celebration",
+        notes: "Window / veranda seat preferred · Pre-order 2 Bacolod Cansi",
+      },
+      activePin,
+    );
     await fetchReservations();
   };
 
@@ -720,8 +725,8 @@ export function KitchenDashboard({
       setActivePin(cleaned);
       setUnlocked(true);
       playKitchenBell();
-    } catch {
-      setPinError("Incorrect Kitchen PIN.");
+    } catch (err) {
+      setPinError(formatKitchenAuthError(err).message);
     } finally {
       setLoading(false);
     }
@@ -791,9 +796,7 @@ export function KitchenDashboard({
       const snap = await fetchFullBackupSnapshot(activePin);
       setBackupSnapshot(snap);
     } catch (err) {
-      setBackupError(
-        err instanceof Error ? err.message : "Could not fetch live database backup.",
-      );
+      setBackupError(formatKitchenAuthError(err).message);
     } finally {
       setBackupLoading(false);
     }
@@ -814,9 +817,7 @@ export function KitchenDashboard({
       setLastBackupAt(getLastBackupAt());
       setBackupNotice(`Saved ${filename}`);
     } catch (err) {
-      setBackupError(
-        err instanceof Error ? err.message : "Download failed. Please try again.",
-      );
+      setBackupError(formatKitchenAuthError(err).message);
     } finally {
       setBackupLoading(false);
     }
@@ -851,42 +852,72 @@ export function KitchenDashboard({
   };
 
   const handleSendSampleOrder = async () => {
-    await createCheckoutOrder({
-      orderType: "Dine-In",
-      tableNumber: "5",
-      customer: "Table #5 · Marco Villanueva",
-      phone: "0918 442 8821",
-      payAtCounter: true,
-      scheduledFor: "Serve Immediately",
-      notes: "Extra batwan broth & calamansi on the side",
-      items: [
-        { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
-        { name: "Bacolod Chicken Inasal", qty: 2, price: 366, meta: "Paa · Garlic Rice" },
-      ],
-      subtotal: 1398,
-      total: 1398,
-    });
+    await createCheckoutOrder(
+      {
+        orderType: "Dine-In",
+        tableNumber: "5",
+        customer: "Table #5 · Marco Villanueva",
+        phone: "0918 442 8821",
+        payAtCounter: true,
+        scheduledFor: "Serve Immediately",
+        notes: "Extra batwan broth & calamansi on the side",
+        items: [
+          {
+            dishId: "bacolod-cansi",
+            name: "Bacolod Cansi",
+            qty: 1,
+            price: 666,
+            meta: "Classic Sharing Bowl",
+          },
+          {
+            dishId: "bacolod-chicken-inasal",
+            name: "Bacolod Chicken Inasal",
+            qty: 2,
+            price: 366,
+            meta: "Paa (Leg Quarter · Ala Carte)",
+          },
+        ],
+        subtotal: 1398,
+        total: 1398,
+      },
+      activePin,
+    );
     await fetchOrders(activePin);
   };
 
   const handleSendHeldSamplePickup = async () => {
-    await createCheckoutOrder({
-      orderType: "Pickup",
-      customer: "Carla Mendoza",
-      phone: "0917 555 0194",
-      paymentMethod: "GCash",
-      paymentProvider: "manual_ref",
-      paymentRef: `GC-${Math.floor(900000000000 + Math.random() * 99999999)}`,
-      payAtCounter: false,
-      scheduledFor: "ASAP (15–20 min)",
-      notes: "Pack sinamak & chili oil separately for Tagaytay ride home",
-      items: [
-        { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
-        { name: "Grilled Liempo", qty: 1, price: 420, meta: "Sweet Soy Glaze · Garlic Rice" },
-      ],
-      subtotal: 1086,
-      total: 1086,
-    });
+    await createCheckoutOrder(
+      {
+        orderType: "Pickup",
+        customer: "Carla Mendoza",
+        phone: "0917 555 0194",
+        paymentMethod: "GCash",
+        paymentProvider: "manual_ref",
+        paymentRef: `GC-${Math.floor(900000000000 + Math.random() * 99999999)}`,
+        payAtCounter: false,
+        scheduledFor: "ASAP (15–20 min)",
+        notes: "Pack sinamak & chili oil separately for Tagaytay ride home",
+        items: [
+          {
+            dishId: "bacolod-cansi",
+            name: "Bacolod Cansi",
+            qty: 1,
+            price: 666,
+            meta: "Classic Sharing Bowl",
+          },
+          {
+            dishId: "grilled-liempo",
+            name: "Grilled Liempo",
+            qty: 1,
+            price: 516,
+            meta: "Sinugba Ala Carte",
+          },
+        ],
+        subtotal: 1182,
+        total: 1182,
+      },
+      activePin,
+    );
     await fetchOrders(activePin);
   };
 
@@ -974,6 +1005,10 @@ export function KitchenDashboard({
               {pinError && (
                 <p className="mt-2 text-xs font-medium text-red-400">{pinError}</p>
               )}
+              <p className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-[#8EA697]">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400/80" />
+                <span>Brute-force protected · 5 wrong tries triggers a 15-min lockout</span>
+              </p>
             </div>
 
             <button
