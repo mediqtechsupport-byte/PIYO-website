@@ -67,12 +67,12 @@ export const CANSI_LAYERS = [
   {
     "id": "shank",
     "src": "./images/cansi-layers/shank.png",
-    "left": 25.254,
-    "top": 16.968,
-    "width": 47.034,
-    "height": 38.367,
+    "left": 28.5,
+    "top": 24.4,
+    "width": 40.5,
+    "height": 25.143,
     "zIndex": 22,
-    "kb": 198.0
+    "kb": 303.4
   },
   {
     "id": "calamansi-top",
