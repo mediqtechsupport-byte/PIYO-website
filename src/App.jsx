@@ -1,17 +1,19 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Facebook, Instagram, Globe, ArrowRight, ChefHat, QrCode, Bell, X, Check, Bike } from 'lucide-react';
+import { Facebook, Instagram, ExternalLink, ArrowRight, ChefHat, QrCode, Bell, X, Check } from 'lucide-react';
 import { RESTAURANT_INFO, MENU_ITEMS } from './data/menuData';
 import { getTagaytayOpenStatus, formatPeso } from './utils/hours';
 import {
   getActiveTableFromUrl,
+  getPaymentReturnParams,
+  clearPaymentReturnParams,
   getOrderById,
   getSavedCustomerOrderIds,
   addSavedCustomerOrderId,
   removeSavedCustomerOrderId,
   saveCustomerOrderId,
-  getSavedDeliveryPrefs,
-  saveDeliveryPrefs,
+  getSavedOrderPrefs,
+  saveOrderPrefs,
   getOrderStatusDisplay,
   getOrderSteps,
   subscribeToOrderUpdates,
@@ -42,34 +44,17 @@ const OrderTrayDrawer = lazy(() =>
 const KitchenDashboard = lazy(() =>
   import('./components/KitchenDashboard').then((m) => ({ default: m.KitchenDashboard }))
 );
-const RiderDashboard = lazy(() =>
-  import('./components/RiderDashboard').then((m) => ({ default: m.RiderDashboard }))
-);
 
 function getAppBasePath() {
   if (typeof window === 'undefined') return '/';
-  const cleaned = window.location.pathname.replace(/\/(kitchen|rider)\/?$/i, '/');
+  const cleaned = window.location.pathname.replace(/\/kitchen\/?$/i, '/');
   return cleaned || '/';
-}
-
-function isRiderLocation() {
-  if (typeof window === 'undefined') return false;
-  const hash = window.location.hash.toLowerCase();
-  const path = window.location.pathname.toLowerCase();
-  if (hash === '#kitchen' || hash.startsWith('#kitchen/')) return false;
-  return (
-    hash === '#rider' ||
-    hash.startsWith('#rider/') ||
-    path.endsWith('/rider') ||
-    path.endsWith('/rider/')
-  );
 }
 
 function isKitchenLocation() {
   if (typeof window === 'undefined') return false;
   const hash = window.location.hash.toLowerCase();
   const path = window.location.pathname.toLowerCase();
-  if (hash === '#rider' || hash.startsWith('#rider/')) return false;
   return (
     hash === '#kitchen' ||
     hash.startsWith('#kitchen/') ||
@@ -80,16 +65,15 @@ function isKitchenLocation() {
 
 export default function App() {
   const [isKitchenView, setIsKitchenView] = useState(() => isKitchenLocation());
-  const [isRiderView, setIsRiderView] = useState(() => isRiderLocation());
-  const isStaffView = isKitchenView || isRiderView;
+  const isStaffView = isKitchenView;
   const [activeTable] = useState(() => getActiveTableFromUrl());
   const [deliveryPrefs, setDeliveryPrefs] = useState(() =>
-    getSavedDeliveryPrefs(getActiveTableFromUrl())
+    getSavedOrderPrefs(getActiveTableFromUrl())
   );
   const updateDeliveryPrefs = (partial) => {
     setDeliveryPrefs((prev) => {
       const next = { ...prev, ...partial };
-      saveDeliveryPrefs(next);
+      saveOrderPrefs(next);
       return next;
     });
   };
@@ -223,10 +207,9 @@ export default function App() {
               ord.status === 'accepted' ||
               ord.status === 'preparing' ||
               ord.status === 'ready' ||
-              ord.status === 'out_for_delivery' ||
               ord.status === 'completed'
             ) {
-              if (ord.status === 'ready' || ord.status === 'out_for_delivery') {
+              if (ord.status === 'ready') {
                 hasReadyAlert = true;
               }
               latestAlert = `Order #${num} · ${meta.customerLabel}`;
@@ -294,10 +277,50 @@ export default function App() {
     };
   }, [isStaffView]);
 
-  // Sync #kitchen / /kitchen and #rider / /rider route changes
+  // Verify PayMongo Checkout return URL (?order=<uuid>&payment=success|cancelled)
+  useEffect(() => {
+    if (isStaffView) return undefined;
+    const { orderId, paymentState } = getPaymentReturnParams();
+    if (!orderId || !paymentState) return undefined;
+    let active = true;
+    clearPaymentReturnParams();
+
+    if (paymentState === 'cancelled') {
+      setToastText('PayMongo payment cancelled — your order tray is still saved.');
+      window.setTimeout(() => setToastText(''), 5200);
+      setIsTrayOpen(true);
+      return undefined;
+    }
+
+    const nextIds = addSavedCustomerOrderId(orderId);
+    setTrackedOrderIds(nextIds);
+    void getOrderById(orderId, { verifyPaymongo: true }).then((verified) => {
+      if (!active) return;
+      if (verified) {
+        setTrackedOrders((prev) => [
+          verified,
+          ...prev.filter((o) => o.id !== verified.id),
+        ]);
+        setTrayItems([]);
+        setIsTrayOpen(true);
+        playCustomerReadyChime(true);
+        const num = String(verified.orderNumber).padStart(4, '0');
+        setToastText(
+          verified.paymentStatus === 'paid'
+            ? `Payment verified via PayMongo! Order #${num} sent to kitchen.`
+            : `Order #${num} received — verifying PayMongo payment.`
+        );
+        window.setTimeout(() => setToastText(''), 6000);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isStaffView]);
+
+  // Sync #kitchen / /kitchen route changes
   useEffect(() => {
     const syncRoute = () => {
-      setIsRiderView(isRiderLocation());
       setIsKitchenView(isKitchenLocation());
     };
     window.addEventListener('hashchange', syncRoute);
@@ -308,7 +331,7 @@ export default function App() {
     };
   }, []);
 
-  // Mark <html> when inside Staff views (/kitchen/ or /rider/) so landing-page scroll-snap never interferes
+  // Mark <html> when inside Staff views (/kitchen/) so landing-page scroll-snap never interferes
   useEffect(() => {
     if (isStaffView) {
       document.documentElement.setAttribute('data-staff-view', 'true');
@@ -879,20 +902,7 @@ export default function App() {
       window.history.pushState(null, '', nextUrl);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-    setIsRiderView(false);
     setIsKitchenView(true);
-  };
-
-  const openRiderView = () => {
-    cancelActiveGlide();
-    const basePath = getAppBasePath();
-    const nextUrl = `${basePath}${window.location.search}#rider`;
-    if (window.location.pathname !== basePath || !window.location.hash.toLowerCase().startsWith('#rider')) {
-      window.history.pushState(null, '', nextUrl);
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    setIsKitchenView(false);
-    setIsRiderView(true);
   };
 
   const exitStaffView = (targetSection = 'home') => {
@@ -905,7 +915,6 @@ export default function App() {
         : `${basePath}${window.location.search}`;
     window.history.pushState(null, '', nextUrl);
     setIsKitchenView(false);
-    setIsRiderView(false);
     setActiveSection(section);
     window.requestAnimationFrame(() => {
       if (section && section !== 'home') {
@@ -920,22 +929,6 @@ export default function App() {
     });
   };
 
-  if (isRiderView) {
-    return (
-      <div className="piyo-page-fade min-h-screen bg-[#061009]">
-        <Suspense
-          fallback={
-            <div className="flex min-h-screen items-center justify-center bg-[#061009] text-sm font-semibold tracking-wider text-[#DFB96F]">
-              Loading PIYO Rider App…
-            </div>
-          }
-        >
-          <RiderDashboard onExit={exitStaffView} onOpenKitchen={openKitchenView} />
-        </Suspense>
-      </div>
-    );
-  }
-
   if (isKitchenView) {
     return (
       <div className="piyo-page-fade min-h-screen bg-[#08130B]">
@@ -946,7 +939,7 @@ export default function App() {
             </div>
           }
         >
-          <KitchenDashboard onExit={exitStaffView} onOpenRider={openRiderView} />
+          <KitchenDashboard onExit={exitStaffView} />
         </Suspense>
       </div>
     );
@@ -956,9 +949,7 @@ export default function App() {
     (o) => o.status !== 'completed' && o.status !== 'cancelled'
   );
   const headlineTrackedOrder =
-    activeTrackedOrders.find(
-      (o) => o.status === 'out_for_delivery' || o.status === 'ready'
-    ) ||
+    activeTrackedOrders.find((o) => o.status === 'ready') ||
     activeTrackedOrders[0] ||
     trackedOrders[0] ||
     null;
@@ -1172,13 +1163,13 @@ export default function App() {
               <span>Instagram</span>
             </a>
             <a
-              href={RESTAURANT_INFO.website}
+              href={RESTAURANT_INFO.foodpandaUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2 sm:text-xs"
+              className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E21B70]/45 bg-[#E21B70]/18 px-3 text-[11.5px] font-semibold text-[#FFD5E6] transition hover:bg-[#E21B70]/30 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2 sm:text-xs"
             >
-              <Globe className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
-              <span>piyogrill.com</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#FF6DA8]" />
+              <span>Foodpanda Delivery</span>
             </a>
             <button
               type="button"
@@ -1241,7 +1232,6 @@ export default function App() {
         const primary = headlineTrackedOrder;
         const statusInfo = getOrderStatusDisplay(primary);
         const orderNo = String(primary.orderNumber).padStart(4, '0');
-        const isOnTheWay = primary.status === 'out_for_delivery';
         const isReady = primary.status === 'ready' || primary.status === 'completed';
         const isCancelled = primary.status === 'cancelled';
         const steps = getOrderSteps(primary.orderType);
@@ -1254,7 +1244,7 @@ export default function App() {
           >
             <div
               className={`pointer-events-auto flex w-full max-w-[350px] items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-[#FAF6EC] shadow-[0_20px_44px_-10px_rgba(0,0,0,0.65)] backdrop-blur-md transition ${
-                isOnTheWay || isReady
+                isReady
                   ? 'border-emerald-400/70 bg-emerald-950/95 ring-2 ring-emerald-400/35'
                   : 'border-[#DFB96F]/45 bg-[#08130B]/95'
               }`}
@@ -1266,16 +1256,14 @@ export default function App() {
               >
                 <span
                   className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
-                    isOnTheWay || isReady
+                    isReady
                       ? 'bg-emerald-400 text-emerald-950'
                       : isCancelled
                       ? 'bg-red-500/20 text-red-300'
                       : 'bg-[#DFB96F]/15 text-[#DFB96F]'
                   }`}
                 >
-                  {isOnTheWay ? (
-                    <Bike className="h-4 w-4" />
-                  ) : isReady ? (
+                  {isReady ? (
                     <Check className="h-4 w-4" />
                   ) : (
                     <Bell className="h-4 w-4 animate-pulse" />
@@ -1292,17 +1280,13 @@ export default function App() {
                     {statusInfo.customerLabel}
                   </p>
                   {!isCancelled && (
-                    <div
-                      className={`mt-1.5 grid gap-1 ${
-                        steps.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
-                      }`}
-                    >
+                    <div className="mt-1.5 grid grid-cols-4 gap-1">
                       {steps.map((step, idx) => (
                         <span
                           key={step.key}
                           className={`h-1 rounded-full ${
                             statusInfo.stepIndex >= idx
-                              ? isOnTheWay || isReady
+                              ? isReady
                                 ? 'bg-emerald-400'
                                 : 'bg-[#DFB96F]'
                               : 'bg-white/15'

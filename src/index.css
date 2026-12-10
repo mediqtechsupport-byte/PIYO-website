@@ -148,7 +148,7 @@ html {
   }
 }
 
-/* Disable landing-page scroll snapping & scroll-padding inside Staff views (/kitchen/ and /rider/) */
+/* Disable landing-page scroll snapping & scroll-padding inside Staff views (/kitchen/) */
 html[data-staff-view="true"] {
   scroll-snap-type: none !important;
   scroll-padding-top: 0px !important;

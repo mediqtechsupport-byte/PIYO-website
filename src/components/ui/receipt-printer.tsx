@@ -51,6 +51,7 @@ export type ReceiptPrinterProps = {
   discountAmount?: number;
   promoCode?: string;
   paymentMethod?: string;
+  paymentRef?: string;
   deliveryAddress?: string;
   phone?: string;
   orderNumber?: number;
@@ -99,6 +100,7 @@ export function ReceiptPrinter({
   discountAmount = 0,
   promoCode,
   paymentMethod,
+  paymentRef,
   deliveryAddress,
   phone,
   orderNumber,
@@ -307,6 +309,7 @@ export function ReceiptPrinter({
     discountAmount,
     promoCode,
     paymentMethod,
+    paymentRef,
     deliveryAddress,
     phone,
     orderType,
@@ -688,6 +691,7 @@ type PaperProps = {
   discountAmount?: number;
   promoCode?: string;
   paymentMethod?: string;
+  paymentRef?: string;
   deliveryAddress?: string;
   phone?: string;
   orderType?: string;
@@ -753,6 +757,7 @@ function Paper({
   discountAmount = 0,
   promoCode,
   paymentMethod,
+  paymentRef,
   deliveryAddress,
   phone,
   orderType,
@@ -773,6 +778,7 @@ function Paper({
   discountAmount?: number;
   promoCode?: string;
   paymentMethod?: string;
+  paymentRef?: string;
   deliveryAddress?: string;
   phone?: string;
   orderType?: string;
@@ -816,6 +822,7 @@ function Paper({
         <Row l={receipt.date} r={paymentMethod ? paymentMethod.toUpperCase() : ""} />
         {customer?.trim() && <Row l={`Guest: ${customer.trim()}`} r="" />}
         {phone?.trim() && <Row l={`Tel: ${phone.trim()}`} r="" />}
+        {paymentRef?.trim() && <Row l="Ref #" r={paymentRef.trim()} />}
         {deliveryAddress?.trim() && (
           <div className="truncate" style={{ fontSize: u(10) }}>
             <span className="font-bold">To: </span>

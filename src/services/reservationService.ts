@@ -1,3 +1,10 @@
+import {
+  IS_SUPABASE_LIVE,
+  SUPABASE_FUNCTIONS_URL,
+  SUPABASE_PUBLISHABLE_KEY,
+  subscribeToSupabaseLiveEvent,
+} from "./supabaseClient";
+
 export type ReservationStatus =
   | "pending"
   | "confirmed"
@@ -44,13 +51,24 @@ const STORAGE_CUSTOMER_LAST_RES_KEY = "piyo_customer_last_reservation_v1";
 const RESERVATIONS_CHANNEL_NAME = "piyo_reservations_channel_v1";
 const IN_TAB_EVENT_NAME = "piyo:reservations-updated";
 const PIYO_MAPS_SHORT_URL =
-  "https://www.google.com/maps/search/?api=1&query=14.0956,120.9275";
+  "https://www.google.com/maps/search/?api=1&query=14.088086,120.906166";
 
 const NOTIFY_WEBHOOK_URL = (
   import.meta.env.VITE_RESERVATION_NOTIFY_WEBHOOK_URL || ""
 ).trim();
 
-export const IS_AUTO_NOTIFY_WEBHOOK_ENABLED = Boolean(NOTIFY_WEBHOOK_URL);
+export const IS_AUTO_NOTIFY_WEBHOOK_ENABLED = Boolean(
+  NOTIFY_WEBHOOK_URL || IS_SUPABASE_LIVE,
+);
+
+function supabaseHeaders(pin?: string): HeadersInit {
+  return {
+    "Content-Type": "application/json",
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+    Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+    ...(pin ? { "X-Kitchen-Pin": pin } : {}),
+  };
+}
 
 function readLocalReservations(): TableReservation[] {
   try {
@@ -136,6 +154,23 @@ export function getBookingCodeFromUrl(): string | null {
 export async function createReservation(
   payload: CreateReservationPayload,
 ): Promise<TableReservation> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations`, {
+      method: "POST",
+      headers: supabaseHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      reservation?: TableReservation;
+      error?: string;
+    };
+    if (!res.ok || !data.reservation) {
+      throw new Error(data.error || `Reservation error (${res.status})`);
+    }
+    saveCustomerReservationId(data.reservation.id);
+    return data.reservation;
+  }
+
   const num = nextBookingNumber();
   const nowIso = new Date().toISOString();
   const reservation: TableReservation = {
@@ -161,7 +196,17 @@ export async function createReservation(
   return reservation;
 }
 
-export async function listReservations(): Promise<TableReservation[]> {
+export async function listReservations(pin?: string): Promise<TableReservation[]> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations`, {
+      headers: supabaseHeaders(pin),
+    });
+    if (res.status === 401) throw new Error("INVALID_PIN");
+    if (!res.ok) throw new Error(`Reservations API error (${res.status})`);
+    const data = (await res.json()) as { reservations: TableReservation[] };
+    return data.reservations || [];
+  }
+
   return readLocalReservations().sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
@@ -170,6 +215,16 @@ export async function listReservations(): Promise<TableReservation[]> {
 export async function getReservationById(
   id: string,
 ): Promise<TableReservation | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations/${encodeURIComponent(id)}`,
+      { headers: supabaseHeaders() },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { reservation: TableReservation };
+    return data.reservation || null;
+  }
+
   const all = readLocalReservations();
   return all.find((r) => r.id === id) || null;
 }
@@ -177,6 +232,16 @@ export async function getReservationById(
 export async function findReservationByCodeOrPhone(
   query: string,
 ): Promise<TableReservation | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations/lookup?q=${encodeURIComponent(query)}`,
+      { headers: supabaseHeaders() },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { reservation: TableReservation | null };
+    return data.reservation || null;
+  }
+
   const cleaned = query.trim().toUpperCase().replace(/^#/, "");
   const digits = query.replace(/\D/g, "");
   if (!cleaned && digits.length < 4) return null;
@@ -198,7 +263,23 @@ export async function updateReservationStatus(
   id: string,
   status: ReservationStatus,
   extra?: { assignedTable?: string },
+  pin?: string,
 ): Promise<TableReservation | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: supabaseHeaders(pin),
+        body: JSON.stringify({ status, ...(extra || {}) }),
+      },
+    );
+    if (res.status === 401) throw new Error("INVALID_PIN");
+    if (!res.ok) return null;
+    const data = (await res.json()) as { reservation: TableReservation };
+    return data.reservation || null;
+  }
+
   const all = readLocalReservations();
   let updatedItem: TableReservation | null = null;
   const next = all.map((r) => {
@@ -221,7 +302,6 @@ export async function updateReservationStatus(
   });
   if (updatedItem) {
     writeLocalReservations(next);
-    // Optional cloud webhook (e.g. Supabase Edge Function / Semaphore SMS / Resend Email)
     if (
       NOTIFY_WEBHOOK_URL &&
       (status === "confirmed" || status === "cancelled")
@@ -252,7 +332,22 @@ export async function updateReservationStatus(
 export async function markReservationNotified(
   id: string,
   via: NotificationChannel,
+  pin?: string,
 ): Promise<TableReservation | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: supabaseHeaders(pin),
+        body: JSON.stringify({ notifiedVia: via }),
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { reservation: TableReservation };
+    return data.reservation || null;
+  }
+
   const all = readLocalReservations();
   let updatedItem: TableReservation | null = null;
   const nowIso = new Date().toISOString();
@@ -273,6 +368,7 @@ export async function markReservationNotified(
 }
 
 export async function clearFinishedReservations(): Promise<void> {
+  if (IS_SUPABASE_LIVE) return;
   const activeOnly = readLocalReservations().filter(
     (r) => r.status !== "completed" && r.status !== "cancelled",
   );
@@ -283,36 +379,57 @@ export function subscribeToReservationUpdates(
   onChange: () => void,
   pollIntervalMs = 3000,
 ): () => void {
-  const onStorage = (ev: StorageEvent) => {
-    if (ev.key === STORAGE_RESERVATIONS_KEY) onChange();
-  };
-  const onInTab = () => onChange();
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(IN_TAB_EVENT_NAME, onInTab);
+  const cleanups: Array<() => void> = [];
 
-  let channel: BroadcastChannel | null = null;
-  try {
-    if (typeof BroadcastChannel !== "undefined") {
-      channel = new BroadcastChannel(RESERVATIONS_CHANNEL_NAME);
-      channel.onmessage = () => onChange();
+  if (IS_SUPABASE_LIVE) {
+    cleanups.push(
+      subscribeToSupabaseLiveEvent("reservation-updated", () => onChange()),
+    );
+  } else {
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === STORAGE_RESERVATIONS_KEY) onChange();
+    };
+    const onInTab = () => onChange();
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(IN_TAB_EVENT_NAME, onInTab);
+    cleanups.push(() => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(IN_TAB_EVENT_NAME, onInTab);
+    });
+
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel(RESERVATIONS_CHANNEL_NAME);
+        channel.onmessage = () => onChange();
+        cleanups.push(() => {
+          try {
+            channel.close();
+          } catch {
+            // Ignore
+          }
+        });
+      }
+    } catch {
+      // Ignore
     }
-  } catch {
-    channel = null;
   }
 
-  const timer = window.setInterval(onChange, pollIntervalMs);
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") onChange();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  cleanups.push(() =>
+    document.removeEventListener("visibilitychange", onVisibility),
+  );
+
+  const effectivePoll = IS_SUPABASE_LIVE
+    ? Math.max(12_000, pollIntervalMs)
+    : pollIntervalMs;
+  const timer = window.setInterval(onChange, effectivePoll);
+  cleanups.push(() => window.clearInterval(timer));
 
   return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(IN_TAB_EVENT_NAME, onInTab);
-    if (channel) {
-      try {
-        channel.close();
-      } catch {
-        // Ignore
-      }
-    }
-    window.clearInterval(timer);
+    cleanups.forEach((fn) => fn());
   };
 }
 

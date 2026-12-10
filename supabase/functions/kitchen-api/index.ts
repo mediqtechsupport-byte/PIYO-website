@@ -1,0 +1,534 @@
+import {
+  AUTO_SMS_ORDER_STATUSES,
+  broadcastRealtimeEvent,
+  buildCustomerOrderSms,
+  getCorsHeaders,
+  getServiceSupabase,
+  jsonResponse,
+  mapOrderRow,
+  mapReservationRow,
+  normalizePhMobile,
+  sendSemaphoreSms,
+  VALID_ORDER_STATUSES,
+  VALID_RESERVATION_STATUSES,
+  verifyKitchenPin,
+  type OrderStatus,
+  type ReservationStatus,
+} from "../_shared/piyo.ts";
+
+/**
+ * Fallback live verification against PayMongo Checkout Session when the customer returns from
+ * `?payment=success` before the webhook finishes delivering (zero-delay confirmation).
+ */
+async function syncPendingPaymongoOrder(
+  row: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (
+    row.payment_provider !== "paymongo" ||
+    row.payment_status === "paid" ||
+    !row.paymongo_checkout_id
+  ) {
+    return row;
+  }
+
+  const secret = Deno.env.get("PAYMONGO_SECRET_KEY")?.trim();
+  if (!secret) return row;
+
+  try {
+    const res = await fetch(
+      `https://api.paymongo.com/v1/checkout_sessions/${encodeURIComponent(
+        String(row.paymongo_checkout_id),
+      )}`,
+      {
+        headers: {
+          Authorization: `Basic ${btoa(`${secret}:`)}`,
+          Accept: "application/json",
+        },
+      },
+    );
+    if (!res.ok) return row;
+    const json = await res.json();
+    const attrs = json?.data?.attributes || {};
+    const payments = Array.isArray(attrs.payments) ? attrs.payments : [];
+    const paidPayment = payments.find(
+      (p: Record<string, unknown>) =>
+        (p.attributes as Record<string, unknown> | undefined)?.status === "paid",
+    );
+
+    if (!paidPayment && attrs.payment_intent?.attributes?.status !== "succeeded") {
+      return row;
+    }
+
+    const paymentId = paidPayment?.id
+      ? String(paidPayment.id)
+      : String(row.paymongo_checkout_id);
+    const paidMethod = String(
+      paidPayment?.attributes?.source?.type || attrs.payment_method_used || "paymongo",
+    ).toLowerCase();
+
+    const supabase = getServiceSupabase();
+    const nowIso = new Date().toISOString();
+    const nextStatus = row.status === "pending_payment" ? "new" : String(row.status);
+    const { data: updated } = await supabase
+      .from("orders")
+      .update({
+        payment_status: "paid",
+        payment_method: paidMethod,
+        paymongo_payment_id: paymentId,
+        payment_ref: paymentId,
+        paid_at: row.paid_at || nowIso,
+        status: nextStatus,
+      })
+      .eq("id", String(row.id))
+      .select("*")
+      .single();
+
+    if (updated) {
+      const mapped = mapOrderRow(updated);
+      await broadcastRealtimeEvent("order-updated", {
+        orderId: mapped.id,
+        orderNumber: mapped.orderNumber,
+        status: mapped.status,
+        paymentStatus: mapped.paymentStatus,
+      });
+      if (mapped.phone && mapped.smsNotifiedStatus !== "new") {
+        const smsRes = await sendSemaphoreSms(
+          mapped.phone,
+          buildCustomerOrderSms(mapped, "new"),
+        );
+        if (smsRes.sent) {
+          await supabase
+            .from("orders")
+            .update({
+              sms_notified_status: "new",
+              sms_notified_at: new Date().toISOString(),
+              sms_notified_via: "Auto",
+            })
+            .eq("id", mapped.id);
+        }
+      }
+      return updated;
+    }
+  } catch (err) {
+    console.error("PayMongo live verify error:", err);
+  }
+  return row;
+}
+
+function extractRoutePath(pathname: string): string {
+  const idx = pathname.indexOf("/kitchen-api");
+  const sub = idx >= 0 ? pathname.slice(idx + "/kitchen-api".length) : pathname;
+  return sub.replace(/\/+$/, "") || "/";
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: getCorsHeaders(request) });
+  }
+
+  const url = new URL(request.url);
+  const route = extractRoutePath(url.pathname);
+  const supabase = getServiceSupabase();
+
+  // 1. GET /health — Safe public capability discovery
+  if (request.method === "GET" && (route === "/health" || route === "/")) {
+    const pmKey = Deno.env.get("PAYMONGO_SECRET_KEY")?.trim() || "";
+    return jsonResponse(
+      {
+        ok: true,
+        service: "piyo-supabase-kitchen",
+        paymongoEnabled: Boolean(pmKey),
+        paymongoMode: pmKey.startsWith("sk_live_") ? "live" : pmKey ? "test" : "off",
+        smsAutoEnabled: Boolean(Deno.env.get("SEMAPHORE_API_KEY")?.trim()),
+      },
+      200,
+      request,
+    );
+  }
+
+  // 2. GET /orders/:id — Public customer live status check (by unguessable UUID)
+  const orderIdMatch = route.match(/^\/orders\/([^/]+)$/);
+  if (request.method === "GET" && orderIdMatch) {
+    const id = decodeURIComponent(orderIdMatch[1]);
+    const { data: row } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!row) return jsonResponse({ error: "Order not found" }, 404, request);
+
+    const synced =
+      url.searchParams.get("verify") === "1" || row.status === "pending_payment"
+        ? await syncPendingPaymongoOrder(row)
+        : row;
+    return jsonResponse({ order: mapOrderRow(synced) }, 200, request);
+  }
+
+  // 3. GET /orders — Staff Kitchen Console queue (PIN protected)
+  if (request.method === "GET" && route === "/orders") {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const { data, error } = await supabase
+      .from("orders")
+      .select("*")
+      .neq("status", "pending_payment")
+      .order("created_at", { ascending: false })
+      .limit(120);
+    if (error) return jsonResponse({ error: error.message }, 500, request);
+    return jsonResponse(
+      { orders: (data || []).map(mapOrderRow) },
+      200,
+      request,
+    );
+  }
+
+  // 4. PATCH /orders/:id — Staff Kitchen status update & optional counter payment settle (PIN protected)
+  if (request.method === "PATCH" && orderIdMatch) {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const id = decodeURIComponent(orderIdMatch[1]);
+    const { data: existing } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!existing) return jsonResponse({ error: "Order not found" }, 404, request);
+
+    let body: {
+      status?: OrderStatus;
+      paymentStatus?: "unpaid" | "paid";
+      smsNotifiedStatus?: OrderStatus;
+      smsNotifiedVia?: "Auto" | "SMS";
+    };
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON" }, 400, request);
+    }
+
+    const nextStatus = body.status || (existing.status as OrderStatus);
+    if (!VALID_ORDER_STATUSES.has(nextStatus)) {
+      return jsonResponse({ error: "Invalid status" }, 400, request);
+    }
+
+    const patch: Record<string, unknown> = { status: nextStatus };
+    if (body.paymentStatus === "paid") {
+      patch.payment_status = "paid";
+      patch.paid_at = existing.paid_at || new Date().toISOString();
+    }
+    if (body.smsNotifiedStatus && VALID_ORDER_STATUSES.has(body.smsNotifiedStatus)) {
+      patch.sms_notified_status = body.smsNotifiedStatus;
+      patch.sms_notified_via = body.smsNotifiedVia || "SMS";
+      patch.sms_notified_at = new Date().toISOString();
+    }
+
+    const { data: updated, error } = await supabase
+      .from("orders")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error || !updated) {
+      return jsonResponse({ error: "Could not update order" }, 500, request);
+    }
+
+    const mapped = mapOrderRow(updated);
+    const statusChanged = existing.status !== nextStatus;
+
+    await broadcastRealtimeEvent("order-updated", {
+      orderId: mapped.id,
+      orderNumber: mapped.orderNumber,
+      status: mapped.status,
+      paymentStatus: mapped.paymentStatus,
+    });
+
+    if (statusChanged && AUTO_SMS_ORDER_STATUSES.has(nextStatus) && mapped.phone) {
+      const smsRes = await sendSemaphoreSms(
+        mapped.phone,
+        buildCustomerOrderSms(mapped, nextStatus),
+      );
+      if (smsRes.sent) {
+        await supabase
+          .from("orders")
+          .update({
+            sms_notified_status: nextStatus,
+            sms_notified_at: new Date().toISOString(),
+            sms_notified_via: "Auto",
+          })
+          .eq("id", mapped.id);
+      }
+    }
+
+    return jsonResponse({ order: mapped }, 200, request);
+  }
+
+  // 5. POST /orders/:id/sms — Staff manual/resend Automatic Semaphore SMS (PIN protected)
+  const orderSmsMatch = route.match(/^\/orders\/([^/]+)\/sms$/);
+  if (request.method === "POST" && orderSmsMatch) {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const id = decodeURIComponent(orderSmsMatch[1]);
+    const { data: row } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!row) return jsonResponse({ error: "Order not found" }, 404, request);
+
+    let body: { status?: OrderStatus } = {};
+    try {
+      body = await request.json();
+    } catch {
+      // Optional
+    }
+    const mapped = mapOrderRow(row);
+    const targetStatus =
+      body.status && VALID_ORDER_STATUSES.has(body.status)
+        ? body.status
+        : mapped.status;
+
+    const smsRes = await sendSemaphoreSms(
+      mapped.phone,
+      buildCustomerOrderSms(mapped, targetStatus),
+    );
+    if (smsRes.sent) {
+      await supabase
+        .from("orders")
+        .update({
+          sms_notified_status: targetStatus,
+          sms_notified_at: new Date().toISOString(),
+          sms_notified_via: "Auto",
+        })
+        .eq("id", mapped.id);
+    }
+
+    return jsonResponse(
+      { ok: smsRes.sent, reason: smsRes.reason },
+      smsRes.sent ? 200 : 400,
+      request,
+    );
+  }
+
+  // 6. POST /reservations — Public customer creates a live Table Reservation
+  if (request.method === "POST" && route === "/reservations") {
+    let body: {
+      guestName?: string;
+      phone?: string;
+      email?: string;
+      visitDate?: string;
+      timeSlot?: string;
+      partySize?: string;
+      occasion?: string;
+      notes?: string;
+    };
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON" }, 400, request);
+    }
+
+    const guestName = String(body.guestName || "").trim().slice(0, 80);
+    const phone = String(body.phone || "").trim().slice(0, 24);
+    const visitDate = String(body.visitDate || "").trim().slice(0, 16);
+    if (!guestName || !phone || !visitDate) {
+      return jsonResponse(
+        { error: "Guest name, phone, and visit date are required" },
+        400,
+        request,
+      );
+    }
+
+    const { data: row, error } = await supabase
+      .from("table_reservations")
+      .insert({
+        guest_name: guestName,
+        phone: normalizePhMobile(phone) || phone,
+        email: body.email ? String(body.email).trim().slice(0, 120) : null,
+        visit_date: visitDate,
+        time_slot: String(body.timeSlot || "Lunch (12:00 PM)").trim().slice(0, 48),
+        party_size: String(body.partySize || "1–2 Guests").trim().slice(0, 32),
+        occasion: String(body.occasion || "General Dining").trim().slice(0, 64),
+        notes: String(body.notes || "").trim().slice(0, 320),
+        status: "pending",
+      })
+      .select("*")
+      .single();
+
+    if (error || !row) {
+      console.error("Failed to create reservation:", error);
+      return jsonResponse({ error: "Could not save reservation" }, 500, request);
+    }
+
+    const reservation = mapReservationRow(row);
+    await broadcastRealtimeEvent("reservation-updated", {
+      reservationId: reservation.id,
+      bookingCode: reservation.bookingCode,
+      status: reservation.status,
+    });
+
+    return jsonResponse({ reservation }, 201, request);
+  }
+
+  // 7. GET /reservations/lookup?q=... — Customer lookup by code or phone
+  if (request.method === "GET" && route === "/reservations/lookup") {
+    const q = (url.searchParams.get("q") || "").trim();
+    const cleaned = q.toUpperCase().replace(/^#/, "");
+    const digits = q.replace(/\D/g, "");
+    if (!cleaned && digits.length < 4) {
+      return jsonResponse({ reservation: null }, 200, request);
+    }
+
+    const bookingCodeQuery = cleaned.startsWith("RES-")
+      ? cleaned
+      : /^\d{1,6}$/.test(cleaned)
+        ? `RES-${cleaned.padStart(4, "0")}`
+        : null;
+
+    if (bookingCodeQuery) {
+      const { data } = await supabase
+        .from("table_reservations")
+        .select("*")
+        .eq("booking_code", bookingCodeQuery)
+        .maybeSingle();
+      return jsonResponse(
+        { reservation: data ? mapReservationRow(data) : null },
+        200,
+        request,
+      );
+    }
+
+    const normPhone = normalizePhMobile(q);
+    if (normPhone) {
+      const { data } = await supabase
+        .from("table_reservations")
+        .select("*")
+        .eq("phone", normPhone)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return jsonResponse(
+        { reservation: data ? mapReservationRow(data) : null },
+        200,
+        request,
+      );
+    }
+
+    return jsonResponse({ reservation: null }, 200, request);
+  }
+
+  // 8. GET /reservations/:id — Customer live booking pass check
+  const resIdMatch = route.match(/^\/reservations\/([^/]+)$/);
+  if (request.method === "GET" && resIdMatch) {
+    const id = decodeURIComponent(resIdMatch[1]);
+    const { data } = await supabase
+      .from("table_reservations")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!data) return jsonResponse({ error: "Reservation not found" }, 404, request);
+    return jsonResponse({ reservation: mapReservationRow(data) }, 200, request);
+  }
+
+  // 9. GET /reservations — Staff Kitchen/Host Console list (PIN protected)
+  if (request.method === "GET" && route === "/reservations") {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const { data, error } = await supabase
+      .from("table_reservations")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(120);
+    if (error) return jsonResponse({ error: error.message }, 500, request);
+    return jsonResponse(
+      { reservations: (data || []).map(mapReservationRow) },
+      200,
+      request,
+    );
+  }
+
+  // 10. PATCH /reservations/:id — Staff confirm/seat/cancel reservation (PIN protected)
+  if (request.method === "PATCH" && resIdMatch) {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const id = decodeURIComponent(resIdMatch[1]);
+    const { data: existing } = await supabase
+      .from("table_reservations")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!existing) return jsonResponse({ error: "Reservation not found" }, 404, request);
+
+    let body: {
+      status?: ReservationStatus;
+      assignedTable?: string;
+      notifiedVia?: "SMS" | "Email" | "Copy" | "Auto";
+    };
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON" }, 400, request);
+    }
+
+    const nextStatus = body.status || (existing.status as ReservationStatus);
+    if (!VALID_RESERVATION_STATUSES.has(nextStatus)) {
+      return jsonResponse({ error: "Invalid status" }, 400, request);
+    }
+
+    const patch: Record<string, unknown> = { status: nextStatus };
+    if (typeof body.assignedTable === "string") {
+      patch.assigned_table = body.assignedTable.trim() || null;
+    }
+    if (body.notifiedVia) {
+      patch.notified_via = body.notifiedVia;
+      patch.notified_at = new Date().toISOString();
+    }
+
+    const { data: updated, error } = await supabase
+      .from("table_reservations")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error || !updated) {
+      return jsonResponse({ error: "Could not update reservation" }, 500, request);
+    }
+
+    const mapped = mapReservationRow(updated);
+    await broadcastRealtimeEvent("reservation-updated", {
+      reservationId: mapped.id,
+      bookingCode: mapped.bookingCode,
+      status: mapped.status,
+    });
+
+    // Automatic Semaphore SMS on confirmation or cancellation
+    if (
+      existing.status !== nextStatus &&
+      (nextStatus === "confirmed" || nextStatus === "cancelled") &&
+      mapped.phone
+    ) {
+      const msg =
+        nextStatus === "confirmed"
+          ? `PIYO Grill Tagaytay: Mabuhay ${mapped.guestName}! Your table booking #${mapped.bookingCode} (${mapped.partySize}, ${mapped.visitDate} ${mapped.timeSlot}${mapped.assignedTable ? `, ${mapped.assignedTable}` : ""}) is CONFIRMED!`
+          : `PIYO Grill Tagaytay: Hi ${mapped.guestName}, booking #${mapped.bookingCode} was cancelled. Need to rebook? Call/text 0939 637 4163.`;
+      const smsRes = await sendSemaphoreSms(mapped.phone, msg);
+      if (smsRes.sent) {
+        await supabase
+          .from("table_reservations")
+          .update({
+            notified_via: "Auto",
+            notified_at: new Date().toISOString(),
+          })
+          .eq("id", mapped.id);
+      }
+    }
+
+    return jsonResponse({ reservation: mapped }, 200, request);
+  }
+
+  return jsonResponse({ error: "Not found" }, 404, request);
+});

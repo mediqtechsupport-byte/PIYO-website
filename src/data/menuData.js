@@ -19,7 +19,9 @@ export const RESTAURANT_INFO = {
     'https://www.google.com/maps/search/?api=1&query=Piyo+Grill+and+Restaurant+Km+64+Tagaytay+Nasugbu+Highway+Bagong+Tubig+Tagaytay+City',
   wazeUrl:
     'https://waze.com/ul?q=Piyo%20Grill%20and%20Restaurant%20Bagong%20Tubig%20Tagaytay%20City',
-  services: ['Dine-In', 'Takeout', 'Reservations', 'Group & Family Events'],
+  foodpandaUrl:
+    'https://www.foodpanda.ph/restaurant/l7bz/piyo-grill-restaurant',
+  services: ['Dine-In', 'Takeout / Pick-up', 'Foodpanda Delivery', 'Reservations'],
   rating: {
     score: '4.7',
     label: 'Loved across Tagaytay',

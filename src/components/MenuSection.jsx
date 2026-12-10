@@ -20,13 +20,18 @@ import {
   Tag,
   Info,
   ArrowLeft,
+  ExternalLink,
 } from 'lucide-react';
-import { MENU_CATEGORIES, MENU_ITEMS, QUICK_FILTERS } from '../data/menuData';
+import {
+  MENU_CATEGORIES,
+  MENU_ITEMS,
+  QUICK_FILTERS,
+  RESTAURANT_INFO,
+} from '../data/menuData';
 import { formatPeso } from '../utils/hours';
 import { RestaurantMenuBoard } from './RestaurantMenuModal';
 import {
   ONLINE_PROMOS,
-  DELIVERY_ZONES,
   calculateOrderTotals,
 } from '@/services/orderService';
 
@@ -292,28 +297,16 @@ export function MenuSection({
     0
   );
 
-  const activeOrderType = deliveryPrefs?.orderType || 'Delivery';
-  const activeZoneId = deliveryPrefs?.zoneId || DELIVERY_ZONES[0].id;
+  const activeOrderType =
+    deliveryPrefs?.orderType === 'Dine-In' ? 'Dine-In' : 'Pickup';
   const orderPricing = useMemo(
     () =>
       calculateOrderTotals({
         subtotal: orderSubtotal,
         orderType: activeOrderType,
-        zoneId: activeZoneId,
         promoCode: appliedPromoCode,
-        distanceKm: deliveryPrefs?.routeDistanceKm,
-        lat: deliveryPrefs?.lat,
-        lng: deliveryPrefs?.lng,
       }),
-    [
-      orderSubtotal,
-      activeOrderType,
-      activeZoneId,
-      appliedPromoCode,
-      deliveryPrefs?.routeDistanceKm,
-      deliveryPrefs?.lat,
-      deliveryPrefs?.lng,
-    ]
+    [orderSubtotal, activeOrderType, appliedPromoCode]
   );
   const promoObj = orderPricing.appliedPromo;
   const discountAmount = orderPricing.discountAmount;
@@ -1111,18 +1104,12 @@ export function MenuSection({
                 </div>
                 <div className="flex items-center justify-between text-[#B7C7BD]">
                   <span className="font-semibold uppercase tracking-wide">
-                    {activeOrderType === 'Delivery'
-                      ? `Delivery (${orderPricing.deliveryDistanceKm} km · ${orderPricing.zone.shortName})`
-                      : activeOrderType === 'Pickup'
-                      ? 'Store Pick-up'
-                      : 'Table Service'}
+                    {activeOrderType === 'Dine-In'
+                      ? 'Dine-In Table Service'
+                      : 'Store Pick-up (Km. 64)'}
                   </span>
                   <span className="font-bold text-[#FAF6EC]">
-                    {orderSubtotal === 0
-                      ? '—'
-                      : activeOrderType === 'Delivery'
-                      ? formatPeso(orderPricing.deliveryFee)
-                      : '₱0'}
+                    {orderSubtotal === 0 ? '—' : '₱0'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-white/10 pt-3 text-sm">
@@ -1144,6 +1131,16 @@ export function MenuSection({
               >
                 Proceed to Checkout
               </button>
+
+              <a
+                href={RESTAURANT_INFO.foodpandaUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[#E21B70]/35 bg-[#E21B70]/12 px-4 py-2 text-[11px] font-bold text-[#FFD5E6] transition hover:border-[#E21B70]/65 hover:bg-[#E21B70]/22"
+              >
+                <span>Need Delivery? Order on Foodpanda</span>
+                <ExternalLink className="h-3 w-3 shrink-0 text-[#FF6DA8]" />
+              </a>
             </div>
           </aside>
         </div>

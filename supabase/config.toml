@@ -1,0 +1,23 @@
+project_id = "piyo-grill-tagaytay"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+max_rows = 200
+
+[db]
+port = 54322
+major_version = 15
+
+[realtime]
+enabled = true
+
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.paymongo-webhook]
+verify_jwt = false
+
+[functions.kitchen-api]
+verify_jwt = false

@@ -3,7 +3,6 @@ import QRCode from "qrcode";
 import {
   Bell,
   BellOff,
-  Bike,
   Calendar,
   Check,
   ChefHat,
@@ -12,17 +11,18 @@ import {
   Flame,
   Lock,
   Mail,
-  MapPin,
   MessageSquare,
   Phone,
   Printer,
   QrCode,
   RefreshCw,
   Send,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Users,
   UtensilsCrossed,
+  Wallet,
   XCircle,
   ArrowLeft,
   ChevronLeft,
@@ -32,14 +32,14 @@ import {
 } from "lucide-react";
 import {
   buildCustomerOrderSmsHref,
-  checkCloudSmsAutoEnabled,
   clearLocalCompletedOrders,
-  createOrder,
+  createCheckoutOrder,
+  getLiveBackendCapabilities,
   getOrderGrandTotal,
   getOrderSmsStageLabel,
   getOrderStatusDisplay,
   getPaymentMethodLabel,
-  IS_CLOUD_API_ENABLED,
+  IS_SUPABASE_LIVE,
   listOrders,
   markOrderSmsNotified,
   normalizePhMobile,
@@ -48,6 +48,7 @@ import {
   subscribeToOrderUpdates,
   updateOrderStatus,
   type KitchenOrder,
+  type LiveBackendCapabilities,
   type OrderStatus,
 } from "@/services/orderService";
 import {
@@ -68,7 +69,6 @@ import {
 } from "@/services/reservationService";
 
 const SESSION_PIN_KEY = "piyo_kitchen_pin_v1";
-const SESSION_RIDER_PIN_KEY = "piyo_rider_pin_v1";
 const STORAGE_PAPER_KEY = "piyo_receipt_paper_mm_v1";
 const DEFAULT_LOCAL_PIN = "2025";
 
@@ -254,26 +254,21 @@ function printKitchenChit(order: KitchenOrder, paperMm: ReceiptPaperMm = 80) {
           : ""
       }
       ${
-        order.deliveryZone
-          ? `<div>Area: ${escapeHtml(order.deliveryZone)}</div>`
-          : ""
-      }
-      ${
-        order.deliveryAddress
-          ? `<div>Address: <strong>${escapeHtml(order.deliveryAddress)}</strong></div>`
-          : ""
-      }
-      ${
-        order.deliveryLandmark
-          ? `<div>Landmark: ${escapeHtml(order.deliveryLandmark)}</div>`
-          : ""
-      }
-      ${
-        order.paymentMethod
-          ? `<div>Paid Online: <strong>${escapeHtml(getPaymentMethodLabel(order.paymentMethod))}${
-              order.paymentRef ? ` (Ref: ${escapeHtml(order.paymentRef)})` : ""
+        order.paymentStatus === "paid"
+          ? `<div>Paid: <strong>${escapeHtml(
+              order.paymentMethod?.toLowerCase() === "counter"
+                ? "Counter"
+                : getPaymentMethodLabel(order.paymentMethod),
+            )}${
+              order.paymentRef ? ` (Ref #: ${escapeHtml(order.paymentRef)} · VERIFIED)` : ""
             }</strong></div>`
-          : ""
+          : order.paymentRef
+            ? `<div>Payment: <strong>${escapeHtml(getPaymentMethodLabel(order.paymentMethod))} — VERIFY REF #: ${escapeHtml(order.paymentRef)}</strong></div>`
+            : `<div>Payment: <strong>${
+                order.paymentStatus === "pending"
+                  ? "Awaiting PayMongo"
+                  : "Pay at Counter"
+              }</strong></div>`
       }
       ${
         order.scheduledFor
@@ -287,15 +282,8 @@ function printKitchenChit(order: KitchenOrder, paperMm: ReceiptPaperMm = 80) {
       <table>${rows}</table>
       <hr />
       ${
-        order.orderType === "Delivery" || (order.discountAmount || 0) > 0
+        (order.discountAmount || 0) > 0
           ? `<div class="row"><span>Subtotal</span><span>${formatPeso(order.subtotal)}</span></div>`
-          : ""
-      }
-      ${
-        order.orderType === "Delivery"
-          ? `<div class="row"><span>Delivery Fee</span><span>${
-              order.deliveryFee ? formatPeso(order.deliveryFee) : "FREE"
-            }</span></div>`
           : ""
       }
       ${
@@ -357,20 +345,14 @@ function printKitchenChit(order: KitchenOrder, paperMm: ReceiptPaperMm = 80) {
 
 export function KitchenDashboard({
   onExit,
-  onOpenRider,
 }: {
   onExit: (section?: string) => void;
-  onOpenRider?: () => void;
 }) {
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
   const [activePin, setActivePin] = useState<string>(() => {
     try {
-      return (
-        window.sessionStorage.getItem(SESSION_PIN_KEY) ||
-        window.sessionStorage.getItem(SESSION_RIDER_PIN_KEY) ||
-        ""
-      );
+      return window.sessionStorage.getItem(SESSION_PIN_KEY) || "";
     } catch {
       return "";
     }
@@ -383,7 +365,7 @@ export function KitchenDashboard({
     setTab(nextTab);
     try {
       const basePath =
-        window.location.pathname.replace(/\/(kitchen|rider)\/?$/i, "/") || "/";
+        window.location.pathname.replace(/\/kitchen\/?$/i, "/") || "/";
       const nextHash =
         nextTab === "qr"
           ? "#kitchen/qr"
@@ -428,6 +410,7 @@ export function KitchenDashboard({
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [backendCaps, setBackendCaps] = useState<LiveBackendCapabilities | null>(null);
   const [cloudSmsAutoEnabled, setCloudSmsAutoEnabled] = useState(false);
   const [smsSendingId, setSmsSendingId] = useState<string | null>(null);
   const [smsToast, setSmsToast] = useState<string>("");
@@ -443,6 +426,7 @@ export function KitchenDashboard({
   >({});
   const [resBusyId, setResBusyId] = useState<string | null>(null);
   const [copiedResId, setCopiedResId] = useState<string | null>(null);
+  const [copiedOrderRefId, setCopiedOrderRefId] = useState<string | null>(null);
   const knownPendingResIdsRef = useRef<Set<string>>(new Set());
   const resInitializedRef = useRef(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -538,7 +522,10 @@ export function KitchenDashboard({
   useEffect(() => {
     if (!unlocked) return undefined;
     void fetchOrders(activePin);
-    void checkCloudSmsAutoEnabled().then(setCloudSmsAutoEnabled);
+    void getLiveBackendCapabilities().then((caps) => {
+      setBackendCaps(caps);
+      setCloudSmsAutoEnabled(caps.smsAutoEnabled);
+    });
     return subscribeToOrderUpdates(() => {
       void fetchOrders(activePin);
     }, 1500);
@@ -546,7 +533,7 @@ export function KitchenDashboard({
 
   const fetchReservations = useCallback(async () => {
     try {
-      const list = await listReservations();
+      const list = await listReservations(activePin);
       setReservations(list);
       const pendingList = list.filter((r) => r.status === "pending");
       if (!resInitializedRef.current) {
@@ -570,7 +557,7 @@ export function KitchenDashboard({
     } catch {
       // Keep last known reservations
     }
-  }, [soundEnabled]);
+  }, [soundEnabled, activePin]);
 
   useEffect(() => {
     if (!unlocked) return undefined;
@@ -587,9 +574,12 @@ export function KitchenDashboard({
     setResBusyId(res.id);
     try {
       const draftTable = tableAssignDrafts[res.id] ?? res.assignedTable ?? "";
-      await updateReservationStatus(res.id, nextStatus, {
-        assignedTable: draftTable,
-      });
+      await updateReservationStatus(
+        res.id,
+        nextStatus,
+        { assignedTable: draftTable },
+        activePin,
+      );
       await fetchReservations();
     } finally {
       setResBusyId(null);
@@ -597,7 +587,7 @@ export function KitchenDashboard({
   };
 
   const handleMarkNotified = async (id: string, via: NotificationChannel) => {
-    await markReservationNotified(id, via);
+    await markReservationNotified(id, via, activePin);
     await fetchReservations();
   };
 
@@ -670,14 +660,13 @@ export function KitchenDashboard({
     if (!cleaned) return;
     setPinError("");
 
-    if (!IS_CLOUD_API_ENABLED) {
+    if (!IS_SUPABASE_LIVE) {
       if (cleaned !== DEFAULT_LOCAL_PIN) {
-        setPinError(`Local demo PIN is ${DEFAULT_LOCAL_PIN}.`);
+        setPinError(`Local preview PIN is ${DEFAULT_LOCAL_PIN}.`);
         return;
       }
       try {
         window.sessionStorage.setItem(SESSION_PIN_KEY, cleaned);
-        window.sessionStorage.setItem(SESSION_RIDER_PIN_KEY, cleaned);
       } catch {
         // Ignore
       }
@@ -691,7 +680,6 @@ export function KitchenDashboard({
       setLoading(true);
       await listOrders(cleaned);
       window.sessionStorage.setItem(SESSION_PIN_KEY, cleaned);
-      window.sessionStorage.setItem(SESSION_RIDER_PIN_KEY, cleaned);
       setActivePin(cleaned);
       setUnlocked(true);
       playKitchenBell();
@@ -706,10 +694,7 @@ export function KitchenDashboard({
     order: KitchenOrder,
     next: OrderStatus,
     extra?: {
-      riderName?: string;
-      riderPhone?: string;
-      riderProgress?: number;
-      riderCheckpoint?: string;
+      paymentStatus?: "unpaid" | "paid";
     },
   ) => {
     setBusyId(order.id);
@@ -748,73 +733,66 @@ export function KitchenDashboard({
     }
   };
 
+  const handleCopyOrderRef = async (orderId: string, refText: string) => {
+    try {
+      await navigator.clipboard.writeText(refText);
+      setCopiedOrderRefId(orderId);
+      window.setTimeout(() => {
+        setCopiedOrderRefId((cur) => (cur === orderId ? null : cur));
+      }, 2200);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
+
   const handleSendSampleOrder = async () => {
-    const sampleAddresses = [
-      {
+    const useDineIn = orders.length % 2 === 1;
+    if (useDineIn) {
+      await createCheckoutOrder({
+        orderType: "Dine-In",
+        tableNumber: "5",
+        customer: "Table #5 · Marco Villanueva",
+        phone: "0918 442 8821",
+        payAtCounter: true,
+        scheduledFor: "Serve Immediately",
+        notes: "Extra batwan broth & calamansi on the side",
+        items: [
+          { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
+          { name: "Bacolod Chicken Inasal", qty: 2, price: 366, meta: "Paa · Garlic Rice" },
+        ],
+        subtotal: 1398,
+        total: 1398,
+      });
+    } else {
+      await createCheckoutOrder({
+        orderType: "Pickup",
         customer: "Carla Mendoza",
         phone: "0917 555 0194",
-        zoneId: "mahogany-mendez",
-        zone: "Mahogany / Mendez Crossing / Sky Ranch",
-        address: "Wind Residences Tower 3 Unit 1408, Aguinaldo Hwy",
-        landmark: "Call upon arrival at Tower 3 Lobby",
-        lat: 14.1038,
-        lng: 120.9462,
-        fee: 82,
-        eta: "25–35 min",
-        payment: "GCash" as const,
-        paymentRef: "GC-9014823751",
-      },
-      {
-        customer: "Marco Villanueva",
-        phone: "0918 442 8821",
-        zoneId: "twin-lakes-alfonso",
-        zone: "Twin Lakes / Splendido / Alfonso",
-        address: "Twin Lakes Domaine Le Jardin, Lot 14",
-        landmark: "Gate 2 guardhouse",
-        lat: 14.0725,
-        lng: 120.8691,
-        fee: 86,
-        eta: "30–45 min",
-        payment: "QRPh" as const,
-        paymentRef: "QRPH-88294103",
-      },
-    ];
-    const pick = sampleAddresses[Math.floor(Math.random() * sampleAddresses.length)];
-    const subtotal = 1398;
-    await createOrder({
-      orderType: "Delivery",
-      customer: pick.customer,
-      phone: pick.phone,
-      deliveryZoneId: pick.zoneId,
-      deliveryZone: pick.zone,
-      deliveryAddress: pick.address,
-      deliveryLandmark: pick.landmark,
-      deliveryLat: pick.lat,
-      deliveryLng: pick.lng,
-      deliveryEta: pick.eta,
-      deliveryFee: pick.fee,
-      total: subtotal + pick.fee,
-      paymentMethod: pick.payment,
-      paymentRef: pick.paymentRef,
-      scheduledFor: "ASAP (Fastest)",
-      notes: "Extra batwan broth & sili on the side",
-      items: [
-        { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
-        { name: "Bacolod Chicken Inasal", qty: 2, price: 366, meta: "Paa · Garlic Rice" },
-      ],
-      subtotal,
-    });
+        paymentMethod: "GCash",
+        paymentProvider: "manual_ref",
+        paymentRef: "GC-901482375123",
+        payAtCounter: false,
+        scheduledFor: "ASAP (15–20 min)",
+        notes: "Pack sinamak & chili oil separately for Tagaytay ride home",
+        items: [
+          { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
+          { name: "Grilled Liempo", qty: 1, price: 420, meta: "Sweet Soy Glaze · Garlic Rice" },
+        ],
+        subtotal: 1086,
+        total: 1086,
+      });
+    }
     await fetchOrders(activePin);
   };
 
   const counts = useMemo(() => {
     const map: Record<OrderStatus | "active", number> = {
       active: 0,
+      pending_payment: 0,
       new: 0,
       accepted: 0,
       preparing: 0,
       ready: 0,
-      out_for_delivery: 0,
       completed: 0,
       cancelled: 0,
     };
@@ -824,8 +802,7 @@ export function KitchenDashboard({
         o.status === "new" ||
         o.status === "accepted" ||
         o.status === "preparing" ||
-        o.status === "ready" ||
-        o.status === "out_for_delivery"
+        o.status === "ready"
       ) {
         map.active += 1;
       }
@@ -840,8 +817,7 @@ export function KitchenDashboard({
           o.status === "new" ||
           o.status === "accepted" ||
           o.status === "preparing" ||
-          o.status === "ready" ||
-          o.status === "out_for_delivery",
+          o.status === "ready",
       );
     }
     return orders.filter((o) => o.status === filter);
@@ -884,9 +860,9 @@ export function KitchenDashboard({
                   className="w-full rounded-xl border border-[#DFB96F]/25 bg-[#061009] py-3 pr-4 pl-10 text-sm tracking-[0.25em] text-[#FAF6EC] placeholder:tracking-normal placeholder:text-[#6E8275] focus:border-[#DFB96F] focus:outline-none"
                 />
               </div>
-              {!IS_CLOUD_API_ENABLED && (
+              {!IS_SUPABASE_LIVE && (
                 <p className="mt-2 text-[11px] text-[#9BB0A1]">
-                  Local Live Demo Mode — enter PIN{" "}
+                  Local Preview Mode — enter PIN{" "}
                   <strong className="font-mono text-[#DFB96F]">{DEFAULT_LOCAL_PIN}</strong>
                 </p>
               )}
@@ -905,16 +881,6 @@ export function KitchenDashboard({
           </form>
 
           <div className="mt-4 flex flex-col gap-1.5">
-            {onOpenRider && (
-              <button
-                type="button"
-                onClick={onOpenRider}
-                className="flex w-full items-center justify-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
-              >
-                <Bike className="h-3.5 w-3.5" />
-                <span>Switch to Delivery Rider App</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => onExit("home")}
@@ -963,37 +929,39 @@ export function KitchenDashboard({
                   </h1>
                   <span
                     className={`hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:inline-flex ${
-                      IS_CLOUD_API_ENABLED
+                      IS_SUPABASE_LIVE
                         ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30"
                         : "bg-[#DFB96F]/15 text-[#DFB96F] ring-1 ring-[#DFB96F]/35"
                     }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        IS_CLOUD_API_ENABLED
+                        IS_SUPABASE_LIVE
                           ? "animate-pulse bg-emerald-400"
                           : "animate-pulse bg-[#DFB96F]"
                       }`}
                     />
                     <span>
-                      {IS_CLOUD_API_ENABLED
-                        ? "Cloudflare D1 Live"
-                        : "Local Live Sync"}
+                      {IS_SUPABASE_LIVE
+                        ? backendCaps?.paymongoEnabled
+                          ? `Supabase Live · PayMongo ${backendCaps.paymongoMode === "live" ? "LIVE" : "TEST"}`
+                          : "Supabase Live"
+                        : "Local Preview Mode"}
                     </span>
                   </span>
                 </div>
                 <p className="mt-0.5 flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#DFB96F] sm:hidden">
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      IS_CLOUD_API_ENABLED
+                      IS_SUPABASE_LIVE
                         ? "animate-pulse bg-emerald-400"
                         : "animate-pulse bg-[#DFB96F]"
                     }`}
                   />
-                  <span>{IS_CLOUD_API_ENABLED ? "Cloud Live" : "Local Live Sync"}</span>
+                  <span>{IS_SUPABASE_LIVE ? "Supabase Live" : "Local Preview"}</span>
                 </p>
                 <p className="hidden text-[11px] text-[#9BB0A1] lg:block">
-                  Km. 64 Tagaytay Counter · Online orders, rider dispatch &amp; table reservations
+                  Km. 64 Tagaytay Counter · Pick-up orders, Dine-In Table QR &amp; table reservations
                 </p>
               </div>
             </div>
@@ -1151,17 +1119,6 @@ export function KitchenDashboard({
                 <span>{soundEnabled ? "Chime ON" : "Muted"}</span>
               </button>
 
-              {onOpenRider && (
-                <button
-                  type="button"
-                  onClick={onOpenRider}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
-                >
-                  <Bike className="h-3.5 w-3.5" />
-                  <span>Rider App</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={() => onExit("menu")}
@@ -1173,12 +1130,8 @@ export function KitchenDashboard({
             </div>
           </div>
 
-          {/* Mobile Row 2: Full-Width Labeled Navigation Bar (Orders | Bookings | QR | Rider) */}
-          <div
-            className={`mt-2 grid rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden ${
-              onOpenRider ? "grid-cols-4" : "grid-cols-3"
-            }`}
-          >
+          {/* Mobile Row 2: Full-Width Labeled Navigation Bar (Orders | Bookings | QR) */}
+          <div className="mt-2 grid grid-cols-3 rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden">
             <button
               type="button"
               onClick={() => navigateTab("orders")}
@@ -1246,16 +1199,6 @@ export function KitchenDashboard({
               <QrCode className="h-3.5 w-3.5 shrink-0" />
               <span>QR</span>
             </button>
-            {onOpenRider && (
-              <button
-                type="button"
-                onClick={onOpenRider}
-                className="inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold text-emerald-300 transition hover:bg-emerald-500/15"
-              >
-                <Bike className="h-3.5 w-3.5 shrink-0" />
-                <span>Rider</span>
-              </button>
-            )}
           </div>
         </div>
       </header>
@@ -1354,7 +1297,6 @@ export function KitchenDashboard({
                       { key: "accepted", label: "Accepted", short: "Accepted" },
                       { key: "preparing", label: "Preparing", short: "Preparing" },
                       { key: "ready", label: "Ready", short: "Ready" },
-                      { key: "out_for_delivery", label: "On Delivery", short: "Rider" },
                       { key: "completed", label: "Completed", short: "Done" },
                     ] as const
                   ).map((item) => {
@@ -1426,7 +1368,7 @@ export function KitchenDashboard({
                     </button>
                   )}
                 </div>
-                {!IS_CLOUD_API_ENABLED && counts.completed > 0 && (
+                {!IS_SUPABASE_LIVE && counts.completed > 0 && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1451,8 +1393,9 @@ export function KitchenDashboard({
                   Kitchen Queue is Clear
                 </h2>
                 <p className="mt-1.5 max-w-md text-sm text-[#9BB0A1]">
-                  Keep this console open at the counter. When a customer places an online
-                  delivery or pick-up order from the menu, it chimes and appears here instantly.
+                  Keep this console open at the counter. When a customer places a
+                  Dine-In Table QR order or a PayMongo-verified Pick-up order, it
+                  chimes and appears here instantly.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   <button
@@ -1479,10 +1422,12 @@ export function KitchenDashboard({
                   const ageMins = Math.floor(
                     (nowMs - new Date(order.createdAt).getTime()) / 60_000,
                   );
-                  const isDelivery = order.orderType === "Delivery";
+                  const isDineIn = order.orderType === "Dine-In";
+                  const isPaid = order.paymentStatus === "paid";
+                  const needsRefVerification = !isPaid && Boolean(order.paymentRef);
+                  const isPendingPayment = order.paymentStatus === "pending";
                   const isNew = order.status === "new";
                   const isReady = order.status === "ready";
-                  const isOnDelivery = order.status === "out_for_delivery";
                   const isBusy = busyId === order.id;
                   const statusMeta = getOrderStatusDisplay(order);
                   const grandTotal = getOrderGrandTotal(order);
@@ -1493,7 +1438,7 @@ export function KitchenDashboard({
                       className={`flex flex-col overflow-hidden rounded-3xl bg-[#FAF6EC] text-[#1D231E] shadow-xl transition ${
                         isNew
                           ? "ring-2 ring-[#DFB96F] shadow-[0_0_32px_-6px_rgba(223,185,111,0.45)]"
-                          : isReady || isOnDelivery
+                          : isReady
                             ? "ring-2 ring-emerald-500/70"
                             : "ring-1 ring-[#DFB96F]/25"
                       }`}
@@ -1503,7 +1448,7 @@ export function KitchenDashboard({
                         className={`flex items-center justify-between px-4 py-3 ${
                           isNew
                             ? "bg-[#0D1C11] text-[#FAF6EC]"
-                            : isReady || isOnDelivery
+                            : isReady
                               ? "bg-emerald-950 text-emerald-50"
                               : "bg-[#152517] text-[#FAF6EC]"
                         }`}
@@ -1515,25 +1460,50 @@ export function KitchenDashboard({
                             </span>
                             <span
                               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                                isDelivery
+                                isDineIn
                                   ? "bg-[#DFB96F]/20 text-[#DFB96F] ring-1 ring-[#DFB96F]/45"
                                   : "bg-white/12 text-[#FAF6EC]"
                               }`}
                             >
-                              {isDelivery && <Bike className="h-3 w-3" />}
                               <span>{order.orderType}</span>
                             </span>
-                            {order.paymentMethod && (
-                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-200 ring-1 ring-emerald-400/35">
-                                Paid · {getPaymentMethodLabel(order.paymentMethod)}
+                            {isPaid ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-emerald-200 ring-1 ring-emerald-400/35">
+                                <ShieldCheck className="h-3 w-3" />
+                                <span>
+                                  Paid ·{" "}
+                                  {order.paymentMethod?.toLowerCase() === "counter"
+                                    ? "Counter"
+                                    : getPaymentMethodLabel(order.paymentMethod)}
+                                </span>
+                              </span>
+                            ) : needsRefVerification ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-amber-200 ring-1 ring-amber-300/45">
+                                <ShieldCheck className="h-3 w-3" />
+                                <span>
+                                  Verify Ref · {getPaymentMethodLabel(order.paymentMethod)}
+                                </span>
+                              </span>
+                            ) : isPendingPayment ? (
+                              <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-rose-200 ring-1 ring-rose-400/35">
+                                Awaiting PayMongo
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-amber-200 ring-1 ring-amber-300/35">
+                                <Wallet className="h-3 w-3" />
+                                <span>Pay at Counter</span>
                               </span>
                             )}
                           </div>
                           <p className="mt-0.5 text-xs font-semibold text-[#D5E1D8]">
-                            {order.customer ||
-                              (order.tableNumber
-                                ? `Table #${order.tableNumber}`
-                                : "Online Guest")}
+                            {order.tableNumber &&
+                            order.customer &&
+                            !order.customer.toLowerCase().includes(`table #${order.tableNumber.toLowerCase()}`)
+                              ? `Table #${order.tableNumber} · ${order.customer}`
+                              : order.customer ||
+                                (order.tableNumber
+                                  ? `Table #${order.tableNumber}`
+                                  : "Online Guest")}
                           </p>
                         </div>
 
@@ -1542,7 +1512,7 @@ export function KitchenDashboard({
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                               isNew
                                 ? "animate-pulse bg-[#DFB96F] text-[#08130B]"
-                                : isReady || isOnDelivery
+                                : isReady
                                   ? "bg-emerald-400 text-emerald-950"
                                   : "bg-white/12 text-[#FAF6EC]"
                             }`}
@@ -1553,8 +1523,7 @@ export function KitchenDashboard({
                             className={`mt-1 flex items-center justify-end gap-1 text-[11px] font-semibold ${
                               ageMins >= 15 &&
                               order.status !== "completed" &&
-                              order.status !== "ready" &&
-                              order.status !== "out_for_delivery"
+                              order.status !== "ready"
                                 ? "text-red-300"
                                 : "text-[#9BB0A1]"
                             }`}
@@ -1565,70 +1534,65 @@ export function KitchenDashboard({
                         </div>
                       </div>
 
-                      {/* Delivery Dispatch Info Box (for Online Delivery / Phone Orders) */}
-                      {(isDelivery || order.phone || order.scheduledFor) && (
-                        <div className="space-y-1 border-b border-[#0D1C11]/12 bg-[#EFE6D2]/80 px-4 py-2.5 text-[11.5px] text-[#1D231E]">
-                          {order.deliveryAddress && (
-                            <p className="flex items-start gap-1.5 font-semibold text-[#08130B]">
-                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8A5316]" />
-                              <span>
-                                {order.deliveryAddress}
-                                {order.deliveryZone ? (
-                                  <span className="block text-[10.5px] font-medium text-[#4B5E50]">
-                                    {order.deliveryZone}
-                                    {order.deliveryLandmark
-                                      ? ` · Landmark: ${order.deliveryLandmark}`
-                                      : ""}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </p>
-                          )}
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
-                            {order.phone && (
-                              <a
-                                href={`tel:${order.phone.replace(/\s+/g, "")}`}
-                                className="inline-flex items-center gap-1 font-bold text-[#0D1C11] underline decoration-[#C29645] underline-offset-2"
-                              >
-                                <Phone className="h-3 w-3 text-[#8A5316]" />
-                                <span>{order.phone}</span>
-                              </a>
-                            )}
-                            {order.scheduledFor && (
-                              <span className="rounded-full bg-[#0D1C11]/10 px-2 py-0.5 text-[10px] font-bold text-[#0D1C11]">
-                                {order.scheduledFor}
-                              </span>
-                            )}
-                          </div>
-                          {order.paymentRef && (
-                            <p className="text-[10.5px] font-semibold text-emerald-900">
-                              Payment Ref:{" "}
-                              <strong className="font-mono">#{order.paymentRef}</strong>
-                            </p>
-                          )}
-                          {order.riderName && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10.5px]">
-                              <span className="inline-flex items-center gap-1 font-bold text-emerald-800">
-                                <Bike className="h-3.5 w-3.5 shrink-0" />
-                                <span>
-                                  {order.riderName}
-                                  {typeof order.riderProgress === "number" && isOnDelivery
-                                    ? ` · ${order.riderProgress}%`
-                                    : ""}
-                                  {isOnDelivery && order.riderCheckpoint
-                                    ? ` · ${order.riderCheckpoint}`
-                                    : ""}
-                                </span>
-                              </span>
-                              {isDelivery && isOnDelivery && onOpenRider && (
-                                <button
-                                  type="button"
-                                  onClick={onOpenRider}
-                                  className="font-bold text-[#0D1C11] underline decoration-[#C29645] underline-offset-2 hover:text-[#8A5316]"
+                      {/* Guest Contact & Payment Ref Strip */}
+                      {(order.phone || order.scheduledFor || order.paymentRef) && (
+                        <div className="space-y-2 border-b border-[#0D1C11]/12 bg-[#EFE6D2]/80 px-4 py-2.5 text-[11.5px] text-[#1D231E]">
+                          {(order.phone || order.scheduledFor) && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              {order.phone && (
+                                <a
+                                  href={`tel:${order.phone.replace(/\s+/g, "")}`}
+                                  className="inline-flex items-center gap-1 font-bold text-[#0D1C11] underline decoration-[#C29645] underline-offset-2"
                                 >
-                                  Rider App →
-                                </button>
+                                  <Phone className="h-3 w-3 text-[#8A5316]" />
+                                  <span>{order.phone}</span>
+                                </a>
                               )}
+                              {order.scheduledFor && (
+                                <span className="rounded-full bg-[#0D1C11]/10 px-2 py-0.5 text-[10px] font-bold text-[#0D1C11]">
+                                  {order.scheduledFor}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {order.paymentRef && (
+                            <div
+                              className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 ${
+                                isPaid
+                                  ? "border-emerald-700/25 bg-emerald-50/90 text-emerald-950"
+                                  : "border-amber-700/35 bg-amber-50 text-amber-950"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-[9.5px] font-extrabold uppercase tracking-wider opacity-80">
+                                  {isPaid
+                                    ? `Verified ${getPaymentMethodLabel(order.paymentMethod)} Ref #`
+                                    : `Verify ${getPaymentMethodLabel(order.paymentMethod)} Reference #`}
+                                </p>
+                                <p className="truncate font-mono text-xs font-extrabold tracking-wide">
+                                  {order.paymentRef}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopyOrderRef(order.id, order.paymentRef!)
+                                }
+                                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-current/25 bg-white/80 px-2 py-1 text-[10px] font-bold transition hover:bg-white"
+                                title="Copy reference number to verify in your GCash/Maya app"
+                              >
+                                {copiedOrderRefId === order.id ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-700" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
                             </div>
                           )}
                         </div>
@@ -1675,18 +1639,12 @@ export function KitchenDashboard({
                       {/* Subtotal + Action Footer */}
                       <div className="space-y-2.5 border-t border-[#0D1C11]/12 bg-[#F2EADA] px-4 py-3">
                         <div className="space-y-0.5">
-                          {(isDelivery || (order.discountAmount || 0) > 0) && (
+                          {(order.discountAmount || 0) > 0 && (
                             <div className="flex items-center justify-between text-[11px] text-[#4B5E50]">
                               <span>
-                                Food {formatPeso(order.subtotal)}
-                                {isDelivery
-                                  ? ` · Delivery ${formatPeso(order.deliveryFee || 0)}`
-                                  : ""}
-                                {(order.discountAmount || 0) > 0
-                                  ? ` · ${order.promoCode || "Promo"} -${formatPeso(
-                                      order.discountAmount || 0,
-                                    )}`
-                                  : ""}
+                                Food {formatPeso(order.subtotal)} ·{" "}
+                                {order.promoCode || "Promo"} -
+                                {formatPeso(order.discountAmount || 0)}
                               </span>
                             </div>
                           )}
@@ -1821,35 +1779,14 @@ export function KitchenDashboard({
                             >
                               <Bell className="h-4 w-4" />
                               <span>
-                                {isDelivery
-                                  ? "Packed · Ready for Rider"
-                                  : order.orderType === "Pickup"
-                                    ? "Packed · Ready for Pick-up"
-                                    : "Mark Ready to Serve"}
+                                {order.orderType === "Pickup"
+                                  ? "Packed · Ready for Pick-up"
+                                  : "Mark Ready to Serve"}
                               </span>
                             </button>
                           )}
 
-                          {order.status === "ready" && isDelivery && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                void handleAdvanceStatus(order, "out_for_delivery", {
-                                  riderName: "Kuya Mark (PIYO Rider)",
-                                  riderPhone: "0917 812 4401",
-                                  riderProgress: 15,
-                                  riderCheckpoint: "Departed PIYO Km. 64",
-                                })
-                              }
-                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0D1C11] px-4 py-2.5 text-xs font-bold text-[#DFB96F] transition hover:bg-[#152517] disabled:opacity-50"
-                            >
-                              <Bike className="h-4 w-4" />
-                              <span>Dispatch Rider</span>
-                            </button>
-                          )}
-
-                          {order.status === "ready" && !isDelivery && (
+                          {order.status === "ready" && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -1865,15 +1802,37 @@ export function KitchenDashboard({
                             </button>
                           )}
 
-                          {order.status === "out_for_delivery" && (
+                          {!isPaid && order.status !== "cancelled" && (
                             <button
                               type="button"
                               disabled={isBusy}
-                              onClick={() => void handleAdvanceStatus(order, "completed")}
-                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#DFB96F] px-4 py-2.5 text-xs font-bold text-[#08130B] transition hover:bg-[#E7C88B] disabled:opacity-50"
+                              onClick={() =>
+                                void handleAdvanceStatus(order, order.status, {
+                                  paymentStatus: "paid",
+                                })
+                              }
+                              className={`inline-flex items-center justify-center gap-1 rounded-full px-3 py-2.5 text-xs font-bold transition disabled:opacity-50 ${
+                                needsRefVerification
+                                  ? "bg-emerald-700 text-white hover:bg-emerald-800"
+                                  : "border border-emerald-700/35 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                              }`}
+                              title={
+                                needsRefVerification
+                                  ? "Confirm reference number matched and mark order paid"
+                                  : "Mark counter payment as settled"
+                              }
                             >
-                              <Check className="h-4 w-4" />
-                              <span>Mark Delivered</span>
+                              {needsRefVerification ? (
+                                <>
+                                  <ShieldCheck className="h-3.5 w-3.5" />
+                                  <span>Verify Ref</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Wallet className="h-3.5 w-3.5" />
+                                  <span>Mark Paid</span>
+                                </>
+                              )}
                             </button>
                           )}
 
@@ -1956,8 +1915,9 @@ export function KitchenDashboard({
                     <span>Test Booking</span>
                   </button>
                 )}
-                {(reservationCounts.completed > 0 ||
-                  reservationCounts.cancelled > 0) && (
+                {!IS_SUPABASE_LIVE &&
+                  (reservationCounts.completed > 0 ||
+                    reservationCounts.cancelled > 0) && (
                   <button
                     type="button"
                     onClick={async () => {
@@ -2389,7 +2349,7 @@ export function KitchenDashboard({
 function TableQrStudio() {
   const defaultOrigin =
     typeof window !== "undefined"
-      ? `${window.location.origin}${window.location.pathname}`
+      ? `${window.location.origin}${window.location.pathname.replace(/\/kitchen\/?$/i, "/")}`
       : "https://mediqtechsupport-byte.github.io/PIYO-website/";
   const [baseUrl, setBaseUrl] = useState(defaultOrigin);
   const [tableCount, setTableCount] = useState(12);
@@ -2513,7 +2473,7 @@ function TableQrStudio() {
               </div>
 
               <a
-                href={`?table=${tableNum}`}
+                href={tableUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#08130B] px-3 py-1.5 text-[10.5px] font-bold text-[#FAF6EC] transition hover:bg-[#152517] sm:px-3.5 sm:text-[11px]"
