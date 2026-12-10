@@ -11,7 +11,11 @@ import {
   parseStaffApiError,
   type KitchenOrder,
 } from "./orderService";
-import { listReservations, type TableReservation } from "./reservationService";
+import {
+  listPendingReservationPayments,
+  listReservations,
+  type TableReservation,
+} from "./reservationService";
 
 export type FullBackupSnapshot = {
   exportedAt: string;
@@ -22,6 +26,8 @@ export type FullBackupSnapshot = {
     pendingPayments: number;
     paidRevenuePhp: number;
     reservations: number;
+    pendingReservationPayments?: number;
+    verifiedReservationDownpaymentsPhp?: number;
     webhookEvents: number;
   };
   orders: KitchenOrder[];
@@ -63,10 +69,11 @@ export async function fetchFullBackupSnapshot(
     return (await res.json()) as FullBackupSnapshot;
   }
 
-  const [orders, pending, reservations] = await Promise.all([
+  const [orders, pending, reservations, pendingReservations] = await Promise.all([
     listOrders(pin),
     listPendingPayments(pin),
     listReservations(pin),
+    listPendingReservationPayments(pin),
   ]);
   const seen = new Set<string>();
   const allOrders = [...pending, ...orders].filter((o) => {
@@ -74,11 +81,20 @@ export async function fetchFullBackupSnapshot(
     seen.add(o.id);
     return true;
   });
+  const seenRes = new Set<string>();
+  const allReservations = [...pendingReservations, ...reservations].filter((r) => {
+    if (seenRes.has(r.id)) return false;
+    seenRes.add(r.id);
+    return true;
+  });
   const paidOrders = allOrders.filter((o) => o.paymentStatus === "paid");
   const paidRevenuePhp = paidOrders.reduce(
     (sum, o) => sum + getOrderGrandTotal(o),
     0,
   );
+  const verifiedReservationDownpaymentsPhp = allReservations
+    .filter((r) => r.paymentStatus === "paid")
+    .reduce((sum, r) => sum + (r.downpaymentAmount || 0), 0);
 
   return {
     exportedAt: new Date().toISOString(),
@@ -88,11 +104,13 @@ export async function fetchFullBackupSnapshot(
       paidOrders: paidOrders.length,
       pendingPayments: pending.length,
       paidRevenuePhp,
-      reservations: reservations.length,
+      reservations: allReservations.length,
+      pendingReservationPayments: pendingReservations.length,
+      verifiedReservationDownpaymentsPhp,
       webhookEvents: 0,
     },
     orders: allOrders,
-    reservations,
+    reservations: allReservations,
     webhookEvents: [],
   };
 }
@@ -221,6 +239,14 @@ export function downloadReservationsCsv(
     "Time Slot",
     "Party Size",
     "Occasion",
+    "Pre-Order Items",
+    "Pre-Order Total (PHP)",
+    "50% Downpayment (PHP)",
+    "Remaining Balance (PHP)",
+    "Payment Method",
+    "Payment Status",
+    "Reference #",
+    "Downpayment Paid At (PH)",
     "Assigned Table",
     "Status",
     "Notified Via",
@@ -237,6 +263,16 @@ export function downloadReservationsCsv(
     r.timeSlot,
     r.partySize,
     r.occasion,
+    (r.preorderItems || [])
+      .map((it) => `${it.qty}x ${it.name}${it.meta ? ` (${it.meta})` : ""}`)
+      .join(" | "),
+    r.preorderTotal || 0,
+    r.downpaymentAmount || 0,
+    r.remainingBalance || 0,
+    r.paymentMethod ? getPaymentMethodLabel(r.paymentMethod) : "",
+    r.paymentStatus || "",
+    r.paymentRef || "",
+    formatPhDateTime(r.downpaymentPaidAt),
     r.assignedTable || "",
     r.status,
     r.notifiedVia || "",

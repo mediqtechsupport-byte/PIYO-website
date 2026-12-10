@@ -14,6 +14,7 @@ export type PaymentProvider = "paymongo" | "manual_ref" | "counter";
 export type PaymentStatus = "unpaid" | "pending" | "paid" | "failed" | "refunded";
 
 export type ReservationStatus =
+  | "pending_payment"
   | "pending"
   | "confirmed"
   | "seated"
@@ -37,6 +38,7 @@ export const VALID_ORDER_MODES = new Set<OrderMode>([
 ]);
 
 export const VALID_RESERVATION_STATUSES = new Set<ReservationStatus>([
+  "pending_payment",
   "pending",
   "confirmed",
   "seated",
@@ -269,6 +271,31 @@ export function isLowEntropyJunkRef(alnumRef: string): boolean {
   return false;
 }
 
+export async function isPaymentRefActiveInTable(
+  supabase: ReturnType<typeof getServiceSupabase>,
+  table: "orders" | "table_reservations",
+  normalizedRefKey: string,
+): Promise<boolean> {
+  if (!normalizedRefKey) return false;
+  try {
+    const { data } = await supabase
+      .from(table)
+      .select("payment_ref")
+      .not("payment_ref", "is", null)
+      .neq("payment_ref", "")
+      .neq("status", "cancelled")
+      .neq("payment_status", "failed")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (!Array.isArray(data)) return false;
+    return data.some(
+      (row) => normalizePaymentRefKey(String(row.payment_ref || "")) === normalizedRefKey,
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function maskPhone(phone?: string): string | undefined {
   if (!phone) return undefined;
   const digits = phone.replace(/\D/g, "");
@@ -418,6 +445,15 @@ export function mapReservationRow(row: Record<string, unknown>) {
     partySize: String(row.party_size),
     occasion: String(row.occasion || "General Dining"),
     notes: String(row.notes || ""),
+    preorderItems: Array.isArray(row.preorder_items) ? row.preorder_items : [],
+    preorderTotal: Number(row.preorder_total || 0),
+    downpaymentAmount: Number(row.downpayment_amount || 0),
+    remainingBalance: Number(row.remaining_balance || 0),
+    paymentProvider: String(row.payment_provider || "manual_ref") as "manual_ref" | "paymongo",
+    paymentStatus: String(row.payment_status || "unpaid") as PaymentStatus,
+    paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
+    paymentRef: row.payment_ref ? String(row.payment_ref) : undefined,
+    downpaymentPaidAt: row.downpayment_paid_at ? String(row.downpayment_paid_at) : undefined,
     assignedTable: row.assigned_table ? String(row.assigned_table) : undefined,
     notifiedAt: row.notified_at ? String(row.notified_at) : undefined,
     notifiedVia: row.notified_via ? String(row.notified_via) : undefined,

@@ -1100,7 +1100,7 @@ export default function App() {
           }
         />
 
-        <VisitAndReserveSection openStatus={openStatus} />
+        <VisitAndReserveSection openStatus={openStatus} trayItems={trayItems} />
       </main>
 
       {/* Heritage Forest Green Footer */}

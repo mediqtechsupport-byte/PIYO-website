@@ -6,6 +6,7 @@ import {
   getServiceSupabase,
   isBotTrapTriggered,
   isLowEntropyJunkRef,
+  isPaymentRefActiveInTable,
   jsonResponse,
   mapOrderRow,
   normalizePaymentRefKey,
@@ -239,6 +240,17 @@ Deno.serve(async (request: Request) => {
             "Please enter a valid GCash / Maya / Bank reference number (at least 6 real characters) for payment verification.",
         },
         400,
+        request,
+      );
+    }
+
+    if (await isPaymentRefActiveInTable(supabase, "table_reservations", normalizedRefKey)) {
+      return jsonResponse(
+        {
+          error:
+            "This payment reference number has already been used for a table reservation. Please check your Ref # or call 0939 637 4163.",
+        },
+        409,
         request,
       );
     }

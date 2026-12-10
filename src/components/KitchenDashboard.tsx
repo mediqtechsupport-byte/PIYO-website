@@ -72,11 +72,14 @@ import {
   buildOwnerGuestMessage,
   buildOwnerSmsHref,
   clearFinishedReservations,
+  confirmReservationDownpayment,
   createReservation,
   formatReservationDate,
   getReservationStatusDisplay,
+  listPendingReservationPayments,
   listReservations,
   markReservationNotified,
+  rejectReservationDownpayment,
   subscribeToReservationUpdates,
   updateReservationStatus,
   type NotificationChannel,
@@ -444,6 +447,10 @@ export function KitchenDashboard({
   const [smsToast, setSmsToast] = useState<string>("");
   const [flashNewOrder, setFlashNewOrder] = useState<KitchenOrder | null>(null);
   const [reservations, setReservations] = useState<TableReservation[]>([]);
+  const [pendingReservationPayments, setPendingReservationPayments] = useState<
+    TableReservation[]
+  >([]);
+  const [resPaymentBusyId, setResPaymentBusyId] = useState<string | null>(null);
   const [reservationFilter, setReservationFilter] = useState<
     "active" | ReservationStatus
   >("active");
@@ -572,14 +579,22 @@ export function KitchenDashboard({
 
   const fetchReservations = useCallback(async () => {
     try {
-      const list = await listReservations(activePin);
-      setReservations(list);
-      const pendingList = list.filter((r) => r.status === "pending");
+      const [list, heldRes] = await Promise.all([
+        listReservations(activePin),
+        listPendingReservationPayments(activePin),
+      ]);
+      const verifiedList = list.filter((r) => r.status !== "pending_payment");
+      setReservations(verifiedList);
+      setPendingReservationPayments(heldRes);
+      const incoming = [
+        ...heldRes,
+        ...verifiedList.filter((r) => r.status === "pending"),
+      ];
       if (!resInitializedRef.current) {
-        knownPendingResIdsRef.current = new Set(pendingList.map((r) => r.id));
+        knownPendingResIdsRef.current = new Set(incoming.map((r) => r.id));
         resInitializedRef.current = true;
       } else {
-        const brandNew = pendingList.find(
+        const brandNew = incoming.find(
           (r) => !knownPendingResIdsRef.current.has(r.id),
         );
         if (brandNew) {
@@ -648,6 +663,37 @@ export function KitchenDashboard({
     }
   };
 
+  const handleConfirmReservationDownpayment = async (res: TableReservation) => {
+    setResPaymentBusyId(res.id);
+    try {
+      const draftTable = (tableAssignDrafts[res.id] ?? res.assignedTable ?? "").trim();
+      await confirmReservationDownpayment(res.id, activePin, {
+        assignedTable: draftTable || undefined,
+      });
+      setPaymentBanner(
+        `50% downpayment (${formatPeso(res.downpaymentAmount)}) verified for #${res.bookingCode} (${res.guestName}) — table officially confirmed!`,
+      );
+      window.setTimeout(() => setPaymentBanner(""), 6000);
+      await fetchReservations();
+    } finally {
+      setResPaymentBusyId(null);
+    }
+  };
+
+  const handleRejectReservationDownpayment = async (res: TableReservation) => {
+    setResPaymentBusyId(res.id);
+    try {
+      await rejectReservationDownpayment(res.id, activePin);
+      setPaymentBanner(
+        `Reservation #${res.bookingCode} rejected (unpaid / invalid 50% downpayment Ref #) — kept out of Confirmed Tables.`,
+      );
+      window.setTimeout(() => setPaymentBanner(""), 5000);
+      await fetchReservations();
+    } finally {
+      setResPaymentBusyId(null);
+    }
+  };
+
   const handleCreateSampleReservation = async () => {
     const tomorrow = new Date(Date.now() + 86_400_000);
     const y = tomorrow.getFullYear();
@@ -662,16 +708,41 @@ export function KitchenDashboard({
         timeSlot: "Lunch (12:00 PM)",
         partySize: "6–8 Guests (Family Table)",
         occasion: "Family Dine-In",
-        notes: "Sample staff test · Window seat · Pre-order 2 Bacolod Cansi",
+        notes: "Sample staff test · Window seat",
+        preorderItems: [
+          {
+            dishId: "bacolod-cansi",
+            name: "Bacolod Cansi",
+            qty: 2,
+            price: 666,
+          },
+          {
+            dishId: "bacolod-chicken-inasal",
+            name: "Bacolod Chicken Inasal",
+            qty: 2,
+            price: 366,
+          },
+        ],
+        paymentMethod: "GCash",
+        paymentProvider: "manual_ref",
+        paymentRef: `RESDP-${Math.floor(100000 + Math.random() * 899999)}`,
       },
       activePin,
     );
     await fetchReservations();
+    setPaymentBanner(
+      "Sample 50% downpayment reservation created — verify its Ref # in the Payments gate to confirm the table!",
+    );
+    window.setTimeout(() => setPaymentBanner(""), 5500);
+    navigateTab("payments");
   };
+
+  const totalHeldPayments = pendingPayments.length + pendingReservationPayments.length;
 
   const reservationCounts = useMemo(() => {
     const map: Record<ReservationStatus | "active", number> = {
       active: 0,
+      pending_payment: pendingReservationPayments.length,
       pending: 0,
       confirmed: 0,
       seated: 0,
@@ -685,7 +756,7 @@ export function KitchenDashboard({
       }
     }
     return map;
-  }, [reservations]);
+  }, [reservations, pendingReservationPayments.length]);
 
   const visibleReservations = useMemo(() => {
     if (reservationFilter === "active") {
@@ -1195,9 +1266,9 @@ export function KitchenDashboard({
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   <span>Payments</span>
-                  {pendingPayments.length > 0 && (
+                  {totalHeldPayments > 0 && (
                     <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-[#08130B]">
-                      {pendingPayments.length}
+                      {totalHeldPayments}
                     </span>
                   )}
                 </button>
@@ -1348,9 +1419,9 @@ export function KitchenDashboard({
             >
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>Pay</span>
-              {pendingPayments.length > 0 && (
+              {totalHeldPayments > 0 && (
                 <span className="rounded-full bg-amber-500 px-1 py-0.2 text-[9.5px] font-extrabold tabular-nums text-[#08130B]">
-                  {pendingPayments.length}
+                  {totalHeldPayments}
                 </span>
               )}
             </button>
@@ -1406,21 +1477,27 @@ export function KitchenDashboard({
             <span className="inline-flex items-center gap-2">
               <Calendar className="h-4 w-4 text-[#DFB96F]" />
               <span>
-                NEW TABLE BOOKING #{flashNewReservation.bookingCode} ·{" "}
-                {flashNewReservation.guestName} · {flashNewReservation.partySize} ·{" "}
-                {formatReservationDate(flashNewReservation.visitDate)} ({flashNewReservation.timeSlot})
+                {flashNewReservation.status === "pending_payment"
+                  ? `VERIFY 50% DP (${formatPeso(flashNewReservation.downpaymentAmount || 0)}) · #${flashNewReservation.bookingCode} · ${flashNewReservation.guestName} · ${flashNewReservation.partySize}`
+                  : `NEW TABLE BOOKING #${flashNewReservation.bookingCode} · ${flashNewReservation.guestName} · ${flashNewReservation.partySize} · ${formatReservationDate(flashNewReservation.visitDate)} (${flashNewReservation.timeSlot})`}
               </span>
             </span>
             <button
               type="button"
               onClick={() => {
-                navigateTab("reservations");
-                setReservationFilter("active");
+                if (flashNewReservation.status === "pending_payment") {
+                  navigateTab("payments");
+                } else {
+                  navigateTab("reservations");
+                  setReservationFilter("active");
+                }
                 setFlashNewReservation(null);
               }}
               className="rounded-full bg-[#DFB96F] px-3 py-1 text-[11px] font-extrabold text-[#08130B]"
             >
-              View Booking
+              {flashNewReservation.status === "pending_payment"
+                ? "Verify 50% DP"
+                : "View Booking"}
             </button>
           </div>
         </div>
@@ -2068,23 +2145,27 @@ export function KitchenDashboard({
                     <span>Payment-First Gate</span>
                   </span>
                   <span className="rounded-full bg-white/8 px-2.5 py-0.5 text-[10px] font-bold text-[#B7C7BD]">
-                    {pendingPayments.length} Held
+                    {totalHeldPayments} Held ({pendingPayments.length} Pick-up ·{" "}
+                    {pendingReservationPayments.length} Reservation 50% DP)
                   </span>
                 </div>
                 <h2 className="font-serif text-xl font-semibold text-[#FAF6EC] sm:text-2xl">
-                  Pending Payment Verification
+                  Pending Payment &amp; 50% Downpayment Verification
                 </h2>
                 <p className="max-w-2xl text-xs leading-relaxed text-[#9BB0A1]">
-                  Pick-up orders are strictly <strong className="text-[#FAF6EC]">Payment First</strong> and{" "}
-                  <strong className="text-amber-300">never appear in the Cashier &amp; Kitchen Dashboard</strong>{" "}
-                  until payment is received &amp; processed (automatically via PayMongo / backend webhook,
-                  or after you verify the Reference # arrived in PIYO&apos;s account below).
+                  Pick-up orders (100% upfront) and Table Reservations (
+                  <strong className="text-[#FAF6EC]">50% pre-order downpayment</strong>) are strictly{" "}
+                  <strong className="text-amber-300">held here first</strong> and never enter your
+                  Cashier Queue or Confirmed Tables until payment is verified received in PIYO&apos;s account.
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void fetchOrders(activePin)}
+                  onClick={() => {
+                    void fetchOrders(activePin);
+                    void fetchReservations();
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#061009] px-3.5 py-2 text-xs font-semibold text-[#FAF6EC] transition hover:bg-[#152517]"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -2104,31 +2185,245 @@ export function KitchenDashboard({
             {paymentBanner && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-950/90 px-4 py-3 text-xs font-semibold text-emerald-100">
                 <span>{paymentBanner}</span>
-                <button
-                  type="button"
-                  onClick={() => navigateTab("orders")}
-                  className="rounded-full bg-[#DFB96F] px-3 py-1 text-[11px] font-extrabold text-[#08130B]"
-                >
-                  Open Cashier Queue →
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigateTab("orders")}
+                    className="rounded-full bg-[#DFB96F] px-3 py-1 text-[11px] font-extrabold text-[#08130B]"
+                  >
+                    Orders Queue →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTab("reservations")}
+                    className="rounded-full border border-[#DFB96F]/55 bg-[#08130B] px-3 py-1 text-[11px] font-bold text-[#DFB96F]"
+                  >
+                    Confirmed Tables →
+                  </button>
+                </div>
               </div>
             )}
 
-            {pendingPayments.length === 0 ? (
+            {totalHeldPayments === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#DFB96F]/25 bg-[#0D1C11]/60 px-6 py-16 text-center">
                 <div className="mb-3 grid h-14 w-14 place-items-center rounded-full bg-emerald-500/15 text-emerald-300">
                   <ShieldCheck className="h-6 w-6" />
                 </div>
                 <h3 className="font-serif text-2xl font-semibold text-[#FAF6EC]">
-                  No Pending Pick-up Payments
+                  No Pending Payments or Downpayments
                 </h3>
                 <p className="mt-1.5 max-w-md text-sm text-[#9BB0A1]">
-                  All confirmed payments have been released to the Cashier &amp; Kitchen Dashboard.
-                  Any new Pick-up order will wait here first until payment is received.
+                  All verified Pick-up orders and 50% Reservation downpayments have been released.
+                  Any new submission will wait here first until payment is verified received.
                 </p>
               </div>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="space-y-6">
+                {/* Held Table Reservations — 50% Downpayment Verification */}
+                {pendingReservationPayments.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#DFB96F]">
+                        <Calendar className="h-4 w-4" />
+                        <span>
+                          Table Reservations · 50% Downpayment Verification (
+                          {pendingReservationPayments.length})
+                        </span>
+                      </h3>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      {pendingReservationPayments.map((res) => {
+                        const isBusy = resPaymentBusyId === res.id;
+                        const payLabel = getPaymentMethodLabel(res.paymentMethod);
+                        const draftTable =
+                          tableAssignDrafts[res.id] ?? res.assignedTable ?? "";
+
+                        return (
+                          <article
+                            key={res.id}
+                            className="flex flex-col overflow-hidden rounded-3xl bg-[#FAF6EC] text-[#1D231E] shadow-xl ring-2 ring-[#DFB96F]/85"
+                          >
+                            {/* Top Strip */}
+                            <div className="flex items-center justify-between bg-[#0D1C11] px-4 py-3 text-[#FAF6EC]">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-mono text-lg font-extrabold tracking-tight text-[#DFB96F]">
+                                    #{res.bookingCode}
+                                  </span>
+                                  <span className="rounded-full bg-[#DFB96F]/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#DFB96F] ring-1 ring-[#DFB96F]/40">
+                                    Table · 50% DP
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 truncate text-xs font-semibold text-[#E5D7BF]">
+                                  {res.guestName} · {res.partySize}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#1C1408]">
+                                  Unconfirmed
+                                </span>
+                                <p className="mt-1 flex items-center justify-end gap-1 text-[11px] font-semibold text-[#C8B89E]">
+                                  <Clock className="h-3 w-3" />
+                                  <span>{formatElapsed(res.createdAt, nowMs)}</span>
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Date/Phone & 50% Downpayment Reference Box */}
+                            <div className="space-y-2 border-b border-amber-900/15 bg-amber-50 px-4 py-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <a
+                                  href={`tel:${res.phone.replace(/\s+/g, "")}`}
+                                  className="inline-flex items-center gap-1 font-bold text-[#0D1C11] underline decoration-[#C29645] underline-offset-2"
+                                >
+                                  <Phone className="h-3 w-3 text-[#8A5316]" />
+                                  <span>{res.phone}</span>
+                                </a>
+                                <span className="rounded-full bg-[#0D1C11]/10 px-2 py-0.5 text-[10px] font-bold text-[#0D1C11]">
+                                  {formatReservationDate(res.visitDate)} · {res.timeSlot}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-700/35 bg-white px-3 py-2.5">
+                                <div className="min-w-0">
+                                  <p className="text-[9.5px] font-extrabold uppercase tracking-wider text-amber-900">
+                                    Verify {payLabel} 50% Downpayment (
+                                    {formatPeso(res.downpaymentAmount || 0)})
+                                  </p>
+                                  <p className="mt-0.5 truncate font-mono text-sm font-extrabold tracking-wide text-[#08130B]">
+                                    {res.paymentRef || "No Ref #"}
+                                  </p>
+                                </div>
+                                {res.paymentRef && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleCopyOrderRef(res.id, res.paymentRef!)
+                                    }
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#0D1C11]/20 bg-[#FAF6EC] px-2.5 py-1 text-[10.5px] font-bold text-[#0D1C11] transition hover:bg-[#E5EDE7]"
+                                  >
+                                    {copiedOrderRefId === res.id ? (
+                                      <>
+                                        <Check className="h-3 w-3 text-emerald-700" />
+                                        <span>Copied</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-3 w-3" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Pre-Ordered Dishes & Optional Table Assignment */}
+                            <div className="flex-1 space-y-2.5 p-4">
+                              <ul className="divide-y divide-[#0D1C11]/10">
+                                {(res.preorderItems || []).map((it, idx) => (
+                                  <li
+                                    key={`${it.name}-${idx}`}
+                                    className="flex items-start justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
+                                  >
+                                    <div className="flex items-start gap-2">
+                                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#0D1C11] px-1 font-mono text-[11px] font-bold text-[#DFB96F]">
+                                        {it.qty}×
+                                      </span>
+                                      <span className="text-xs font-bold text-[#08130B]">
+                                        {it.name}
+                                      </span>
+                                    </div>
+                                    <span className="shrink-0 font-mono text-xs font-bold text-[#0D1C11]">
+                                      {formatPeso(it.qty * it.price)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+
+                              {res.notes && (
+                                <div className="rounded-xl border border-amber-700/20 bg-amber-100/70 px-3 py-1.5 text-[11px] text-amber-950">
+                                  <strong>Note:</strong> {res.notes}
+                                </div>
+                              )}
+
+                              <div>
+                                <label className="mb-1 block text-[9.5px] font-extrabold uppercase tracking-wider text-[#4B5E50]">
+                                  Assign Table (Optional)
+                                </label>
+                                <input
+                                  type="text"
+                                  value={draftTable}
+                                  onChange={(e) =>
+                                    setTableAssignDrafts((prev) => ({
+                                      ...prev,
+                                      [res.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="e.g. Veranda 2, Table 6"
+                                  className="w-full rounded-xl border border-[#0D1C11]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#08130B] placeholder-[#7B8B80] focus:border-[#0D1C11] focus:outline-none"
+                                />
+                              </div>
+                            </div>
+
+                            {/* Verify 50% DP or Reject Action Bar */}
+                            <div className="space-y-2.5 border-t border-[#0D1C11]/12 bg-[#F2EADA] px-4 py-3">
+                              <div className="flex items-center justify-between text-xs">
+                                <div>
+                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#4B5E50]">
+                                    50% Downpayment Due
+                                  </span>
+                                  <span className="text-[10.5px] text-[#5B6D60]">
+                                    Pre-order {formatPeso(res.preorderTotal || 0)} · Balance at table{" "}
+                                    {formatPeso(res.remainingBalance || 0)}
+                                  </span>
+                                </div>
+                                <span className="font-serif text-xl font-bold text-[#08130B]">
+                                  {formatPeso(res.downpaymentAmount || 0)}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleConfirmReservationDownpayment(res)
+                                  }
+                                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
+                                >
+                                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                                  <span>50% Paid → Confirm Table</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleRejectReservationDownpayment(res)
+                                  }
+                                  className="inline-flex items-center justify-center rounded-full border border-red-700/25 bg-white px-3 py-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                                  title="Reject unpaid / invalid 50% downpayment"
+                                >
+                                  <XCircle className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Held Pick-up Orders — 100% Payment First */}
+                {pendingPayments.length > 0 && (
+                  <div className="space-y-3">
+                    {pendingReservationPayments.length > 0 && (
+                      <h3 className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#DFB96F]">
+                        <UtensilsCrossed className="h-4 w-4" />
+                        <span>Pick-up Orders · Payment Verification ({pendingPayments.length})</span>
+                      </h3>
+                    )}
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {pendingPayments.map((order) => {
                   const isBusy = paymentBusyId === order.id;
                   const grandTotal = getOrderGrandTotal(order);
@@ -2283,11 +2578,36 @@ export function KitchenDashboard({
                     </article>
                   );
                 })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         ) : tab === "reservations" ? (
           <div className="space-y-4 sm:space-y-5">
+            {pendingReservationPayments.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-400/40 bg-amber-500/12 px-4 py-3 text-xs">
+                <span className="inline-flex items-center gap-2 font-semibold text-amber-100">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>
+                    <strong className="text-amber-200">
+                      {pendingReservationPayments.length} table reservation
+                      {pendingReservationPayments.length === 1 ? "" : "s"}
+                    </strong>{" "}
+                    awaiting 50% downpayment verification before entering Confirmed Tables.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigateTab("payments")}
+                  className="rounded-full bg-amber-400 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#08130B] transition hover:bg-amber-300"
+                >
+                  Verify 50% DP →
+                </button>
+              </div>
+            )}
+
             {/* Reservations Filter & Action Strip */}
             <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
               <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar lg:flex-wrap lg:gap-2">
@@ -2375,10 +2695,9 @@ export function KitchenDashboard({
                   No table reservations in this view
                 </h3>
                 <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#9BB0A1]">
-                  Whenever a guest submits the{" "}
-                  <strong className="text-[#DFB96F]">Book a Table</strong> form on
-                  your website, it rings automatically and appears right here so
-                  you can confirm, assign a table, and message the guest.
+                  Confirmed table bookings appear here automatically once their{" "}
+                  <strong className="text-[#DFB96F]">50% pre-order downpayment</strong> is
+                  verified in the Payments gate.
                 </p>
                 <button
                   type="button"
@@ -2507,6 +2826,51 @@ export function KitchenDashboard({
                               </span>
                             </div>
                           </div>
+
+                          {/* Pre-Order & 50% Downpayment Receipt Summary */}
+                          {((res.preorderItems && res.preorderItems.length > 0) ||
+                            res.downpaymentAmount > 0) && (
+                            <div className="space-y-2 rounded-2xl border border-emerald-400/22 bg-[#07100A] p-3">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="inline-flex items-center gap-1 text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-300">
+                                  <ShieldCheck className="h-3 w-3" />
+                                  <span>
+                                    {res.paymentStatus === "paid"
+                                      ? `50% DP Paid: ${formatPeso(res.downpaymentAmount || 0)}`
+                                      : `50% DP: ${formatPeso(res.downpaymentAmount || 0)}`}
+                                  </span>
+                                </span>
+                                {res.remainingBalance > 0 && (
+                                  <span className="rounded-full bg-[#DFB96F]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#DFB96F]">
+                                    Bal: {formatPeso(res.remainingBalance)}
+                                  </span>
+                                )}
+                              </div>
+                              {res.preorderItems && res.preorderItems.length > 0 && (
+                                <ul className="space-y-1 border-t border-white/[0.07] pt-2 text-[11px]">
+                                  {res.preorderItems.map((it, idx) => (
+                                    <li
+                                      key={`${it.name}-${idx}`}
+                                      className="flex items-center justify-between gap-2 text-[#D5E1D9]"
+                                    >
+                                      <span className="truncate">
+                                        <strong className="text-[#DFB96F]">{it.qty}×</strong>{" "}
+                                        {it.name}
+                                      </span>
+                                      <span className="shrink-0 font-mono text-[#9BB0A1]">
+                                        {formatPeso(it.qty * it.price)}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              {res.paymentRef && (
+                                <p className="border-t border-white/[0.07] pt-1.5 font-mono text-[10px] text-[#9BB0A1]">
+                                  {getPaymentMethodLabel(res.paymentMethod)} · Ref #{res.paymentRef}
+                                </p>
+                              )}
+                            </div>
+                          )}
 
                           {res.notes && (
                             <p className="rounded-xl border border-[#DFB96F]/22 bg-[#DFB96F]/[0.07] px-3 py-2 text-[11.5px] text-[#E5ECE7]">

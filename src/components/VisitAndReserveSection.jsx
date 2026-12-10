@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Navigation,
   Compass,
@@ -14,10 +15,29 @@ import {
   Clock,
   Phone,
   MapPin,
+  Plus,
+  Minus,
+  UtensilsCrossed,
+  ShieldCheck,
+  QrCode,
+  ArrowLeft,
+  ArrowRight,
+  ShoppingBag,
+  Smartphone,
+  Wallet,
+  Building2,
 } from 'lucide-react';
-import { RESTAURANT_INFO } from '../data/menuData';
+import { MENU_CATEGORIES, MENU_ITEMS, RESTAURANT_INFO } from '../data/menuData';
+import { formatPeso } from '../utils/hours';
 import { useSectionReveal } from '../hooks/useSectionReveal';
 import {
+  ONLINE_PAYMENT_METHODS,
+  getPaymentMethodConfig,
+  getPaymentMethodLabel,
+  normalizePhMobile,
+} from '@/services/orderService';
+import {
+  calculateReservationDownpayment,
   createReservation,
   findReservationByCodeOrPhone,
   formatReservationDate,
@@ -32,7 +52,14 @@ import {
 const SOLIHIYA_GOLD_BG =
   "url(\"data:image/svg+xml,%3Csvg width='52' height='52' viewBox='0 0 52 52' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23DFB96F' stroke-width='0.8'%3E%3Cpath d='M0 26H52M26 0V52M0 0L52 52M52 0L0 52' opacity='0.35'/%3E%3Crect x='13' y='13' width='26' height='26' rx='3'/%3E%3C/g%3E%3C/svg%3E\")";
 
-export function VisitAndReserveSection({ openStatus }) {
+const PAYMENT_ICONS = {
+  GCash: Smartphone,
+  Maya: Wallet,
+  QRPh: QrCode,
+  Bank: Building2,
+};
+
+export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
   const [infoRef, infoRevealed] = useSectionReveal(0.06);
   const [bookRef, bookRevealed] = useSectionReveal(0.06);
   const todayIso = useMemo(() => {
@@ -42,6 +69,8 @@ export function VisitAndReserveSection({ openStatus }) {
     const d = String(now.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }, []);
+
+  const [bookingStep, setBookingStep] = useState(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -58,6 +87,18 @@ export function VisitAndReserveSection({ openStatus }) {
   const [notes, setNotes] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const formStartedAtRef = useRef(Date.now());
+
+  // Pre-order menu selection (basis for 50% downpayment)
+  const [preorderCategory, setPreorderCategory] = useState('bestsellers');
+  const [preorderSearch, setPreorderSearch] = useState('');
+  const [preorderSelections, setPreorderSelections] = useState({});
+
+  // Step 2: 50% Downpayment online transfer & Reference # verification
+  const [paymentMethod, setPaymentMethod] = useState('GCash');
+  const [paymentRef, setPaymentRef] = useState('');
+  const [paymentQrDataUrl, setPaymentQrDataUrl] = useState('');
+  const [copiedAccount, setCopiedAccount] = useState(false);
+
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [activeReservation, setActiveReservation] = useState(null);
@@ -65,6 +106,125 @@ export function VisitAndReserveSection({ openStatus }) {
   const [lookupQuery, setLookupQuery] = useState('');
   const [lookupError, setLookupError] = useState('');
   const [copied, setCopied] = useState(false);
+
+  const preorderList = useMemo(
+    () => Object.values(preorderSelections).filter((it) => it && it.qty > 0),
+    [preorderSelections],
+  );
+
+  const preorderItemCount = useMemo(
+    () => preorderList.reduce((sum, it) => sum + it.qty, 0),
+    [preorderList],
+  );
+
+  const { preorderTotal, downpaymentAmount, remainingBalance } = useMemo(
+    () => calculateReservationDownpayment(preorderList),
+    [preorderList],
+  );
+
+  const activePayment = useMemo(
+    () => getPaymentMethodConfig(paymentMethod),
+    [paymentMethod],
+  );
+
+  const filteredMenuDishes = useMemo(() => {
+    const q = preorderSearch.trim().toLowerCase();
+    if (q) {
+      return MENU_ITEMS.filter(
+        (d) =>
+          d.name.toLowerCase().includes(q) ||
+          (d.shortDesc || '').toLowerCase().includes(q),
+      );
+    }
+    if (preorderCategory === 'bestsellers') {
+      return MENU_ITEMS.filter((d) => d.tags?.includes('bestseller'));
+    }
+    return MENU_ITEMS.filter((d) => d.category === preorderCategory);
+  }, [preorderCategory, preorderSearch]);
+
+  const adjustPreorderDish = (dish, delta) => {
+    setFormError('');
+    setPreorderSelections((prev) => {
+      const current = prev[dish.id];
+      const nextQty = Math.min(15, Math.max(0, (current?.qty || 0) + delta));
+      if (nextQty <= 0) {
+        const copy = { ...prev };
+        delete copy[dish.id];
+        return copy;
+      }
+      return {
+        ...prev,
+        [dish.id]: {
+          dishId: dish.id,
+          name: dish.name,
+          qty: nextQty,
+          price: dish.price,
+          image: dish.image,
+        },
+      };
+    });
+  };
+
+  const handleImportFromTray = () => {
+    if (!Array.isArray(trayItems) || trayItems.length === 0) return;
+    setFormError('');
+    setPreorderSelections((prev) => {
+      const next = { ...prev };
+      for (const entry of trayItems) {
+        if (!entry?.dish?.id || !entry.quantity) continue;
+        const metaParts = [];
+        if (entry.variantLabel && entry.variantLabel !== 'Standard') {
+          metaParts.push(entry.variantLabel);
+        }
+        if (entry.addons?.length > 0) {
+          metaParts.push(`+ ${entry.addons.map((a) => a.label).join(', ')}`);
+        }
+        const key = entry.key || entry.dish.id;
+        next[key] = {
+          dishId: entry.dish.id,
+          name: entry.dish.name,
+          qty: Math.min(15, entry.quantity),
+          price: entry.unitPrice || entry.dish.price,
+          variantLabel: entry.variantLabel,
+          addonIds: (entry.addons || []).map((a) => a.id),
+          meta: metaParts.length > 0 ? metaParts.join(' · ') : undefined,
+          image: entry.dish.image,
+        };
+      }
+      return next;
+    });
+  };
+
+  // Generate crisp scannable merchant QR code encoded with exact 50% downpayment amount
+  useEffect(() => {
+    if (bookingStep !== 2 || downpaymentAmount <= 0) return undefined;
+    let alive = true;
+    const qrPayload = [
+      'PIYO-RESERVATION-DP50',
+      `METHOD:${activePayment.id.toUpperCase()}`,
+      `MERCHANT:${activePayment.accountName}`,
+      `ACCT:${activePayment.accountNumber.replace(/\s+/g, '')}`,
+      `AMOUNT:PHP${downpaymentAmount}`,
+      `TOTAL:PHP${preorderTotal}`,
+      'BRANCH:TAGAYTAY-KM64',
+    ].join('|');
+
+    QRCode.toDataURL(qrPayload, {
+      width: 220,
+      margin: 1,
+      color: { dark: '#08130B', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (alive) setPaymentQrDataUrl(url);
+      })
+      .catch(() => {
+        if (alive) setPaymentQrDataUrl('');
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [bookingStep, downpaymentAmount, preorderTotal, activePayment]);
 
   // Restore & live-sync customer's active table reservation (supports ?booking=RES-xxxx deep-link + local saved booking)
   useEffect(() => {
@@ -116,6 +276,12 @@ export function VisitAndReserveSection({ openStatus }) {
     const rParty = res?.partySize || partySize;
     const rOccasion = res?.occasion || occasion;
     const rNotes = res?.notes ?? notes.trim();
+    const rItems = res?.preorderItems || preorderList;
+    const rTotal = res?.preorderTotal ?? preorderTotal;
+    const rDp = res?.downpaymentAmount ?? downpaymentAmount;
+    const rBal = res?.remainingBalance ?? remainingBalance;
+    const rMethod = res?.paymentMethod || paymentMethod;
+    const rRef = res?.paymentRef || paymentRef;
     const lines = [
       `PIYO Grill & Restaurant — Table Reservation${res?.bookingCode ? ` (${res.bookingCode})` : ''}`,
       `Guest Name: ${rName}`,
@@ -125,24 +291,60 @@ export function VisitAndReserveSection({ openStatus }) {
       `Time: ${rTime}`,
       `Party Size: ${rParty}`,
       `Occasion: ${rOccasion}`,
+      rItems?.length > 0
+        ? `Pre-Order: ${rItems.map((it) => `${it.qty}x ${it.name}`).join(', ')} (${formatPeso(rTotal)})`
+        : null,
+      rDp > 0
+        ? `50% Downpayment: ${formatPeso(rDp)} via ${getPaymentMethodLabel(rMethod)}${rRef ? ` (Ref #${rRef})` : ''}`
+        : null,
+      rBal > 0 ? `Remaining 50% Balance at Table: ${formatPeso(rBal)}` : null,
       rNotes ? `Special Request: ${rNotes}` : null,
     ].filter(Boolean);
     return lines.join('\n');
   };
 
-  const handleSubmitReservation = async (e) => {
+  const handleProceedToDownpayment = (e) => {
     e.preventDefault();
     setFormError('');
-    if (!name.trim()) {
+    if (!name.trim() || name.trim().length < 2) {
       setFormError('Please enter your full name.');
       return;
     }
-    if (!phone.trim() || phone.replace(/\D/g, '').length < 7) {
-      setFormError('Please enter a valid mobile number so our concierge can confirm your table.');
+    if (!normalizePhMobile(phone)) {
+      setFormError(
+        'Please enter a valid 11-digit Philippine mobile number (09XX XXX XXXX) for booking updates.',
+      );
       return;
     }
     if (!date) {
       setFormError('Please select your date of visit.');
+      return;
+    }
+    if (preorderList.length === 0) {
+      setFormError(
+        'Please select at least 1 PIYO dish to pre-order — a 50% downpayment is required to reserve your table.',
+      );
+      return;
+    }
+    setBookingStep(2);
+  };
+
+  const handleSubmitReservation = async (e) => {
+    e.preventDefault();
+    setFormError('');
+
+    if (preorderList.length === 0) {
+      setBookingStep(1);
+      setFormError('Please select at least 1 PIYO dish to pre-order.');
+      return;
+    }
+
+    const cleanedRef = paymentRef.trim().toUpperCase().replace(/\s+/g, ' ');
+    const refAlnumLen = cleanedRef.replace(/[^A-Z0-9]/g, '').length;
+    if (refAlnumLen < 6) {
+      setFormError(
+        `Please enter your ${activePayment.label} 50% downpayment Reference # (at least 6 characters) to submit your reservation.`,
+      );
       return;
     }
 
@@ -157,19 +359,45 @@ export function VisitAndReserveSection({ openStatus }) {
         partySize,
         occasion,
         notes,
+        preorderItems: preorderList.map((it) => ({
+          dishId: it.dishId,
+          name: it.name,
+          qty: it.qty,
+          price: it.price,
+          variantLabel: it.variantLabel,
+          addonIds: it.addonIds,
+          meta: it.meta,
+        })),
+        paymentMethod,
+        paymentProvider: 'manual_ref',
+        paymentRef: cleanedRef,
         websiteUrl,
         formFillMs: Date.now() - formStartedAtRef.current,
       });
       setActiveReservation(created);
       setLookupOpen(false);
+      setBookingStep(1);
+      setPaymentRef('');
+      setPreorderSelections({});
     } catch (err) {
       setFormError(
         err instanceof Error
           ? err.message
-          : 'Could not submit reservation right now. Please try again or call 0939 637 4163.'
+          : 'Could not submit reservation right now. Please try again or call 0939 637 4163.',
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCopyAccount = async () => {
+    const numberToCopy = activePayment.accountNumber.replace(/\s+/g, '');
+    try {
+      await navigator.clipboard.writeText(numberToCopy);
+      setCopiedAccount(true);
+      setTimeout(() => setCopiedAccount(false), 2000);
+    } catch {
+      setCopiedAccount(false);
     }
   };
 
@@ -184,7 +412,7 @@ export function VisitAndReserveSection({ openStatus }) {
   };
 
   const smsHref = `sms:${RESTAURANT_INFO.mobileTel}?body=${encodeURIComponent(
-    buildBookingText(activeReservation)
+    buildBookingText(activeReservation),
   )}`;
 
   return (
@@ -220,13 +448,11 @@ export function VisitAndReserveSection({ openStatus }) {
                 style={{ transitionDelay: '0ms' }}
                 className="piyo-reveal"
               >
-                {/* Premier Location Pill */}
                 <span className="inline-flex items-center gap-2 rounded-full border border-[#DFB96F]/30 bg-[#0B190F]/90 px-3 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.2em] text-[#DFB96F] sm:px-3.5 sm:py-1 sm:text-[10px] sm:tracking-[0.22em]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#DFB96F]" aria-hidden="true" />
                   Premier Location · Km. 64
                 </span>
 
-                {/* Stacked High-Contrast Display Heading */}
                 <h2 className="mt-2.5 font-serif text-[2rem] font-semibold uppercase leading-[1.0] tracking-tight text-[#FAF6EC] sm:mt-3.5 sm:text-[2.65rem]">
                   PIYO
                   <span className="block text-[#DFB96F]">Tagaytay</span>
@@ -245,12 +471,10 @@ export function VisitAndReserveSection({ openStatus }) {
                 style={{ transitionDelay: '90ms' }}
                 className="piyo-reveal-scale relative overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4.5 shadow-[0_22px_50px_-20px_rgba(0,0,0,0.68)] sm:p-5.5"
               >
-                {/* Top champagne-gold hairline sheen */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#DFB96F]/55 to-transparent"
                 />
-                {/* Whisper-subtle corner Solihiya weave */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute right-0 top-0 h-32 w-36 opacity-[0.1]"
@@ -263,7 +487,6 @@ export function VisitAndReserveSection({ openStatus }) {
                       'radial-gradient(ellipse 85% 85% at 100% 0%, black 0%, transparent 74%)',
                   }}
                 />
-                {/* Architectural corner frame ticks */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute right-3 top-3 h-3 w-3 rounded-tr-md border-r border-t border-[#DFB96F]/28"
@@ -329,7 +552,6 @@ export function VisitAndReserveSection({ openStatus }) {
                   </div>
                 </div>
 
-                {/* Champagne-Gold Internal Divider */}
                 <div
                   aria-hidden="true"
                   className="my-3.5 h-px w-full bg-gradient-to-r from-[#DFB96F]/30 via-[#FAF6EC]/12 to-transparent"
@@ -374,7 +596,7 @@ export function VisitAndReserveSection({ openStatus }) {
                 </div>
               </div>
 
-              {/* Direct Phone Tiles Aligned Flush With Bottom of Book a Table Card */}
+              {/* Direct Phone Tiles */}
               <div
                 data-revealed={infoRevealed ? 'true' : 'false'}
                 style={{ transitionDelay: '180ms' }}
@@ -425,7 +647,7 @@ export function VisitAndReserveSection({ openStatus }) {
             </div>
           </div>
 
-          {/* Right Column (Desktop) / First Page Before PIYO Tagaytay Info (Mobile): Luxury Dark Forest Green "Book a Table" Concierge Card */}
+          {/* Right Column (Desktop) / First Page (Mobile): Luxury Dark Forest Green "Book a Table" with 50% Pre-Order Downpayment */}
           <div
             ref={bookRef}
             id="book-table"
@@ -434,14 +656,12 @@ export function VisitAndReserveSection({ openStatus }) {
             <div
               data-revealed={bookRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '70ms' }}
-              className="piyo-reveal-scale relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4.5 shadow-[0_28px_72px_-24px_rgba(0,0,0,0.72)] sm:p-7 lg:p-8"
+              className="piyo-reveal-scale relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4.5 shadow-[0_28px_72px_-24px_rgba(0,0,0,0.72)] sm:p-6.5 lg:p-7"
             >
-              {/* Luminous champagne-gold hairline sheen along top rim */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#DFB96F]/55 to-transparent"
               />
-              {/* Subtle masked Solihiya weave fading gently from top-right corner */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute right-0 top-0 h-44 w-48 opacity-[0.11] sm:h-52 sm:w-56"
@@ -454,7 +674,6 @@ export function VisitAndReserveSection({ openStatus }) {
                     'radial-gradient(ellipse 85% 85% at 100% 0%, black 0%, transparent 74%)',
                 }}
               />
-              {/* Delicate fine-line gold botanical sprig tucked quietly in upper-right corner */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 120 120"
@@ -474,7 +693,6 @@ export function VisitAndReserveSection({ openStatus }) {
                   strokeLinecap="round"
                 />
               </svg>
-              {/* Subtle architectural corner frame ticks */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute bottom-3 left-3 h-3 w-3 rounded-bl-md border-b border-l border-[#DFB96F]/20 sm:bottom-3.5 sm:left-3.5 sm:h-3.5 sm:w-3.5"
@@ -487,12 +705,18 @@ export function VisitAndReserveSection({ openStatus }) {
               <div className="relative">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-serif text-[1.65rem] font-semibold leading-tight tracking-tight text-[#FAF6EC] sm:text-[2.15rem]">
-                      Book a Table
-                    </h3>
-                    <p className="mt-1 max-w-lg text-[11.5px] leading-relaxed text-[#A3B8AC] sm:mt-1.5 sm:text-[13.5px]">
-                      Secure your placement for breakfast, lunch, or private evening
-                      gatherings. Sent directly to our concierge desk.
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif text-[1.6rem] font-semibold leading-tight tracking-tight text-[#FAF6EC] sm:text-[2rem]">
+                        Book a Table
+                      </h3>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#DFB96F]">
+                        <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                        <span>50% Downpayment</span>
+                      </span>
+                    </div>
+                    <p className="mt-1 max-w-lg text-[11.5px] leading-relaxed text-[#A3B8AC] sm:text-[13px]">
+                      Pre-order your dishes and pay a <strong className="text-[#FAF6EC]">50% downpayment</strong>{' '}
+                      to lock in your Tagaytay table (deducted from your final dine-in bill).
                     </p>
                   </div>
 
@@ -511,8 +735,38 @@ export function VisitAndReserveSection({ openStatus }) {
                   )}
                 </div>
 
+                {/* Clean 2-Step Guided Bar (Only when filling form) */}
+                {!lookupOpen && !activeReservation && (
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookingStep(1);
+                        setFormError('');
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] transition ${
+                        bookingStep === 1
+                          ? 'bg-[#DFB96F] text-[#08130B]'
+                          : 'border border-[#DFB96F]/30 bg-[#061009]/80 text-[#DFB96F] hover:bg-[#0D1C11]'
+                      }`}
+                    >
+                      <span>1. Table &amp; Pre-Order</span>
+                    </button>
+                    <span className="h-px w-4 bg-[#DFB96F]/35" aria-hidden="true" />
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] transition ${
+                        bookingStep === 2
+                          ? 'bg-[#DFB96F] text-[#08130B]'
+                          : 'border border-white/10 bg-[#061009]/60 text-[#8DA496]'
+                      }`}
+                    >
+                      <span>2. 50% Downpayment</span>
+                    </span>
+                  </div>
+                )}
+
                 <div
-                  className="my-3.5 h-px w-full bg-[#FAF6EC]/10 sm:my-5"
+                  className="my-3 h-px w-full bg-[#FAF6EC]/10 sm:my-4"
                   aria-hidden="true"
                 />
 
@@ -524,7 +778,7 @@ export function VisitAndReserveSection({ openStatus }) {
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-[#B7C9BE]">
                         Closed the page earlier? Enter your booking reference (e.g.{' '}
-                        <strong className="font-mono text-[#FAF6EC]">RES-0101</strong>) or mobile number to view live confirmation &amp; table assignment.
+                        <strong className="font-mono text-[#FAF6EC]">RES-0101</strong>) or mobile number to view your 50% downpayment status &amp; table assignment.
                       </p>
 
                       <div className="mt-3.5 flex flex-col gap-2 sm:flex-row">
@@ -556,6 +810,10 @@ export function VisitAndReserveSection({ openStatus }) {
                   </form>
                 ) : activeReservation ? (() => {
                   const statusMeta = getReservationStatusDisplay(activeReservation.status);
+                  const isPaid = activeReservation.paymentStatus === 'paid';
+                  const hasPreorder =
+                    Array.isArray(activeReservation.preorderItems) &&
+                    activeReservation.preorderItems.length > 0;
                   return (
                     <div className="space-y-4">
                       <div className="rounded-2xl border border-[#DFB96F]/30 bg-[#061009]/90 p-4 sm:p-5">
@@ -580,26 +838,28 @@ export function VisitAndReserveSection({ openStatus }) {
                           {statusMeta.customerMessage}
                         </p>
 
-                        {/* Reassurance for phone users who close the browser */}
-                        {activeReservation.status === 'pending' && (
-                          <div className="mt-3 rounded-xl border border-[#DFB96F]/25 bg-[#0D1C11]/90 px-3 py-2 text-[11px] leading-relaxed text-[#D2DFD6]">
-                            <strong className="text-[#DFB96F]">Safe to close this page:</strong>{' '}
-                            We&apos;ll send your confirmation directly to{' '}
-                            <strong className="font-mono text-[#FAF6EC]">{activeReservation.phone}</strong>
-                            {activeReservation.email ? (
-                              <>
-                                {' '}or{' '}
-                                <strong className="text-[#FAF6EC]">{activeReservation.email}</strong>
-                              </>
-                            ) : null}{' '}
-                            as soon as our Tagaytay desk confirms your table.
+                        {(activeReservation.status === 'pending_payment' ||
+                          activeReservation.status === 'pending') && (
+                          <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-[#E9DFC9]">
+                            <strong className="text-amber-300">Payment-First Verification:</strong>{' '}
+                            Your table is locked in automatically once our Tagaytay cashier confirms receipt of your{' '}
+                            <strong className="text-[#FAF6EC]">
+                              {formatPeso(activeReservation.downpaymentAmount || 0)}
+                            </strong>{' '}
+                            50% downpayment. Safe to close this page — we&apos;ll notify{' '}
+                            <strong className="font-mono text-[#FAF6EC]">
+                              {activeReservation.phone}
+                            </strong>
+                            .
                           </div>
                         )}
 
                         {activeReservation.assignedTable && (
                           <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-200">
                             <Sparkles className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                            <span>Assigned Table: <strong>{activeReservation.assignedTable}</strong></span>
+                            <span>
+                              Assigned Table: <strong>{activeReservation.assignedTable}</strong>
+                            </span>
                           </div>
                         )}
 
@@ -649,6 +909,84 @@ export function VisitAndReserveSection({ openStatus }) {
                           </div>
                         </div>
 
+                        {/* Pre-Ordered Dishes & 50% Downpayment Breakdown */}
+                        {(hasPreorder || activeReservation.downpaymentAmount > 0) && (
+                          <div className="mt-3.5 space-y-2 rounded-2xl border border-[#DFB96F]/25 bg-[#0B190F]/95 p-3 text-xs">
+                            {hasPreorder && (
+                              <div className="space-y-1 border-b border-[#FAF6EC]/10 pb-2">
+                                <span className="block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFB96F]">
+                                  Pre-Ordered Dishes
+                                </span>
+                                {activeReservation.preorderItems.map((it, idx) => (
+                                  <div
+                                    key={`${it.name}-${idx}`}
+                                    className="flex items-center justify-between gap-2 text-[11.5px]"
+                                  >
+                                    <span className="truncate text-[#E5EFE8]">
+                                      <strong className="text-[#DFB96F]">{it.qty}×</strong>{' '}
+                                      {it.name}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[#B7C9BE]">
+                                      {formatPeso(it.qty * it.price)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-3 gap-2 pt-0.5 text-center">
+                              <div className="rounded-xl border border-white/8 bg-[#061009] px-2 py-1.5">
+                                <span className="block text-[9px] font-bold uppercase tracking-wider text-[#8DA496]">
+                                  Pre-Order
+                                </span>
+                                <span className="font-mono text-xs font-bold text-[#FAF6EC]">
+                                  {formatPeso(activeReservation.preorderTotal || 0)}
+                                </span>
+                              </div>
+                              <div
+                                className={`rounded-xl border px-2 py-1.5 ${
+                                  isPaid
+                                    ? 'border-emerald-400/35 bg-emerald-500/12'
+                                    : 'border-amber-400/35 bg-amber-500/12'
+                                }`}
+                              >
+                                <span
+                                  className={`block text-[9px] font-bold uppercase tracking-wider ${
+                                    isPaid ? 'text-emerald-300' : 'text-amber-300'
+                                  }`}
+                                >
+                                  {isPaid ? '50% Paid ✓' : '50% Verifying'}
+                                </span>
+                                <span className="font-mono text-xs font-extrabold text-[#FAF6EC]">
+                                  {formatPeso(activeReservation.downpaymentAmount || 0)}
+                                </span>
+                              </div>
+                              <div className="rounded-xl border border-white/8 bg-[#061009] px-2 py-1.5">
+                                <span className="block text-[9px] font-bold uppercase tracking-wider text-[#8DA496]">
+                                  Balance (50%)
+                                </span>
+                                <span className="font-mono text-xs font-bold text-[#DFB96F]">
+                                  {formatPeso(activeReservation.remainingBalance || 0)}
+                                </span>
+                              </div>
+                            </div>
+
+                            {activeReservation.paymentRef && (
+                              <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5 text-[11px] text-[#B7C9BE]">
+                                <span>
+                                  Method:{' '}
+                                  <strong className="text-[#FAF6EC]">
+                                    {getPaymentMethodLabel(activeReservation.paymentMethod)}
+                                  </strong>
+                                </span>
+                                <span className="font-mono text-[#DFB96F]">
+                                  Ref #{activeReservation.paymentRef}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         {activeReservation.notes && (
                           <p className="mt-3 rounded-xl border border-[#DFB96F]/20 bg-[#0D1C11]/80 px-3 py-2 text-[11.5px] text-[#D2DFD6]">
                             <strong className="text-[#DFB96F]">Request:</strong>{' '}
@@ -687,10 +1025,13 @@ export function VisitAndReserveSection({ openStatus }) {
                           onClick={() => {
                             saveCustomerReservationId(null);
                             setActiveReservation(null);
+                            setBookingStep(1);
                             setName('');
                             setPhone('');
                             setEmail('');
                             setNotes('');
+                            setPaymentRef('');
+                            setPreorderSelections({});
                           }}
                           className="inline-flex h-[40px] items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-2.5 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[#08130B] transition hover:brightness-105"
                         >
@@ -700,16 +1041,16 @@ export function VisitAndReserveSection({ openStatus }) {
                       </div>
                     </div>
                   );
-                })() : (
-                  <form onSubmit={handleSubmitReservation} className="space-y-3 sm:space-y-4">
+                })() : bookingStep === 1 ? (
+                  <form onSubmit={handleProceedToDownpayment} className="space-y-3">
                     {/* Guest Name & Mobile Number Row */}
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-name"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFB96F] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFB96F] sm:text-[10px] sm:tracking-[0.2em]"
                         >
-                          Guest Full Name
+                          Guest Full Name *
                         </label>
                         <input
                           id="reserve-name"
@@ -720,16 +1061,16 @@ export function VisitAndReserveSection({ openStatus }) {
                             if (formError) setFormError('');
                           }}
                           placeholder="Enter your full name"
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:px-4 sm:py-2.5 sm:text-sm"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
                         />
                       </div>
 
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-phone"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFB96F] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFB96F] sm:text-[10px] sm:tracking-[0.2em]"
                         >
-                          Mobile Number
+                          Mobile Number *
                         </label>
                         <input
                           id="reserve-phone"
@@ -741,17 +1082,17 @@ export function VisitAndReserveSection({ openStatus }) {
                             if (formError) setFormError('');
                           }}
                           placeholder="09XX XXX XXXX"
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:px-4 sm:py-2.5 sm:text-sm"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
                         />
                       </div>
                     </div>
 
-                    {/* Date & Time Row — Side-by-Side on Mobile & Desktop */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                    {/* Date & Time Row */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-date"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
                           Date of Visit
                         </label>
@@ -765,14 +1106,14 @@ export function VisitAndReserveSection({ openStatus }) {
                             if (formError) setFormError('');
                           }}
                           style={{ colorScheme: 'dark' }}
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-2 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:px-4 sm:py-2.5 sm:text-sm"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-2 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:px-3.5 sm:text-sm"
                         />
                       </div>
 
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-time"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
                           Preferred Time
                         </label>
@@ -781,7 +1122,7 @@ export function VisitAndReserveSection({ openStatus }) {
                             id="reserve-time"
                             value={timeSlot}
                             onChange={(e) => setTimeSlot(e.target.value)}
-                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:py-2.5 sm:pl-4 sm:pr-10 sm:text-sm"
+                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">Fri–Sun Breakfast (7:30 AM)</option>
                             <option className="bg-[#0B190F]">Early Lunch (11:00 AM)</option>
@@ -791,19 +1132,19 @@ export function VisitAndReserveSection({ openStatus }) {
                             <option className="bg-[#0B190F]">Fri–Sun Late Dinner (8:30 PM)</option>
                           </select>
                           <ChevronDown
-                            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8DA496] sm:right-3.5 sm:h-4 sm:w-4"
+                            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8DA496]"
                             aria-hidden="true"
                           />
                         </div>
                       </div>
                     </div>
 
-                    {/* Party Size & Occasion Row — Side-by-Side on Mobile & Desktop */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                    {/* Party Size & Occasion Row */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-party"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
                           Party Size
                         </label>
@@ -812,7 +1153,7 @@ export function VisitAndReserveSection({ openStatus }) {
                             id="reserve-party"
                             value={partySize}
                             onChange={(e) => setPartySize(e.target.value)}
-                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:py-2.5 sm:pl-4 sm:pr-10 sm:text-sm"
+                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">1–2 Guests</option>
                             <option className="bg-[#0B190F]">3–5 Guests</option>
@@ -821,7 +1162,7 @@ export function VisitAndReserveSection({ openStatus }) {
                             <option className="bg-[#0B190F]">16+ Private Event / Group</option>
                           </select>
                           <Users
-                            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8DA496] sm:right-3.5 sm:h-4 sm:w-4"
+                            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8DA496]"
                             aria-hidden="true"
                           />
                         </div>
@@ -830,7 +1171,7 @@ export function VisitAndReserveSection({ openStatus }) {
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-occasion"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
                           Occasion
                         </label>
@@ -839,7 +1180,7 @@ export function VisitAndReserveSection({ openStatus }) {
                             id="reserve-occasion"
                             value={occasion}
                             onChange={(e) => setOccasion(e.target.value)}
-                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:py-2.5 sm:pl-4 sm:pr-10 sm:text-sm"
+                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">General Dining</option>
                             <option className="bg-[#0B190F]">Family Dine-In</option>
@@ -848,19 +1189,19 @@ export function VisitAndReserveSection({ openStatus }) {
                             <option className="bg-[#0B190F]">Corporate / Group Event</option>
                           </select>
                           <Sparkles
-                            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8DA496] sm:right-3.5 sm:h-4 sm:w-4"
+                            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8DA496]"
                             aria-hidden="true"
                           />
                         </div>
                       </div>
                     </div>
 
-                    {/* Email (Optional for Off-Site Confirmation) & Notes Row */}
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4">
+                    {/* Email & Special Request Row */}
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-email"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
                           Email (Optional)
                         </label>
@@ -870,29 +1211,192 @@ export function VisitAndReserveSection({ openStatus }) {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="For email confirmation"
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:px-4 sm:py-2.5 sm:text-sm"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
                         />
                       </div>
 
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-notes"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:mb-1.5 sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
-                          Notes &amp; Pre-Orders
+                          Seating &amp; Notes
                         </label>
                         <input
                           id="reserve-notes"
                           type="text"
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
-                          placeholder="e.g. Veranda seat, 1 Cansi..."
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:px-4 sm:py-2.5 sm:text-sm"
+                          placeholder="e.g. Veranda seat, baby chair..."
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
                         />
                       </div>
                     </div>
 
-                    {/* Anti-spam bot honeypot (hidden from human visitors) */}
+                    {/* Required Pre-Order Dish Picker (Computes 50% Downpayment) */}
+                    <div className="space-y-2.5 rounded-2xl border border-[#DFB96F]/28 bg-[#061009]/92 p-3 sm:p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <UtensilsCrossed className="h-3.5 w-3.5 text-[#DFB96F]" aria-hidden="true" />
+                          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#DFB96F]">
+                            Pre-Order Menu * (50% DP Basis)
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {trayItems.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleImportFromTray}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/55 bg-[#DFB96F]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#DFB96F] transition hover:bg-[#DFB96F]/25"
+                            >
+                              <ShoppingBag className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                Use Order Tray ({trayItems.reduce((s, i) => s + (i.quantity || 0), 0)})
+                              </span>
+                            </button>
+                          )}
+                          <span className="rounded-full bg-white/8 px-2 py-0.5 text-[10px] font-bold text-[#FAF6EC]">
+                            {preorderItemCount} selected
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Category Pills + Quick Search */}
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar sm:flex-1">
+                          {MENU_CATEGORIES.map((cat) => {
+                            const active = !preorderSearch && preorderCategory === cat.id;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => {
+                                  setPreorderSearch('');
+                                  setPreorderCategory(cat.id);
+                                }}
+                                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                                  active
+                                    ? 'bg-[#DFB96F] text-[#08130B]'
+                                    : 'border border-white/10 bg-[#0B190F] text-[#B7C9BE] hover:border-[#DFB96F]/40 hover:text-white'
+                                }`}
+                              >
+                                {cat.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="relative sm:w-36 sm:shrink-0">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6B8275]" />
+                          <input
+                            type="text"
+                            value={preorderSearch}
+                            onChange={(e) => setPreorderSearch(e.target.value)}
+                            placeholder="Search dish..."
+                            className="w-full rounded-full border border-white/12 bg-[#0B190F] py-1 pl-7 pr-2.5 text-[11px] text-[#FAF6EC] placeholder-[#6B8275] focus:border-[#DFB96F]/60 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Compact Dish Picker Grid */}
+                      <div className="grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                        {filteredMenuDishes.map((dish) => {
+                          const qty = preorderSelections[dish.id]?.qty || 0;
+                          return (
+                            <div
+                              key={dish.id}
+                              className={`flex items-center justify-between gap-2 rounded-xl border p-1.5 transition ${
+                                qty > 0
+                                  ? 'border-[#DFB96F]/55 bg-[#DFB96F]/10'
+                                  : 'border-white/8 bg-[#0B190F]/85 hover:border-white/20'
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <img
+                                  src={dish.image}
+                                  alt={dish.name}
+                                  loading="lazy"
+                                  className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate text-[11.5px] font-semibold text-[#FAF6EC]">
+                                    {dish.name}
+                                  </p>
+                                  <p className="font-mono text-[10.5px] font-bold text-[#DFB96F]">
+                                    {formatPeso(dish.price)}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex shrink-0 items-center gap-1">
+                                {qty > 0 ? (
+                                  <div className="inline-flex items-center rounded-full border border-[#DFB96F]/45 bg-[#061009] p-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => adjustPreorderDish(dish, -1)}
+                                      aria-label={`Remove one ${dish.name}`}
+                                      className="grid h-5 w-5 place-items-center rounded-full text-[#FAF6EC] hover:bg-white/10"
+                                    >
+                                      <Minus className="h-2.5 w-2.5" />
+                                    </button>
+                                    <span className="w-5 text-center font-mono text-[11px] font-bold text-[#DFB96F]">
+                                      {qty}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => adjustPreorderDish(dish, 1)}
+                                      aria-label={`Add another ${dish.name}`}
+                                      className="grid h-5 w-5 place-items-center rounded-full text-[#FAF6EC] hover:bg-white/10"
+                                    >
+                                      <Plus className="h-2.5 w-2.5" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => adjustPreorderDish(dish, 1)}
+                                    aria-label={`Add ${dish.name} to reservation pre-order`}
+                                    className="inline-flex h-7 items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 text-[10.5px] font-bold text-[#DFB96F] transition hover:bg-[#DFB96F] hover:text-[#08130B]"
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                    <span>Add</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Live 50% Downpayment Breakdown Strip */}
+                      <div className="grid grid-cols-3 gap-1.5 border-t border-[#FAF6EC]/10 pt-2.5 text-center">
+                        <div className="rounded-xl border border-white/8 bg-[#0B190F] px-2 py-1.5">
+                          <span className="block text-[9px] font-bold uppercase tracking-wider text-[#8DA496]">
+                            Pre-Order Total
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#FAF6EC]">
+                            {formatPeso(preorderTotal)}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border border-[#DFB96F]/45 bg-[#DFB96F]/14 px-2 py-1.5">
+                          <span className="block text-[9px] font-bold uppercase tracking-wider text-[#DFB96F]">
+                            50% Downpayment
+                          </span>
+                          <span className="font-mono text-xs font-extrabold text-[#FAF6EC]">
+                            {formatPeso(downpaymentAmount)}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border border-white/8 bg-[#0B190F] px-2 py-1.5">
+                          <span className="block text-[9px] font-bold uppercase tracking-wider text-[#8DA496]">
+                            Balance at Table
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#C7D6CC]">
+                            {formatPeso(remainingBalance)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Anti-spam bot honeypot */}
                     <input
                       type="text"
                       name="websiteUrl"
@@ -910,18 +1414,199 @@ export function VisitAndReserveSection({ openStatus }) {
                       </p>
                     )}
 
-                    {/* Primary Instant Booking CTA -> Sends Live to Owner Dashboard */}
                     <button
                       type="submit"
-                      disabled={submitting}
-                      className="flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] disabled:opacity-60 sm:h-[46px] sm:rounded-xl"
+                      className="flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[46px] sm:rounded-xl"
                     >
-                      <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{submitting ? 'Confirming Request…' : 'Reserve Table Now'}</span>
+                      <span>
+                        {downpaymentAmount > 0
+                          ? `Continue to 50% Downpayment (${formatPeso(downpaymentAmount)})`
+                          : 'Select Pre-Order Dishes to Reserve'}
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                     </button>
 
                     <p className="text-center text-[11px] text-[#8DA496]">
-                      Sent straight to our Tagaytay desk · Confirmation sent via SMS or Email
+                      50% downpayment is fully deducted from your final dine-in bill at PIYO Tagaytay
+                    </p>
+                  </form>
+                ) : (
+                  /* Step 2: 50% Downpayment Transfer + Reference # Verification */
+                  <form onSubmit={handleSubmitReservation} className="space-y-3.5">
+                    {/* Compact Booking Recap Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DFB96F]/25 bg-[#061009]/90 px-3.5 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#FAF6EC]">
+                          {name} · {partySize}
+                        </p>
+                        <p className="truncate text-[11px] text-[#A3B8AC]">
+                          {formatReservationDate(date)} · {timeSlot} · {preorderItemCount}{' '}
+                          pre-ordered {preorderItemCount === 1 ? 'dish' : 'dishes'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBookingStep(1);
+                          setFormError('');
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#0B190F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#DFB96F] transition hover:bg-[#132519]"
+                      >
+                        <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
+                    </div>
+
+                    {/* 50% Downpayment Summary Card */}
+                    <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#DFB96F]/30 bg-[#061009]/92 p-2.5 text-center">
+                      <div className="rounded-xl bg-[#0B190F] px-2 py-2">
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#8DA496]">
+                          Pre-Order Total
+                        </span>
+                        <span className="font-mono text-sm font-bold text-[#FAF6EC]">
+                          {formatPeso(preorderTotal)}
+                        </span>
+                      </div>
+                      <div className="rounded-xl border border-[#DFB96F]/55 bg-[#DFB96F]/16 px-2 py-2">
+                        <span className="block text-[9px] font-extrabold uppercase tracking-wider text-[#DFB96F]">
+                          Pay Now (50% DP)
+                        </span>
+                        <span className="font-mono text-base font-extrabold text-[#FAF6EC]">
+                          {formatPeso(downpaymentAmount)}
+                        </span>
+                      </div>
+                      <div className="rounded-xl bg-[#0B190F] px-2 py-2">
+                        <span className="block text-[9px] font-bold uppercase tracking-wider text-[#8DA496]">
+                          Balance at Table
+                        </span>
+                        <span className="font-mono text-sm font-bold text-[#C7D6CC]">
+                          {formatPeso(remainingBalance)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Payment Method Grid (GCash / Maya / QR Ph / Bank Transfer) */}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {ONLINE_PAYMENT_METHODS.map((opt) => {
+                        const Icon = PAYMENT_ICONS[opt.id] || QrCode;
+                        const active = paymentMethod === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setPaymentMethod(opt.id);
+                              if (formError) setFormError('');
+                            }}
+                            className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                              active
+                                ? 'border-[#DFB96F] bg-[#DFB96F] text-[#08130B]'
+                                : 'border-[#FAF6EC]/14 bg-[#061009] text-[#FAF6EC] hover:border-[#DFB96F]/45'
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{opt.shortLabel}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Scannable QR & PIYO Merchant Account Details */}
+                    <div className="space-y-3 rounded-2xl border border-[#DFB96F]/35 bg-[#061009]/95 p-3.5">
+                      <div className="flex flex-col items-center gap-3 sm:flex-row">
+                        <div className="shrink-0 rounded-xl border border-white/15 bg-white p-1.5">
+                          {paymentQrDataUrl ? (
+                            <img
+                              src={paymentQrDataUrl}
+                              alt={`Scan to pay 50% reservation downpayment ${formatPeso(downpaymentAmount)} via ${activePayment.label}`}
+                              className="h-24 w-24 object-contain"
+                            />
+                          ) : (
+                            <div className="grid h-24 w-24 place-items-center text-[10px] text-[#5A6D5F]">
+                              Loading QR…
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1 text-center sm:text-left">
+                          <span className="inline-block rounded-full bg-[#DFB96F]/18 px-2.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#DFB96F]">
+                            Send {formatPeso(downpaymentAmount)} · {activePayment.label}
+                          </span>
+                          <p className="truncate text-sm font-bold text-[#FAF6EC]">
+                            {activePayment.accountName}
+                          </p>
+                          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                            <span className="font-mono text-sm font-extrabold text-[#DFB96F]">
+                              {activePayment.accountNumber}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyAccount()}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/40 bg-[#0B190F] px-2.5 py-0.5 text-[10px] font-bold text-[#DFB96F] transition hover:bg-[#162B1D]"
+                            >
+                              {copiedAccount ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  <span className="text-emerald-300">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  <span>Copy #</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <p className="text-[11px] leading-snug text-[#A3B8AC]">
+                            <strong className="text-[#FAF6EC]">Payment First:</strong> Send the exact
+                            50% downpayment and enter your Reference # below. Your table is confirmed
+                            only once our Tagaytay cashier verifies receipt.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="reserve-payment-ref"
+                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFB96F]"
+                        >
+                          {activePayment.label} Reference # (Required for Verification) *
+                        </label>
+                        <input
+                          id="reserve-payment-ref"
+                          type="text"
+                          value={paymentRef}
+                          onChange={(e) => {
+                            setPaymentRef(e.target.value);
+                            if (formError) setFormError('');
+                          }}
+                          placeholder={activePayment.refExample}
+                          className="min-h-[42px] w-full rounded-xl border border-[#DFB96F]/45 bg-[#0B190F] px-3.5 py-2 font-mono text-sm font-bold uppercase tracking-wide text-[#FAF6EC] placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-[#6B8275] focus:border-[#DFB96F] focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/30"
+                        />
+                      </div>
+                    </div>
+
+                    {formError && (
+                      <p className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-xs font-medium text-rose-200">
+                        {formError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] disabled:opacity-60 sm:rounded-xl"
+                    >
+                      <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {submitting
+                          ? 'Submitting 50% Downpayment…'
+                          : `Submit 50% Downpayment (${formatPeso(downpaymentAmount)}) & Reserve`}
+                      </span>
+                    </button>
+
+                    <p className="text-center text-[11px] text-[#8DA496]">
+                      Verified by PIYO Tagaytay cashier · Confirmation sent via SMS or Email
                     </p>
                   </form>
                 )}

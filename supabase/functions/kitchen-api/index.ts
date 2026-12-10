@@ -7,11 +7,14 @@ import {
   getCorsHeaders,
   getServiceSupabase,
   isBotTrapTriggered,
+  isLowEntropyJunkRef,
+  isPaymentRefActiveInTable,
   jsonResponse,
   mapOrderRow,
   mapReservationRow,
   maskOrderForPublic,
   maskReservationForPublic,
+  normalizePaymentRefKey,
   normalizePhMobile,
   sendSemaphoreSms,
   VALID_ORDER_STATUSES,
@@ -22,6 +25,10 @@ import {
   type OrderStatus,
   type ReservationStatus,
 } from "../_shared/piyo.ts";
+import {
+  resolveAuthoritativeItem,
+  type IncomingOrderItem,
+} from "../_shared/menuCatalog.ts";
 
 async function syncPendingPaymongoOrder(
   row: Record<string, unknown>,
@@ -214,6 +221,11 @@ Deno.serve(async (request: Request) => {
     const mappedReservations = (resRes.data || []).map(mapReservationRow);
     const paidOrders = mappedOrders.filter((o) => o.paymentStatus === "paid");
     const paidRevenuePhp = paidOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const paidReservations = mappedReservations.filter((r) => r.paymentStatus === "paid");
+    const verifiedReservationDownpaymentsPhp = paidReservations.reduce(
+      (sum, r) => sum + (r.downpaymentAmount || 0),
+      0,
+    );
 
     return jsonResponse(
       {
@@ -225,6 +237,10 @@ Deno.serve(async (request: Request) => {
           pendingPayments: mappedOrders.filter((o) => o.status === "pending_payment").length,
           paidRevenuePhp,
           reservations: mappedReservations.length,
+          pendingReservationPayments: mappedReservations.filter(
+            (r) => r.status === "pending_payment",
+          ).length,
+          verifiedReservationDownpaymentsPhp,
           webhookEvents: (eventsRes.data || []).length,
         },
         orders: mappedOrders,
@@ -277,20 +293,32 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 3b. GET /payments/pending — Holding gate for unpaid Pick-up orders (PIN protected + lockout)
+  // 3b. GET /payments/pending — Holding gate for unpaid Pick-up orders & 50% Reservation Downpayments (PIN protected + lockout)
   if (request.method === "GET" && route === "/payments/pending") {
     const denied = await requireStaffPin(request, supabase);
     if (denied) return denied;
 
-    const { data, error } = await supabase
-      .from("orders")
-      .select("*")
-      .eq("status", "pending_payment")
-      .order("created_at", { ascending: false })
-      .limit(120);
-    if (error) return jsonResponse({ error: error.message }, 500, request);
+    const [ordersRes, resRes] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("*")
+        .eq("status", "pending_payment")
+        .order("created_at", { ascending: false })
+        .limit(120),
+      supabase
+        .from("table_reservations")
+        .select("*")
+        .eq("status", "pending_payment")
+        .order("created_at", { ascending: false })
+        .limit(120),
+    ]);
+    if (ordersRes.error) return jsonResponse({ error: ordersRes.error.message }, 500, request);
+    if (resRes.error) return jsonResponse({ error: resRes.error.message }, 500, request);
     return jsonResponse(
-      { orders: (data || []).map(mapOrderRow) },
+      {
+        orders: (ordersRes.data || []).map(mapOrderRow),
+        reservations: (resRes.data || []).map(mapReservationRow),
+      },
       200,
       request,
     );
@@ -541,7 +569,7 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 6. POST /reservations — Public customer creates a live Table Reservation (Anti-spam + Honeypot)
+  // 6. POST /reservations — Public customer creates a Table Reservation (50% Pre-Order Downpayment Required + Price Lock + Ref # Guard)
   if (request.method === "POST" && route === "/reservations") {
     let body: {
       guestName?: string;
@@ -552,6 +580,10 @@ Deno.serve(async (request: Request) => {
       partySize?: string;
       occasion?: string;
       notes?: string;
+      preorderItems?: IncomingOrderItem[];
+      paymentMethod?: string;
+      paymentProvider?: string;
+      paymentRef?: string;
       websiteUrl?: string;
       formFillMs?: number;
     };
@@ -568,7 +600,7 @@ Deno.serve(async (request: Request) => {
     const isStaff = await verifyKitchenPin(request);
     if (!isStaff) {
       const ip = getClientIp(request);
-      const rate = await consumeRateLimit(supabase, `res_create:${ip}`, 3, 1800);
+      const rate = await consumeRateLimit(supabase, `res_create:${ip}`, 4, 1800);
       if (!rate.allowed) {
         return jsonResponse(
           {
@@ -582,34 +614,153 @@ Deno.serve(async (request: Request) => {
     }
 
     const guestName = String(body.guestName || "").trim().slice(0, 80);
-    const phone = String(body.phone || "").trim().slice(0, 24);
+    const rawPhone = String(body.phone || "").trim().slice(0, 24);
+    const normalizedPhone = normalizePhMobile(rawPhone);
     const visitDate = String(body.visitDate || "").trim().slice(0, 16);
-    if (!guestName || !phone || !visitDate) {
+
+    if (!guestName || guestName.length < 2) {
+      return jsonResponse({ error: "Guest full name is required." }, 400, request);
+    }
+    if (!normalizedPhone) {
       return jsonResponse(
-        { error: "Guest name, phone, and visit date are required" },
+        { error: "A valid 11-digit Philippine mobile number (09XXXXXXXXX) is required." },
+        400,
+        request,
+      );
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) {
+      return jsonResponse({ error: "Please select a valid date of visit." }, 400, request);
+    }
+
+    // Shield 1: Authoritative 59-dish Server-Side Pre-Order Price Lock for 50% Downpayment
+    if (!Array.isArray(body.preorderItems) || body.preorderItems.length === 0 || body.preorderItems.length > 30) {
+      return jsonResponse(
+        {
+          error:
+            "Please select at least 1 PIYO dish to pre-order for your table reservation (50% downpayment required).",
+        },
         400,
         request,
       );
     }
 
+    const sanitizedPreorderItems: Array<{ name: string; qty: number; price: number; meta?: string }> = [];
+    let totalItemQty = 0;
+    for (const rawItem of body.preorderItems) {
+      const resolved = resolveAuthoritativeItem(rawItem);
+      if ("error" in resolved) {
+        return jsonResponse({ error: resolved.error }, 400, request);
+      }
+      totalItemQty += resolved.qty;
+      if (totalItemQty > 40) {
+        return jsonResponse(
+          {
+            error:
+              "Online reservation pre-orders are limited to 40 dishes. For larger events, please call 0939 637 4163.",
+          },
+          400,
+          request,
+        );
+      }
+      sanitizedPreorderItems.push(resolved);
+    }
+
+    const preorderTotal = sanitizedPreorderItems.reduce(
+      (sum, it) => sum + it.qty * it.price,
+      0,
+    );
+    const downpaymentAmount = Math.ceil(preorderTotal / 2);
+    const remainingBalance = Math.max(0, preorderTotal - downpaymentAmount);
+
+    // Shield 2: Require valid 50% downpayment Reference # & prevent junk / cross-table replay
+    const cleanedPaymentRef = String(body.paymentRef || "")
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, " ")
+      .slice(0, 48);
+    const normalizedRefKey = normalizePaymentRefKey(cleanedPaymentRef);
+
+    if (isLowEntropyJunkRef(normalizedRefKey)) {
+      return jsonResponse(
+        {
+          error:
+            "A 50% downpayment Reference # (at least 6 real characters from GCash, Maya, QR Ph, or Bank Transfer) is required before submitting your reservation.",
+        },
+        400,
+        request,
+      );
+    }
+
+    if (await isPaymentRefActiveInTable(supabase, "orders", normalizedRefKey)) {
+      return jsonResponse(
+        {
+          error:
+            "This payment reference number has already been used for an order. Please enter the unique Ref # for your 50% reservation downpayment.",
+        },
+        409,
+        request,
+      );
+    }
+
+    if (!isStaff) {
+      const { count } = await supabase
+        .from("table_reservations")
+        .select("id", { count: "exact", head: true })
+        .eq("phone", normalizedPhone)
+        .eq("status", "pending_payment");
+      if ((count || 0) >= 3) {
+        return jsonResponse(
+          {
+            error:
+              "You already have 3 reservations awaiting 50% downpayment verification. Please wait for our Tagaytay cashier or call 0939 637 4163.",
+          },
+          429,
+          request,
+        );
+      }
+    }
+
+    const cleanedMethod = String(body.paymentMethod || "gcash").trim().toLowerCase().slice(0, 24);
+
     const { data: row, error } = await supabase
       .from("table_reservations")
       .insert({
         guest_name: guestName,
-        phone: normalizePhMobile(phone) || phone,
+        phone: normalizedPhone,
         email: body.email ? String(body.email).trim().slice(0, 120) : null,
         visit_date: visitDate,
         time_slot: String(body.timeSlot || "Lunch (12:00 PM)").trim().slice(0, 48),
         party_size: String(body.partySize || "1–2 Guests").trim().slice(0, 32),
         occasion: String(body.occasion || "General Dining").trim().slice(0, 64),
         notes: String(body.notes || "").trim().slice(0, 320),
-        status: "pending",
+        preorder_items: sanitizedPreorderItems,
+        preorder_total: preorderTotal,
+        downpayment_amount: downpaymentAmount,
+        remaining_balance: remainingBalance,
+        payment_provider: "manual_ref",
+        payment_status: "pending",
+        payment_method: cleanedMethod || "gcash",
+        payment_ref: cleanedPaymentRef,
+        status: "pending_payment",
       })
       .select("*")
       .single();
 
-    if (error || !row) {
+    if (error) {
+      if (error.code === "23505") {
+        return jsonResponse(
+          {
+            error:
+              "This payment reference number has already been used for an existing reservation. Please check your Ref # or call 0939 637 4163.",
+          },
+          409,
+          request,
+        );
+      }
       console.error("Failed to create reservation:", error);
+      return jsonResponse({ error: "Could not save reservation" }, 500, request);
+    }
+    if (!row) {
       return jsonResponse({ error: "Could not save reservation" }, 500, request);
     }
 
@@ -618,9 +769,142 @@ Deno.serve(async (request: Request) => {
       reservationId: reservation.id,
       bookingCode: reservation.bookingCode,
       status: reservation.status,
+      paymentStatus: reservation.paymentStatus,
     });
 
     return jsonResponse({ reservation }, 201, request);
+  }
+
+  // 6b. GET /reservations/pending-payments — Holding gate for reservations awaiting 50% downpayment verification (PIN protected + lockout)
+  if (request.method === "GET" && route === "/reservations/pending-payments") {
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
+    const { data, error } = await supabase
+      .from("table_reservations")
+      .select("*")
+      .eq("status", "pending_payment")
+      .order("created_at", { ascending: false })
+      .limit(120);
+    if (error) return jsonResponse({ error: error.message }, 500, request);
+    return jsonResponse(
+      { reservations: (data || []).map(mapReservationRow) },
+      200,
+      request,
+    );
+  }
+
+  // 6c. POST /reservations/:id/confirm-payment — Verifies 50% downpayment received & confirms table reservation (PIN protected + lockout)
+  const confirmResPayMatch = route.match(/^\/reservations\/([^/]+)\/confirm-payment$/);
+  if (request.method === "POST" && confirmResPayMatch) {
+    const webhookAuth = await verifyPaymentWebhookSecret(request);
+    if (!webhookAuth) {
+      const denied = await requireStaffPin(request, supabase);
+      if (denied) return denied;
+    }
+
+    const id = decodeURIComponent(confirmResPayMatch[1]);
+    const { data: existing } = await supabase
+      .from("table_reservations")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!existing) return jsonResponse({ error: "Reservation not found" }, 404, request);
+
+    let body: { assignedTable?: string; paymentRef?: string } = {};
+    try {
+      body = await request.json();
+    } catch {
+      // Optional body
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextStatus =
+      existing.status === "pending_payment" || existing.status === "pending"
+        ? "confirmed"
+        : String(existing.status);
+    const verifiedRef = body.paymentRef
+      ? String(body.paymentRef).trim().toUpperCase().slice(0, 48)
+      : existing.payment_ref;
+
+    const patch: Record<string, unknown> = {
+      payment_status: "paid",
+      payment_ref: verifiedRef || null,
+      downpayment_paid_at: existing.downpayment_paid_at || nowIso,
+      status: nextStatus,
+    };
+    if (typeof body.assignedTable === "string") {
+      patch.assigned_table = body.assignedTable.trim() || null;
+    }
+
+    const { data: updated, error } = await supabase
+      .from("table_reservations")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error || !updated) {
+      return jsonResponse({ error: "Could not confirm reservation downpayment" }, 500, request);
+    }
+
+    const mapped = mapReservationRow(updated);
+    await broadcastRealtimeEvent("reservation-updated", {
+      reservationId: mapped.id,
+      bookingCode: mapped.bookingCode,
+      status: mapped.status,
+      paymentStatus: mapped.paymentStatus,
+    });
+
+    if (mapped.phone) {
+      const dpPart =
+        mapped.downpaymentAmount > 0
+          ? ` 50% DP PHP ${mapped.downpaymentAmount.toLocaleString("en-US")} verified (Balance at table: PHP ${mapped.remainingBalance.toLocaleString("en-US")}).`
+          : "";
+      const msg = `PIYO Grill Tagaytay: Mabuhay ${mapped.guestName}! Your table booking #${mapped.bookingCode} (${mapped.partySize}, ${mapped.visitDate} ${mapped.timeSlot}${mapped.assignedTable ? `, ${mapped.assignedTable}` : ""}) is CONFIRMED!${dpPart}`;
+      const smsRes = await sendSemaphoreSms(mapped.phone, msg);
+      if (smsRes.sent) {
+        await supabase
+          .from("table_reservations")
+          .update({
+            notified_via: "Auto",
+            notified_at: new Date().toISOString(),
+          })
+          .eq("id", mapped.id);
+      }
+    }
+
+    return jsonResponse({ reservation: mapped }, 200, request);
+  }
+
+  // 6d. POST /reservations/:id/reject-payment — Rejects unpaid/fake 50% downpayment booking (PIN protected + lockout)
+  const rejectResPayMatch = route.match(/^\/reservations\/([^/]+)\/reject-payment$/);
+  if (request.method === "POST" && rejectResPayMatch) {
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
+    const id = decodeURIComponent(rejectResPayMatch[1]);
+    const { data: updated, error } = await supabase
+      .from("table_reservations")
+      .update({
+        payment_status: "failed",
+        status: "cancelled",
+      })
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error || !updated) {
+      return jsonResponse({ error: "Could not reject unpaid reservation" }, 500, request);
+    }
+
+    const mapped = mapReservationRow(updated);
+    await broadcastRealtimeEvent("reservation-updated", {
+      reservationId: mapped.id,
+      bookingCode: mapped.bookingCode,
+      status: mapped.status,
+      paymentStatus: mapped.paymentStatus,
+    });
+
+    return jsonResponse({ reservation: mapped }, 200, request);
   }
 
   // 7. GET /reservations/lookup?q=... — Customer lookup (Rate-limited + PII masked!)
@@ -701,7 +985,7 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 9. GET /reservations — Staff Kitchen/Host Console list (PIN protected + lockout)
+  // 9. GET /reservations — Staff Kitchen/Host Console list (PIN protected + Payment-First Gate excludes unverified pending_payment)
   if (request.method === "GET" && route === "/reservations") {
     const denied = await requireStaffPin(request, supabase);
     if (denied) return denied;
@@ -709,6 +993,7 @@ Deno.serve(async (request: Request) => {
     const { data, error } = await supabase
       .from("table_reservations")
       .select("*")
+      .neq("status", "pending_payment")
       .order("created_at", { ascending: false })
       .limit(120);
     if (error) return jsonResponse({ error: error.message }, 500, request);
@@ -719,7 +1004,7 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  // 10. PATCH /reservations/:id — Staff confirm/seat/cancel reservation (PIN protected + lockout)
+  // 10. PATCH /reservations/:id — Staff confirm/seat/cancel reservation (PIN protected + Payment-First Downpayment Guard)
   if (request.method === "PATCH" && resIdMatch) {
     const denied = await requireStaffPin(request, supabase);
     if (denied) return denied;
@@ -748,6 +1033,23 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ error: "Invalid status" }, 400, request);
     }
 
+    // Strict Payment-First Guard: block confirming/seating if 50% downpayment is not verified paid
+    if (
+      Number(existing.downpayment_amount || 0) > 0 &&
+      existing.payment_status !== "paid" &&
+      nextStatus !== "pending_payment" &&
+      nextStatus !== "cancelled"
+    ) {
+      return jsonResponse(
+        {
+          error:
+            "50% reservation downpayment must be received & verified before confirming or seating this table.",
+        },
+        409,
+        request,
+      );
+    }
+
     const patch: Record<string, unknown> = { status: nextStatus };
     if (typeof body.assignedTable === "string") {
       patch.assigned_table = body.assignedTable.trim() || null;
@@ -772,6 +1074,7 @@ Deno.serve(async (request: Request) => {
       reservationId: mapped.id,
       bookingCode: mapped.bookingCode,
       status: mapped.status,
+      paymentStatus: mapped.paymentStatus,
     });
 
     if (
@@ -779,9 +1082,13 @@ Deno.serve(async (request: Request) => {
       (nextStatus === "confirmed" || nextStatus === "cancelled") &&
       mapped.phone
     ) {
+      const dpPart =
+        nextStatus === "confirmed" && mapped.downpaymentAmount > 0
+          ? ` 50% DP PHP ${mapped.downpaymentAmount.toLocaleString("en-US")} verified (Balance at table: PHP ${mapped.remainingBalance.toLocaleString("en-US")}).`
+          : "";
       const msg =
         nextStatus === "confirmed"
-          ? `PIYO Grill Tagaytay: Mabuhay ${mapped.guestName}! Your table booking #${mapped.bookingCode} (${mapped.partySize}, ${mapped.visitDate} ${mapped.timeSlot}${mapped.assignedTable ? `, ${mapped.assignedTable}` : ""}) is CONFIRMED!`
+          ? `PIYO Grill Tagaytay: Mabuhay ${mapped.guestName}! Your table booking #${mapped.bookingCode} (${mapped.partySize}, ${mapped.visitDate} ${mapped.timeSlot}${mapped.assignedTable ? `, ${mapped.assignedTable}` : ""}) is CONFIRMED!${dpPart}`
           : `PIYO Grill Tagaytay: Hi ${mapped.guestName}, booking #${mapped.bookingCode} was cancelled. Need to rebook? Call/text 0939 637 4163.`;
       const smsRes = await sendSemaphoreSms(mapped.phone, msg);
       if (smsRes.sent) {

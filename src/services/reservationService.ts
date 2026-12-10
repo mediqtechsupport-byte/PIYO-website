@@ -4,16 +4,34 @@ import {
   SUPABASE_PUBLISHABLE_KEY,
   subscribeToSupabaseLiveEvent,
 } from "./supabaseClient";
-import { parseStaffApiError } from "./orderService";
+import { getPaymentMethodLabel, parseStaffApiError } from "./orderService";
 
 export type ReservationStatus =
+  | "pending_payment"
   | "pending"
   | "confirmed"
   | "seated"
   | "completed"
   | "cancelled";
 
+export type ReservationPaymentStatus =
+  | "unpaid"
+  | "pending"
+  | "paid"
+  | "failed"
+  | "refunded";
+
 export type NotificationChannel = "SMS" | "Email" | "Copy" | "Auto";
+
+export type ReservationPreorderItem = {
+  dishId?: string;
+  name: string;
+  qty: number;
+  price: number;
+  variantLabel?: string;
+  addonIds?: string[];
+  meta?: string;
+};
 
 export type TableReservation = {
   id: string;
@@ -27,6 +45,15 @@ export type TableReservation = {
   partySize: string;
   occasion: string;
   notes: string;
+  preorderItems: ReservationPreorderItem[];
+  preorderTotal: number;
+  downpaymentAmount: number;
+  remainingBalance: number;
+  paymentProvider?: "manual_ref" | "paymongo";
+  paymentStatus?: ReservationPaymentStatus;
+  paymentMethod?: string;
+  paymentRef?: string;
+  downpaymentPaidAt?: string;
   assignedTable?: string;
   notifiedAt?: string;
   notifiedVia?: NotificationChannel;
@@ -44,9 +71,29 @@ export type CreateReservationPayload = {
   partySize: string;
   occasion: string;
   notes?: string;
+  preorderItems: ReservationPreorderItem[];
+  paymentMethod: string;
+  paymentProvider?: "manual_ref";
+  paymentRef: string;
   websiteUrl?: string;
   formFillMs?: number;
 };
+
+export function calculateReservationDownpayment(
+  items: Array<{ qty: number; price: number }>,
+): {
+  preorderTotal: number;
+  downpaymentAmount: number;
+  remainingBalance: number;
+} {
+  const preorderTotal = items.reduce(
+    (sum, it) => sum + Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.price) || 0),
+    0,
+  );
+  const downpaymentAmount = Math.ceil(preorderTotal / 2);
+  const remainingBalance = Math.max(0, preorderTotal - downpaymentAmount);
+  return { preorderTotal, downpaymentAmount, remainingBalance };
+}
 
 const STORAGE_RESERVATIONS_KEY = "piyo_table_reservations_v1";
 const STORAGE_BOOKING_COUNTER_KEY = "piyo_table_reservation_counter_v1";
@@ -73,12 +120,57 @@ function supabaseHeaders(pin?: string): HeadersInit {
   };
 }
 
+function normalizeLocalReservation(raw: Partial<TableReservation>): TableReservation {
+  const preorderItems = Array.isArray(raw.preorderItems) ? raw.preorderItems : [];
+  const computed = calculateReservationDownpayment(preorderItems);
+  const preorderTotal =
+    typeof raw.preorderTotal === "number" ? raw.preorderTotal : computed.preorderTotal;
+  const downpaymentAmount =
+    typeof raw.downpaymentAmount === "number"
+      ? raw.downpaymentAmount
+      : computed.downpaymentAmount;
+  const remainingBalance =
+    typeof raw.remainingBalance === "number"
+      ? raw.remainingBalance
+      : Math.max(0, preorderTotal - downpaymentAmount);
+  return {
+    id: String(raw.id || ""),
+    bookingNumber: Number(raw.bookingNumber || 101),
+    bookingCode: String(raw.bookingCode || "RES-0101"),
+    guestName: String(raw.guestName || ""),
+    phone: String(raw.phone || ""),
+    email: raw.email,
+    visitDate: String(raw.visitDate || ""),
+    timeSlot: String(raw.timeSlot || "Lunch (12:00 PM)"),
+    partySize: String(raw.partySize || "1–2 Guests"),
+    occasion: String(raw.occasion || "General Dining"),
+    notes: String(raw.notes || ""),
+    preorderItems,
+    preorderTotal,
+    downpaymentAmount,
+    remainingBalance,
+    paymentProvider: raw.paymentProvider || "manual_ref",
+    paymentStatus: raw.paymentStatus || "unpaid",
+    paymentMethod: raw.paymentMethod,
+    paymentRef: raw.paymentRef,
+    downpaymentPaidAt: raw.downpaymentPaidAt,
+    assignedTable: raw.assignedTable,
+    notifiedAt: raw.notifiedAt,
+    notifiedVia: raw.notifiedVia,
+    status: (raw.status || "pending") as ReservationStatus,
+    createdAt: String(raw.createdAt || new Date().toISOString()),
+    updatedAt: String(raw.updatedAt || new Date().toISOString()),
+  };
+}
+
 function readLocalReservations(): TableReservation[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_RESERVATIONS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as TableReservation[]) : [];
+    return Array.isArray(parsed)
+      ? parsed.map((item) => normalizeLocalReservation(item as Partial<TableReservation>))
+      : [];
   } catch {
     return [];
   }
@@ -175,6 +267,23 @@ export async function createReservation(
     return data.reservation;
   }
 
+  const preorderItems = Array.isArray(payload.preorderItems)
+    ? payload.preorderItems.filter((it) => it.qty > 0)
+    : [];
+  if (preorderItems.length === 0) {
+    throw new Error(
+      "Please select at least 1 PIYO dish to pre-order (50% downpayment required).",
+    );
+  }
+  const cleanedRef = (payload.paymentRef || "").trim().toUpperCase();
+  if (cleanedRef.replace(/[^A-Z0-9]/g, "").length < 6) {
+    throw new Error(
+      "Please enter a valid 50% downpayment Reference # (at least 6 characters).",
+    );
+  }
+
+  const { preorderTotal, downpaymentAmount, remainingBalance } =
+    calculateReservationDownpayment(preorderItems);
   const num = nextBookingNumber();
   const nowIso = new Date().toISOString();
   const reservation: TableReservation = {
@@ -189,7 +298,15 @@ export async function createReservation(
     partySize: payload.partySize.trim() || "1–2 Guests",
     occasion: payload.occasion.trim() || "General Dining",
     notes: (payload.notes || "").trim(),
-    status: "pending",
+    preorderItems,
+    preorderTotal,
+    downpaymentAmount,
+    remainingBalance,
+    paymentProvider: "manual_ref",
+    paymentStatus: "pending",
+    paymentMethod: (payload.paymentMethod || "GCash").toLowerCase(),
+    paymentRef: cleanedRef,
+    status: "pending_payment",
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -210,9 +327,117 @@ export async function listReservations(pin?: string): Promise<TableReservation[]
     return data.reservations || [];
   }
 
-  return readLocalReservations().sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
+  return readLocalReservations()
+    .filter((r) => r.status !== "pending_payment")
+    .sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+}
+
+export async function listPendingReservationPayments(
+  pin?: string,
+): Promise<TableReservation[]> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations/pending-payments`,
+      { headers: supabaseHeaders(pin) },
+    );
+    if (!res.ok) {
+      throw await parseStaffApiError(res, "Pending reservation payments error");
+    }
+    const data = (await res.json()) as { reservations: TableReservation[] };
+    return data.reservations || [];
+  }
+
+  return readLocalReservations()
+    .filter((r) => r.status === "pending_payment")
+    .sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+}
+
+export async function confirmReservationDownpayment(
+  id: string,
+  pin?: string,
+  extra?: { assignedTable?: string; paymentRef?: string },
+): Promise<TableReservation | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations/${encodeURIComponent(id)}/confirm-payment`,
+      {
+        method: "POST",
+        headers: supabaseHeaders(pin),
+        body: JSON.stringify(extra || {}),
+      },
+    );
+    if (!res.ok) {
+      throw await parseStaffApiError(res, "Reservation payment confirm error");
+    }
+    const data = (await res.json()) as { reservation: TableReservation };
+    return data.reservation || null;
+  }
+
+  const all = readLocalReservations();
+  let updatedItem: TableReservation | null = null;
+  const nowIso = new Date().toISOString();
+  const next = all.map((r) => {
+    if (r.id !== id) return r;
+    const assignedTable =
+      extra && typeof extra.assignedTable === "string"
+        ? extra.assignedTable.trim()
+        : r.assignedTable;
+    updatedItem = {
+      ...r,
+      paymentStatus: "paid",
+      paymentRef: extra?.paymentRef ? extra.paymentRef.trim().toUpperCase() : r.paymentRef,
+      downpaymentPaidAt: r.downpaymentPaidAt || nowIso,
+      assignedTable: assignedTable || undefined,
+      status:
+        r.status === "pending_payment" || r.status === "pending"
+          ? "confirmed"
+          : r.status,
+      updatedAt: nowIso,
+    };
+    return updatedItem;
+  });
+  if (updatedItem) writeLocalReservations(next);
+  return updatedItem;
+}
+
+export async function rejectReservationDownpayment(
+  id: string,
+  pin?: string,
+): Promise<TableReservation | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/reservations/${encodeURIComponent(id)}/reject-payment`,
+      {
+        method: "POST",
+        headers: supabaseHeaders(pin),
+      },
+    );
+    if (!res.ok) {
+      throw await parseStaffApiError(res, "Reservation payment reject error");
+    }
+    const data = (await res.json()) as { reservation: TableReservation };
+    return data.reservation || null;
+  }
+
+  const all = readLocalReservations();
+  let updatedItem: TableReservation | null = null;
+  const nowIso = new Date().toISOString();
+  const next = all.map((r) => {
+    if (r.id !== id) return r;
+    updatedItem = {
+      ...r,
+      paymentStatus: "failed",
+      status: "cancelled",
+      updatedAt: nowIso,
+    };
+    return updatedItem;
+  });
+  if (updatedItem) writeLocalReservations(next);
+  return updatedItem;
 }
 
 export async function getReservationById(
@@ -248,7 +473,7 @@ export async function findReservationByCodeOrPhone(
   const cleaned = query.trim().toUpperCase().replace(/^#/, "");
   const digits = query.replace(/\D/g, "");
   if (!cleaned && digits.length < 4) return null;
-  const all = await listReservations();
+  const all = readLocalReservations();
   return (
     all.find((r) => {
       if (cleaned && r.bookingCode.toUpperCase() === cleaned) return true;
@@ -278,7 +503,7 @@ export async function updateReservationStatus(
       },
     );
     if (!res.ok) {
-      if (res.status === 401 || res.status === 429) {
+      if (res.status === 401 || res.status === 429 || res.status === 409) {
         throw await parseStaffApiError(res, "Reservation update error");
       }
       return null;
@@ -291,6 +516,16 @@ export async function updateReservationStatus(
   let updatedItem: TableReservation | null = null;
   const next = all.map((r) => {
     if (r.id !== id) return r;
+    if (
+      r.downpaymentAmount > 0 &&
+      r.paymentStatus !== "paid" &&
+      status !== "pending_payment" &&
+      status !== "cancelled"
+    ) {
+      throw new Error(
+        "50% reservation downpayment must be received & verified before confirming or seating this table.",
+      );
+    }
     const assignedTable =
       extra && typeof extra.assignedTable === "string"
         ? extra.assignedTable.trim()
@@ -467,10 +702,23 @@ export function buildOwnerGuestMessage(
 
   if (kind === "cancelled") {
     return [
-      `Hello ${res.guestName}, this is PIYO Grill & Restaurant Tagaytay regarding your table inquiry (#${res.bookingCode}) for ${formattedDate} · ${res.timeSlot}.`,
-      `Unfortunately we are unable to accommodate that time slot right now. Please reply to this message or call us at 0939 637 4163 so we can arrange another time for you!`,
+      `Hello ${res.guestName}, this is PIYO Grill & Restaurant Tagaytay regarding your table reservation (#${res.bookingCode}) for ${formattedDate} · ${res.timeSlot}.`,
+      `Unfortunately we could not confirm that booking right now. Please reply to this message or call us at 0939 637 4163 so we can assist you!`,
     ].join("\n\n");
   }
+
+  const preorderLine =
+    res.preorderItems && res.preorderItems.length > 0
+      ? `Pre-Order: ${res.preorderItems.map((it) => `${it.qty}x ${it.name}`).join(", ")} (Total: ₱${res.preorderTotal.toLocaleString("en-US")})`
+      : null;
+  const dpLine =
+    res.downpaymentAmount > 0
+      ? `50% Downpayment Verified: ₱${res.downpaymentAmount.toLocaleString("en-US")}${res.paymentMethod ? ` via ${getPaymentMethodLabel(res.paymentMethod)}` : ""}${res.paymentRef ? ` (Ref #${res.paymentRef})` : ""}`
+      : null;
+  const balanceLine =
+    res.remainingBalance > 0
+      ? `Remaining 50% Balance at Table: ₱${res.remainingBalance.toLocaleString("en-US")}`
+      : null;
 
   return [
     `Hello ${res.guestName}! Your table reservation at PIYO Grill & Restaurant Tagaytay is CONFIRMED.`,
@@ -478,6 +726,9 @@ export function buildOwnerGuestMessage(
     `Date & Time: ${formattedDate} · ${res.timeSlot}`,
     `Party Size: ${res.partySize}${res.occasion ? ` (${res.occasion})` : ""}`,
     tableLabel ? `Assigned Table: ${tableLabel}` : null,
+    preorderLine,
+    dpLine,
+    balanceLine,
     `Location: Km. 64, Tagaytay–Nasugbu Hwy, Brgy. Bagong Tubig, Tagaytay City`,
     `Directions: ${PIYO_MAPS_SHORT_URL}`,
     `We look forward to welcoming you! For updates, text or call 0939 637 4163.`,
@@ -519,6 +770,13 @@ export function getReservationStatusDisplay(status: ReservationStatus): {
   badgeClass: string;
 } {
   switch (status) {
+    case "pending_payment":
+      return {
+        label: "Verifying 50% Downpayment",
+        customerMessage:
+          "Your 50% downpayment reference has been submitted. Your table reservation will be officially confirmed as soon as our Tagaytay cashier verifies receipt.",
+        badgeClass: "border-amber-400/50 bg-amber-500/15 text-amber-200",
+      };
     case "pending":
       return {
         label: "Pending Confirmation",
@@ -528,9 +786,9 @@ export function getReservationStatusDisplay(status: ReservationStatus): {
       };
     case "confirmed":
       return {
-        label: "Confirmed",
+        label: "Confirmed · 50% Paid",
         customerMessage:
-          "Your table is officially confirmed! Show this pass or our confirmation SMS upon arrival at Km. 64.",
+          "Your 50% downpayment is verified and your table is officially confirmed! Show this pass upon arrival at Km. 64 (remaining 50% balance settled at your table).",
         badgeClass: "border-emerald-400/45 bg-emerald-500/15 text-emerald-300",
       };
     case "seated":
