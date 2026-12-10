@@ -147,6 +147,63 @@ Deno.serve(async (request: Request) => {
     );
   }
 
+  // 1b. GET /backup — Full Postgres snapshot for closing-time CSV/Excel & JSON backup (PIN protected)
+  if (request.method === "GET" && route === "/backup") {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const [ordersRes, resRes, eventsRes] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(5000),
+      supabase
+        .from("table_reservations")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(5000),
+      supabase
+        .from("paymongo_webhook_events")
+        .select("*")
+        .order("received_at", { ascending: false })
+        .limit(5000),
+    ]);
+
+    if (ordersRes.error || resRes.error) {
+      return jsonResponse(
+        { error: ordersRes.error?.message || resRes.error?.message || "Backup query failed" },
+        500,
+        request,
+      );
+    }
+
+    const mappedOrders = (ordersRes.data || []).map(mapOrderRow);
+    const mappedReservations = (resRes.data || []).map(mapReservationRow);
+    const paidOrders = mappedOrders.filter((o) => o.paymentStatus === "paid");
+    const paidRevenuePhp = paidOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+
+    return jsonResponse(
+      {
+        exportedAt: new Date().toISOString(),
+        restaurant: "PIYO Grill & Restaurant · Km. 64 Tagaytay",
+        counts: {
+          orders: mappedOrders.length,
+          paidOrders: paidOrders.length,
+          pendingPayments: mappedOrders.filter((o) => o.status === "pending_payment").length,
+          paidRevenuePhp,
+          reservations: mappedReservations.length,
+          webhookEvents: (eventsRes.data || []).length,
+        },
+        orders: mappedOrders,
+        reservations: mappedReservations,
+        webhookEvents: eventsRes.data || [],
+      },
+      200,
+      request,
+    );
+  }
+
   // 2. GET /orders/:id — Public customer live status check (by unguessable UUID)
   const orderIdMatch = route.match(/^\/orders\/([^/]+)$/);
   if (request.method === "GET" && orderIdMatch) {

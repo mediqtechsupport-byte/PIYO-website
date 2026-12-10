@@ -8,6 +8,9 @@ import {
   ChefHat,
   Clock,
   Copy,
+  Database,
+  Download,
+  FileSpreadsheet,
   Flame,
   Lock,
   Mail,
@@ -23,6 +26,7 @@ import {
   Users,
   UtensilsCrossed,
   Wallet,
+  X,
   XCircle,
   ArrowLeft,
   ChevronLeft,
@@ -30,6 +34,14 @@ import {
   ExternalLink,
   Plus,
 } from "lucide-react";
+import {
+  downloadFullJsonBackup,
+  downloadOrdersCsv,
+  downloadReservationsCsv,
+  fetchFullBackupSnapshot,
+  getLastBackupAt,
+  type FullBackupSnapshot,
+} from "@/services/backupService";
 import {
   buildCustomerOrderSmsHref,
   clearLocalCompletedOrders,
@@ -417,6 +429,12 @@ export function KitchenDashboard({
   const [pendingPayments, setPendingPayments] = useState<KitchenOrder[]>([]);
   const [paymentBusyId, setPaymentBusyId] = useState<string | null>(null);
   const [paymentBanner, setPaymentBanner] = useState<string>("");
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [backupError, setBackupError] = useState("");
+  const [backupNotice, setBackupNotice] = useState("");
+  const [backupSnapshot, setBackupSnapshot] = useState<FullBackupSnapshot | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastBackupAt());
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [backendCaps, setBackendCaps] = useState<LiveBackendCapabilities | null>(null);
@@ -764,6 +782,46 @@ export function KitchenDashboard({
     }
   };
 
+  const handleOpenBackupModal = async () => {
+    setBackupOpen(true);
+    setBackupError("");
+    setBackupNotice("");
+    setBackupLoading(true);
+    try {
+      const snap = await fetchFullBackupSnapshot(activePin);
+      setBackupSnapshot(snap);
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : "Could not fetch live database backup.",
+      );
+    } finally {
+      setBackupLoading(false);
+    }
+  };
+
+  const handleRunBackupDownload = async (kind: "orders_csv" | "reservations_csv" | "full_json") => {
+    setBackupError("");
+    setBackupLoading(true);
+    try {
+      const snap = backupSnapshot || (await fetchFullBackupSnapshot(activePin));
+      setBackupSnapshot(snap);
+      const filename =
+        kind === "orders_csv"
+          ? downloadOrdersCsv(snap.orders)
+          : kind === "reservations_csv"
+            ? downloadReservationsCsv(snap.reservations)
+            : downloadFullJsonBackup(snap);
+      setLastBackupAt(getLastBackupAt());
+      setBackupNotice(`Saved ${filename}`);
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : "Download failed. Please try again.",
+      );
+    } finally {
+      setBackupLoading(false);
+    }
+  };
+
   const handleConfirmPaymentReceived = async (order: KitchenOrder) => {
     setPaymentBusyId(order.id);
     try {
@@ -1037,6 +1095,16 @@ export function KitchenDashboard({
 
               <button
                 type="button"
+                onClick={() => void handleOpenBackupModal()}
+                aria-label="Backup & export sales CSV"
+                title="Backup & Export Sales CSV"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/10 text-[#DFB96F] transition hover:bg-[#DFB96F]/20"
+              >
+                <Download className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   const next = !soundEnabled;
                   setSoundEnabled(next);
@@ -1182,6 +1250,16 @@ export function KitchenDashboard({
                   <BellOff className="h-3.5 w-3.5" />
                 )}
                 <span>{soundEnabled ? "Chime ON" : "Muted"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleOpenBackupModal()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-3 py-1.5 text-xs font-semibold text-[#DFB96F] transition hover:bg-[#DFB96F]/22"
+                title="Download Excel/CSV daily sales & full database backup"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Backup</span>
               </button>
 
               <button
@@ -2662,6 +2740,189 @@ export function KitchenDashboard({
           <TableQrStudio />
         )}
       </main>
+
+      {/* 1-Click Backup & Daily Sales Export Modal */}
+      {backupOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="piyo-backup-title"
+          onClick={() => setBackupOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-3xl border border-[#DFB96F]/30 bg-[#0B170F] text-[#FAF6EC] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 bg-[#08130B] px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#DFB96F]/15 text-[#DFB96F] ring-1 ring-[#DFB96F]/35">
+                  <Database className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 id="piyo-backup-title" className="font-serif text-xl font-semibold">
+                    Backup &amp; Daily Sales Export
+                  </h2>
+                  <p className="text-[11px] text-[#9BB0A1]">
+                    {IS_SUPABASE_LIVE
+                      ? "Live Supabase Postgres snapshot · Save daily to PC or Google Drive"
+                      : "Local Preview snapshot"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBackupOpen(false)}
+                aria-label="Close backup modal"
+                className="rounded-full p-1.5 text-[#9BB0A1] transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              {/* Live Summary Strip */}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {[
+                  {
+                    label: "Paid Orders",
+                    value: backupSnapshot ? String(backupSnapshot.counts.paidOrders) : "—",
+                  },
+                  {
+                    label: "Paid Sales",
+                    value: backupSnapshot
+                      ? formatPeso(backupSnapshot.counts.paidRevenuePhp)
+                      : "—",
+                  },
+                  {
+                    label: "All Orders",
+                    value: backupSnapshot ? String(backupSnapshot.counts.orders) : "—",
+                  },
+                  {
+                    label: "Bookings",
+                    value: backupSnapshot
+                      ? String(backupSnapshot.counts.reservations)
+                      : "—",
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl border border-white/10 bg-[#061009] px-3 py-2.5 text-center"
+                  >
+                    <p className="text-[9.5px] font-bold uppercase tracking-wider text-[#8EA395]">
+                      {stat.label}
+                    </p>
+                    <p className="mt-0.5 font-serif text-lg font-bold text-[#DFB96F]">
+                      {stat.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {backupError && (
+                <p className="rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200">
+                  {backupError}
+                </p>
+              )}
+
+              {backupNotice && (
+                <p className="flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-200">
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span>{backupNotice}</span>
+                </p>
+              )}
+
+              {/* 3 1-Click Export Cards */}
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  disabled={backupLoading}
+                  onClick={() => void handleRunBackupDownload("orders_csv")}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#DFB96F]/35 bg-[#DFB96F]/10 px-4 py-3 text-left transition hover:bg-[#DFB96F]/20 disabled:opacity-50"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#DFB96F] text-[#08130B]">
+                      <FileSpreadsheet className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#FAF6EC]">
+                        Sales &amp; Orders (Excel / CSV)
+                      </p>
+                      <p className="text-[11px] text-[#B7C7BD]">
+                        Order #, items, payment method, verified Ref #, totals — opens straight in Excel
+                      </p>
+                    </div>
+                  </div>
+                  <Download className="h-4 w-4 shrink-0 text-[#DFB96F]" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={backupLoading}
+                  onClick={() => void handleRunBackupDownload("reservations_csv")}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/12 bg-[#061009] px-4 py-3 text-left transition hover:border-[#DFB96F]/45 disabled:opacity-50"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-[#DFB96F]">
+                      <Calendar className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#FAF6EC]">
+                        Table Reservations (Excel / CSV)
+                      </p>
+                      <p className="text-[11px] text-[#9BB0A1]">
+                        Booking codes, guest contacts, dates, party sizes &amp; assigned tables
+                      </p>
+                    </div>
+                  </div>
+                  <Download className="h-4 w-4 shrink-0 text-[#DFB96F]" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={backupLoading}
+                  onClick={() => void handleRunBackupDownload("full_json")}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-left transition hover:bg-emerald-500/20 disabled:opacity-50"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/20 text-emerald-300">
+                      <Database className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#FAF6EC]">
+                        Full Database Backup (JSON)
+                      </p>
+                      <p className="text-[11px] text-emerald-200/80">
+                        Complete snapshot of all Orders, Pending Payments, Bookings &amp; Payment Logs
+                      </p>
+                    </div>
+                  </div>
+                  <Download className="h-4 w-4 shrink-0 text-emerald-300" />
+                </button>
+              </div>
+
+              {/* Footer Status */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-[#8EA395]">
+                <span>
+                  {lastBackupAt
+                    ? `Last backup: ${new Date(lastBackupAt).toLocaleString("en-PH")}`
+                    : "Tip: Download once every evening at closing time"}
+                </span>
+                <button
+                  type="button"
+                  disabled={backupLoading}
+                  onClick={() => void handleOpenBackupModal()}
+                  className="inline-flex items-center gap-1 font-bold text-[#DFB96F] hover:underline disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${backupLoading ? "animate-spin" : ""}`} />
+                  <span>Refresh Stats</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
