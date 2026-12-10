@@ -80,8 +80,8 @@ const COLLAGE_TILES = [
 
 const REVIEW_DISH_LINKS = {
   averilla: 'bacolod-cansi',
-  'negros-heritage': 'bacolod-chicken-inasal',
-  'family-weekend': 'crispy-eggplant-sticks',
+  'foodpanda-highlights': 'bacolod-chicken-inasal',
+  'km64-venue': 'crispy-pata',
 };
 
 const NOTE_STYLES = [
@@ -231,7 +231,7 @@ export function HeritageAndReviews({
               >
                 Negros is known for many things,{' '}
                 <span className="italic font-medium text-[#DFB96F]">
-                  its food tells the story.
+                  but its food tells a much bigger story.
                 </span>
               </h2>
 
@@ -345,7 +345,7 @@ export function HeritageAndReviews({
             data-revealed={reviewsRevealed ? 'true' : 'false'}
           >
             <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#DFB96F]">
-              Verified Guest Notes · Tagaytay
+              Guest Notes &amp; Highlights · Tagaytay
             </p>
             <h2 className="reviews-title mt-2 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#FAF6EC] sm:text-4xl">
               Loved by{' '}

@@ -23,7 +23,7 @@ import {
   Tag,
   Smartphone,
   Wallet,
-  CreditCard,
+  Landmark,
   ShieldCheck,
   Navigation,
   Compass,
@@ -55,7 +55,7 @@ const PAYMENT_ICONS = {
   GCash: Smartphone,
   Maya: Wallet,
   QRPh: QrCode,
-  Card: CreditCard,
+  Bank: Landmark,
 };
 
 export function OrderTrayDrawer({
@@ -499,8 +499,8 @@ export function OrderTrayDrawer({
                   ? 'Tagaytay delivery & riders fulfilled by Foodpanda'
                   : isDineIn
                   ? 'Live Kitchen Console · Km. 64 Tagaytay'
-                  : IS_SUPABASE_LIVE
-                  ? 'Live PayMongo Checkout · Ready in 15–20 min at Km. 64'
+                  : canUsePaymongoInstant
+                  ? 'Instant Online Checkout · Ready in 15–20 min at Km. 64'
                   : 'Km. 64 Counter Pick-up · Ready in 15–20 min'}
               </p>
             </div>
@@ -760,9 +760,8 @@ export function OrderTrayDrawer({
                     Outside Foodpanda&apos;s delivery radius?
                   </p>
                   <p className="mt-0.5">
-                    Switch to <strong>Pick-up (Km. 64)</strong>, pay online via PayMongo, and book
-                    your own Lalamove or GrabExpress rider to pick up your freshly packed order at
-                    our Tagaytay counter.
+                    Switch to <strong>Pick-up (Km. 64)</strong>, pay online with your Reference #,
+                    and collect your freshly packed order directly at our Tagaytay counter.
                   </p>
                   <button
                     type="button"
@@ -1249,25 +1248,23 @@ export function OrderTrayDrawer({
                               <span className="font-mono text-xs font-extrabold text-[#0D1C11]">
                                 {activePayment.accountNumber}
                               </span>
-                              {activePayment.id !== 'Card' && (
-                                <button
-                                  type="button"
-                                  onClick={handleCopyAccount}
-                                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0D1C11] px-2.5 py-0.5 text-[10px] font-bold text-[#DFB96F] transition hover:bg-[#19301F]"
-                                >
-                                  {copiedAccount ? (
-                                    <>
-                                      <Check className="h-2.5 w-2.5 text-emerald-400" />
-                                      <span className="text-emerald-300">Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="h-2.5 w-2.5" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={handleCopyAccount}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0D1C11] px-2.5 py-0.5 text-[10px] font-bold text-[#DFB96F] transition hover:bg-[#19301F]"
+                              >
+                                {copiedAccount ? (
+                                  <>
+                                    <Check className="h-2.5 w-2.5 text-emerald-400" />
+                                    <span className="text-emerald-300">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-2.5 w-2.5" />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -1525,6 +1522,7 @@ export function OrderTrayDrawer({
                       address="Km. 64 Tagaytay–Nasugbu Hwy"
                       currency="₱"
                       taxRate={0}
+                      makerMark="PIYO"
                       autoPrint
                       embedded
                       orderNumber={liveOrder.orderNumber}

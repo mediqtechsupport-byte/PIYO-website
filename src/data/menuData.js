@@ -34,7 +34,7 @@ export const RESTAURANT_INFO = {
 };
 
 export const MENU_CATEGORIES = [
-  { id: 'bestsellers', label: 'Best Sellers', icon: 'Sparkles', subtitle: 'PIYO house favorites gliding on our signature tasting belt.' },
+  { id: 'bestsellers', label: 'Best Sellers', icon: 'Sparkles', subtitle: "PIYO's most-ordered Negros heritage & Tagaytay house favorites." },
   { id: 'soups', label: 'Soups', icon: 'Soup', subtitle: "Slow-simmered Ilonggo & Tagaytay broths for cool ridge weather." },
   { id: 'grill', label: 'Sinugba & Specials', icon: 'Flame', subtitle: 'Charcoal-grilled Bacolod sinugba, rice meals & house feast platters.' },
   { id: 'pasta-pizza', label: 'Pasta & Pizza', icon: 'Pizza', subtitle: 'Rich house pastas & 10-inch (8-slice) artisan pizzas.' },
@@ -1293,28 +1293,28 @@ export const TESTIMONIALS = [
   {
     id: 'averilla',
     author: 'J. Averilla',
-    source: 'Verified Facebook Guest Review',
+    source: 'Facebook Guest Review · PIYO Tagaytay',
     quote:
       'First try and we instantly loved this place. We sat on a small table and later on asked if we are allowed on the bigger table since it was a bit stuffed, surprised that it was fine with them even if table was like 6–8 seater. Food was super good specially the Kansi ❤️ We brought our parents on our second visit and they loved it too! The soup had free refills and worth the price too! Good serving for the price and good service too. Definitely one of our faves in Tagaytay!',
     ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
     highlightDish: 'Bacolod Cansi',
   },
   {
-    id: 'negros-heritage',
-    author: 'Tagaytay Food Adventurers',
-    source: 'Dining Community Highlight',
+    id: 'foodpanda-highlights',
+    author: 'Tagaytay Foodpanda Diners',
+    source: '4.7★ Platform Review Summary',
     quote:
-      'Authentic Negros food along the Tagaytay-Nasugbu Highway — having real batwan-soured Cansi, Bacolod Chicken Inasal, and Batchoy Overload with cozy indoor seating away from the grill smoke makes every weekend drive worthwhile.',
-    ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
-    highlightDish: 'Bacolod Chicken Inasal & KBL',
+      '“Namit Gid! The best kansi in Tagaytay” — diners consistently recommend the rich batwan-soured Cansi with bone marrow, smoky charcoal-grilled Bacolod Chicken Inasal (Paa), and hearty Batchoy Overload.',
+    ratings: { food: '4.7/5', service: '5/5', atmosphere: '5/5' },
+    highlightDish: 'Bacolod Chicken Inasal',
   },
   {
-    id: 'family-weekend',
-    author: 'Weekend Family Diners',
-    source: 'Local Platform Feedback',
+    id: 'km64-venue',
+    author: 'Km. 64 Dine-In Guests',
+    source: 'Tagaytay Local Dining Feedback',
     quote:
-      'Generous portions built for sharing, warm staff who welcome big family tables, and early Friday–Sunday breakfast hours starting at 7 AM. Crispy Eggplant Sticks and Mango Dragon Swirl were a surprise hit alongside the Bulalo!',
-    ratings: { food: '4.7/5', service: '5/5', atmosphere: '5/5' },
-    highlightDish: 'Crispy Eggplant Sticks & Bulalo',
+      'Guests highlight the clean, cozy indoor and al fresco dining space, a separated outdoor charcoal grill that keeps the dining hall smoke-free, spacious highway parking, and early Fri–Sun 7 AM openings.',
+    ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
+    highlightDish: 'Crispy Pata & Family Platters',
   },
 ];

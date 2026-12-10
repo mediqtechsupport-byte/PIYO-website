@@ -307,7 +307,7 @@ export function Navbar({
               ) : null}
             </button>
 
-            {/* Verdeo-Style Warm Gold Book a Table CTA (Desktop & Tablet) */}
+            {/* PIYO Warm Gold Book a Table CTA (Desktop & Tablet) */}
             <button
               type="button"
               onClick={() =>

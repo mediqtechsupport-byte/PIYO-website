@@ -21,23 +21,27 @@ if (typeof window !== "undefined") {
  */
 
 export type Dish = {
-  /** The thin first title line, e.g. "Char grill". */
+  /** The thin first title line, e.g. "Bacolod". */
   title: string
-  /** The heavy second title line, e.g. "Ribeye". */
+  /** The heavy second title line, e.g. "Cansi". */
   subtitle: string
-  /** Plate photo, ideally a top-down cut-out (transparent PNG/WebP), square. */
+  /** Plate photo, square stoneware overhead shot. */
   image: string
   alt?: string
-  /** Small line above the title. Defaults to "#n Most loved dish". */
+  /** Small line above the title. Defaults to "#n PIYO signature dish". */
   eyebrow?: string
   /** Two-line label under the thumbnail. Defaults to title + subtitle. */
   label?: string
-  rating: number
+  /** Signature rank badge (e.g. "#1"). */
+  rankLabel?: string
+  /** Real PIYO menu price label (e.g. "₱666"). */
+  priceLabel?: string
+  /** Short PIYO serving highlight (e.g. "Free Soup Refills"). */
+  servingNote?: string
   chef: string
-  /** Kitchen or restaurant, under the chef's name. */
+  /** Kitchen or station label under the chef/station title. */
   kitchen?: string
   description: string
-  likes: number
   ingredients?: string[]
   /** Badge and band colour: hex or rgb(), so the band can morph between dishes. */
   accent: string
@@ -224,12 +228,11 @@ const CSS =
   ".dsh-desc{font-size:12.5px;line-height:1.38;margin:0;min-height:52px}" +
   ".dsh-ing{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none;min-height:52px}" +
   ".dsh-ing li{font-size:11px;padding:4px 9px;border-radius:99px;background:rgba(13,28,17,.07);background:color-mix(in oklab,var(--color-foreground) 7%,transparent)}" +
-  ".dsh-react{display:flex;gap:12px;margin-top:20px}" +
-  ".dsh-like{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px 0 10px;border-radius:99px;font-size:10.5px;" +
-  "background:rgba(13,28,17,.06);background:color-mix(in oklab,var(--color-foreground) 6%,transparent);transition:background .25s}" +
-  ".dsh-meh{width:34px;height:34px;display:grid;place-items:center;border-radius:99px;background:rgba(13,28,17,.06);background:color-mix(in oklab,var(--color-foreground) 6%,transparent)}" +
-  ".dsh-react .dsh-ico{width:16px;height:16px}" +
-  ".dsh-react [aria-pressed=true] .dsh-ico{fill:currentColor}" +
+  ".dsh-react{display:flex;align-items:center;gap:8px;margin-top:18px}" +
+  ".dsh-like{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;font-size:11px;font-weight:700;" +
+  "background:#0D1C11;color:#DFB96F;transition:opacity .2s}" +
+  ".dsh-like:hover{opacity:.9}" +
+  ".dsh-note{font-size:10px;font-weight:600;color:var(--color-muted-foreground,#3f5244);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   ".dsh-strip{position:absolute;left:130px;top:362px;width:550px;height:122px;display:flex;align-items:center}" +
   ".dsh-arrow{width:36px;height:36px;display:grid;place-items:center;flex:none}" +
   ".dsh-arrow svg{width:12px;height:16px;fill:currentColor}" +
@@ -274,8 +277,6 @@ export function DishOrbitCarousel({
   const n = dishes.length
   const [index, setIndex] = useState(0)
   const [tab, setTab] = useState("overview")
-  const [liked, setLiked] = useState({} as Record<number, boolean>)
-  const [disliked, setDisliked] = useState({} as Record<number, boolean>)
   const [isCompact, setIsCompact] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 768 : false
   )
@@ -564,11 +565,6 @@ export function DishOrbitCarousel({
           <path ref={arcRef} style={{ opacity: 0.34 }} />
         </svg>
 
-        <div className="dsh-top">
-          <button type="button" className="dsh-btn" aria-label="Search">{Icon.search}</button>
-          <button type="button" className="dsh-btn" aria-label="Menu">{Icon.menu}</button>
-        </div>
-
         <div className="dsh-pager" role="tablist" aria-label="Choose a dish">
           {dishes.map((d, i) => (
             <button key={i} type="button" role="tab" className="dsh-btn dsh-dot" aria-selected={i === index}
@@ -599,8 +595,8 @@ export function DishOrbitCarousel({
         </div>
 
         <div className="dsh-acts">
-          <button type="button" className="dsh-btn" onClick={() => dish && onPlay?.(dish, index)}>{Icon.play}Play video</button>
-          <button type="button" className="dsh-btn" onClick={() => dish && onOrder?.(dish, index)}>{Icon.order}Order food</button>
+          <button type="button" className="dsh-btn" onClick={() => dish && onPlay?.(dish, index)}>{Icon.play}Kitchen story</button>
+          <button type="button" className="dsh-btn" onClick={() => dish && onOrder?.(dish, index)}>{Icon.order}Order dish</button>
         </div>
 
         <div className="dsh-card">
@@ -618,7 +614,7 @@ export function DishOrbitCarousel({
                   <div className="dsh-badge" style={{ background: d.accent }}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>
                   </div>
-                  <span className="dsh-num" aria-label={"Rated " + d.rating.toFixed(1) + " out of 5"}>{d.rating.toFixed(1)}</span>
+                  <span className="dsh-num" aria-label={"PIYO signature " + (d.rankLabel ?? "#" + (i + 1))}>{d.rankLabel ?? "#" + (i + 1)}</span>
                 </div>
                 <p className="dsh-chef">{d.chef}</p>
                 <p className="dsh-kit">{d.kitchen ?? "\u00a0"}</p>
@@ -628,14 +624,11 @@ export function DishOrbitCarousel({
                   <ul className="dsh-ing">{d.ingredients.map((x) => <li key={x}>{x}</li>)}</ul>
                 )}
                 <div className="dsh-react">
-                  <button type="button" className="dsh-btn dsh-like" aria-pressed={!!liked[i]} tabIndex={i === index ? 0 : -1}
-                    onClick={() => { setLiked((s) => ({ ...s, [i]: !s[i] })); setDisliked((s) => ({ ...s, [i]: false })) }}>
-                    {Icon.up}{d.likes + (liked[i] ? 1 : 0)} likes
+                  <button type="button" className="dsh-btn dsh-like" tabIndex={i === index ? 0 : -1}
+                    onClick={() => onOrder?.(d, i)}>
+                    {d.priceLabel ?? "Order"}
                   </button>
-                  <button type="button" className="dsh-btn dsh-meh" aria-pressed={!!disliked[i]} aria-label="Not for me" tabIndex={i === index ? 0 : -1}
-                    onClick={() => { setDisliked((s) => ({ ...s, [i]: !s[i] })); setLiked((s) => ({ ...s, [i]: false })) }}>
-                    {Icon.down}
-                  </button>
+                  {d.servingNote ? <span className="dsh-note">{d.servingNote}</span> : null}
                 </div>
               </div>
             ))}

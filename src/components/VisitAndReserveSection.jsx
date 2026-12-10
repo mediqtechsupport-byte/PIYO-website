@@ -719,7 +719,7 @@ export function VisitAndReserveSection({ openStatus }) {
                             setName(e.target.value);
                             if (formError) setFormError('');
                           }}
-                          placeholder="e.g. Alessandro Santos"
+                          placeholder="Enter your full name"
                           className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[44px] sm:px-4 sm:py-2.5 sm:text-sm"
                         />
                       </div>

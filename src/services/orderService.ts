@@ -15,7 +15,7 @@ export type OrderStatus =
   | "cancelled";
 
 export type OrderMode = "Pickup" | "Dine-In" | "Takeout";
-export type PaymentMethod = "GCash" | "Maya" | "QRPh" | "Card";
+export type PaymentMethod = "GCash" | "Maya" | "QRPh" | "Bank" | "Card";
 export type PaymentProvider = "paymongo" | "manual_ref" | "counter";
 export type PaymentStatus = "unpaid" | "pending" | "paid" | "failed" | "refunded";
 
@@ -157,14 +157,14 @@ export const ONLINE_PAYMENT_METHODS: OnlinePaymentConfig[] = [
     paymongoType: "qrph",
   },
   {
-    id: "Card",
-    label: "Card",
-    shortLabel: "Card",
-    subtitle: "Visa / Mastercard",
+    id: "Bank",
+    label: "Bank Transfer",
+    shortLabel: "Bank",
+    subtitle: "BDO · BPI InstaPay",
     accountName: "PIYO Grill & Restaurant",
-    accountNumber: "PayMongo / Approval #",
-    refExample: "e.g. AUTH-482910",
-    paymongoType: "card",
+    accountNumber: "0939 637 4163",
+    refExample: "e.g. INSTAPAY-482910",
+    paymongoType: "qrph",
   },
 ];
 
@@ -172,7 +172,7 @@ export function getPaymentMethodConfig(method?: string | null): OnlinePaymentCon
   const lower = (method || "").toLowerCase();
   if (lower === "paymaya" || lower === "maya") return ONLINE_PAYMENT_METHODS[1];
   if (lower === "qrph") return ONLINE_PAYMENT_METHODS[2];
-  if (lower === "card") return ONLINE_PAYMENT_METHODS[3];
+  if (lower === "bank" || lower === "card") return ONLINE_PAYMENT_METHODS[3];
   return (
     ONLINE_PAYMENT_METHODS.find((m) => m.id.toLowerCase() === lower) ||
     ONLINE_PAYMENT_METHODS[0]
@@ -180,10 +180,10 @@ export function getPaymentMethodConfig(method?: string | null): OnlinePaymentCon
 }
 
 export function getPaymentMethodLabel(method?: string | null): string {
-  if (!method) return "PayMongo";
+  if (!method) return "Online Transfer";
   const lower = method.toLowerCase();
   if (lower === "counter") return "Pay at Counter";
-  if (lower === "paymongo") return "PayMongo";
+  if (lower === "paymongo") return "Online Payment";
   return getPaymentMethodConfig(method).label;
 }
 
@@ -299,8 +299,8 @@ export const ORDER_STATUS_META: Record<
 > = {
   pending_payment: {
     label: "Awaiting Payment",
-    customerLabel: "Waiting for PayMongo Payment",
-    customerHint: "Complete payment on PayMongo to send your order to the kitchen",
+    customerLabel: "Waiting for Payment Confirmation",
+    customerHint: "Complete your transfer so our Km. 64 team can confirm and send your order to the kitchen",
     stepIndex: 0,
   },
   new: {

@@ -283,7 +283,7 @@ function printKitchenChit(order: KitchenOrder, paperMm: ReceiptPaperMm = 80) {
             ? `<div>Payment: <strong>${escapeHtml(getPaymentMethodLabel(order.paymentMethod))} — VERIFY REF #: ${escapeHtml(order.paymentRef)}</strong></div>`
             : `<div>Payment: <strong>${
                 order.paymentStatus === "pending"
-                  ? "Awaiting PayMongo"
+                  ? "Awaiting Payment"
                   : "Pay at Counter"
               }</strong></div>`
       }
@@ -655,14 +655,14 @@ export function KitchenDashboard({
     const d = String(tomorrow.getDate()).padStart(2, "0");
     await createReservation(
       {
-        guestName: "Alessandro Santos",
-        phone: "0917 834 5521",
-        email: "alessandro.santos@email.com",
+        guestName: "PIYO Sample Family Table",
+        phone: "0939 637 4163",
+        email: "piyoresto.tagaytay@gmail.com",
         visitDate: `${y}-${m}-${d}`,
         timeSlot: "Lunch (12:00 PM)",
         partySize: "6–8 Guests (Family Table)",
-        occasion: "Birthday / Celebration",
-        notes: "Window / veranda seat preferred · Pre-order 2 Bacolod Cansi",
+        occasion: "Family Dine-In",
+        notes: "Sample staff test · Window seat · Pre-order 2 Bacolod Cansi",
       },
       activePin,
     );
@@ -856,8 +856,8 @@ export function KitchenDashboard({
       {
         orderType: "Dine-In",
         tableNumber: "5",
-        customer: "Table #5 · Marco Villanueva",
-        phone: "0918 442 8821",
+        customer: "Table #5 · Sample Dine-In",
+        phone: "0939 637 4163",
         payAtCounter: true,
         scheduledFor: "Serve Immediately",
         notes: "Extra batwan broth & calamansi on the side",
@@ -889,8 +889,8 @@ export function KitchenDashboard({
     await createCheckoutOrder(
       {
         orderType: "Pickup",
-        customer: "Carla Mendoza",
-        phone: "0917 555 0194",
+        customer: "Sample Pick-up Guest",
+        phone: "0939 637 4163",
         paymentMethod: "GCash",
         paymentProvider: "manual_ref",
         paymentRef: `GC-${Math.floor(900000000000 + Math.random() * 99999999)}`,

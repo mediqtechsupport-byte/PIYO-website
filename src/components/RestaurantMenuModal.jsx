@@ -765,7 +765,7 @@ export function RestaurantMenuBoard({
             legend={[]}
             eyebrow="House Highlights · Best Sellers"
             heading="PIYO Favorites, From Hearth to Table."
-            caption="Hover or tap any plate to pause, flick to spin the belt, or select a dish to order or customize."
+            caption="Hover or tap any plate to inspect, swipe to browse PIYO favorites, or select a dish to order or customize."
             autoplay={false}
             speed={28}
             onAdd={handleConveyorAdd}
@@ -776,7 +776,7 @@ export function RestaurantMenuBoard({
               close: 'Close',
               previous: 'Previous bestseller',
               next: 'Next bestseller',
-              pause: 'Pause conveyor belt',
+              pause: 'Pause dish showcase',
             }}
             action={
               <button

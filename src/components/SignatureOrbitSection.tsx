@@ -62,14 +62,15 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     title: 'Bacolod',
     subtitle: 'Cansi',
     image: './images/orbit-cansi.jpg',
-    eyebrow: '#1 Most loved in Tagaytay · Free soup refills',
+    eyebrow: '#1 Negros Signature · Free soup refills',
     label: 'Bacolod Cansi',
-    rating: 4.9,
+    rankLabel: '#1',
+    priceLabel: '₱666',
+    servingNote: 'Free Soup Refills',
     chef: 'PIYO Kitchen',
     kitchen: 'Tagaytay–Nasugbu Hwy · Km. 64',
     description:
       'Slow-simmered beef shank and marrow soured naturally with batwan fruit, jackfruit, and lemongrass. Free soup refills!',
-    likes: 342,
     ingredients: [
       'Beef Shank',
       'Bone Marrow',
@@ -86,12 +87,13 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     image: './images/orbit-inasal.jpg',
     eyebrow: '#2 Charcoal sinugba signature',
     label: 'Chicken Inasal',
-    rating: 4.8,
+    rankLabel: '#2',
+    priceLabel: '₱366',
+    servingNote: 'Outdoor Charcoal',
     chef: 'Charcoal Grill',
     kitchen: 'Smoke-free indoor dining hall',
     description:
       'Marinated in calamansi, tanglad, and ginger, flame-grilled and basted with vibrant annatto oil on fresh banana leaf.',
-    likes: 289,
     ingredients: [
       'Chicken Leg Quarter',
       'Annatto Oil',
@@ -108,12 +110,13 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     image: './images/orbit-sizzling-bulalo.jpg',
     eyebrow: '#3 Cast-iron Tagaytay warmer',
     label: 'Sizzling Bulalo',
-    rating: 4.8,
+    rankLabel: '#3',
+    priceLabel: '₱953',
+    servingNote: 'Sharing Platter',
     chef: 'Steak Skillet',
     kitchen: 'Served piping hot at the table',
     description:
       'Fork-tender braised beef shank seared on a cast-iron skillet with rich cracked-pepper mushroom gravy and marrow.',
-    likes: 267,
     ingredients: [
       'Beef Shank',
       'Bone Marrow',
@@ -129,12 +132,13 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     image: './images/orbit-crispy-pata.jpg',
     eyebrow: '#4 Family sharing centerpiece',
     label: 'Crispy Pata',
-    rating: 4.9,
+    rankLabel: '#4',
+    priceLabel: '₱1,379',
+    servingNote: 'Good for 3–4',
     chef: 'Family Feast',
     kitchen: '6–8 Seater Family Tables',
     description:
       'Golden-crackling braised pork knuckle fried until the skin shatters cleanly, served with spiced soy-vinegar dip.',
-    likes: 254,
     ingredients: [
       'Whole Pork Knuckle',
       'Bay Leaves',
@@ -148,14 +152,15 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     title: 'Pork Adobo',
     subtitle: 'Pizza',
     image: './images/orbit-adobo-pizza.jpg',
-    eyebrow: '#5 Filipino fusion favorite · 10-inch',
+    eyebrow: '#5 Filipino classic meets 10" pizza',
     label: 'Adobo Pizza',
-    rating: 4.7,
+    rankLabel: '#5',
+    priceLabel: '₱677',
+    servingNote: '10" · 8 Slices',
     chef: 'Artisan Oven',
     kitchen: '8 Slices · Great for Sharing',
     description:
       'Where a Filipino classic meets crisp hand-stretched crust — tender garlic-soy pork adobo flakes and molten mozzarella.',
-    likes: 198,
     ingredients: [
       'Pork Adobo Flakes',
       'Mozzarella',
@@ -221,7 +226,7 @@ export function SignatureOrbitSection({
         className="piyo-orbit"
       />
 
-      {/* Kitchen Story Modal triggered by "Play video" / Spotlight preview */}
+      {/* Kitchen Story Modal triggered by "Kitchen story" button */}
       {activeStoryDish && activeStoryMeta && (
         <div
           className="piyo-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-[#08130B]/75 backdrop-blur-sm sm:items-center sm:p-4"

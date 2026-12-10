@@ -1,14 +1,8 @@
 /**
- * Receipt Printer. Designed & built by Aakash Mehra.
+ * PIYO Grill & Restaurant Thermal Receipt Printer.
  *
- * A thermal printer seen from above, its paper slot facing up the screen. Press the red PRINT
- * button and the feed motor whirs while a receipt rises smoothly out of the slot, header first.
- * The paper is one continuous strip: press PRINT mid-print and it stops where it is; press it again
- * (or after it finishes) and a whole new receipt prints on, joined to what's already out. Pull the
- * strip (up or sideways) and it tears off along a zigzag edge and flies away.
- *
- * Every size is a multiple of --u, so the whole thing scales with the viewport. Sounds are
- * synthesized with WebAudio, so there are no asset files.
+ * Interactive thermal order ticket printer for PIYO Tagaytay (Km. 64) Dine-In and Pick-up passes.
+ * Every size is a multiple of --u, so the whole ticket scales cleanly across mobile and desktop.
  */
 "use client";
 
@@ -68,10 +62,9 @@ export type ReceiptPrinterProps = {
 };
 
 const ITEMS: ReceiptItem[] = [
-  { name: "Cola", qty: 2, price: 100 },
-  { name: "Melon soda", qty: 1, price: 90 },
-  { name: "Peach", qty: 1, price: 120 },
-  { name: "Rice crackers", qty: 1, price: 180 },
+  { name: "Bacolod Cansi", qty: 1, price: 666 },
+  { name: "Bacolod Chicken Inasal", qty: 1, price: 366 },
+  { name: "Garlic Rice", qty: 2, price: 86 },
 ];
 
 /** One design unit. The stage is 440 x 930 units. */
@@ -91,11 +84,11 @@ type Receipt = {
 type Phase = "idle" | "printing" | "stopped";
 
 export function ReceiptPrinter({
-  store = "Fizz & Co.",
-  address = "12 Harbor Street, Lisbon",
+  store = "PIYO GRILL & RESTO",
+  address = "Km. 64 Tagaytay–Nasugbu Hwy",
   items = ITEMS,
-  currency = "¥",
-  taxRate = 0.1,
+  currency = "₱",
+  taxRate = 0,
   deliveryFee = 0,
   discountAmount = 0,
   promoCode,
@@ -107,8 +100,8 @@ export function ReceiptPrinter({
   orderType,
   customer,
   notes,
-  makerMark = "skyrmo",
-  footerNote = "THANK YOU",
+  makerMark = "PIYO",
+  footerNote = "SALAMAT PO · PIYO",
   autoPrint = false,
   embedded = false,
   unitFormula,
