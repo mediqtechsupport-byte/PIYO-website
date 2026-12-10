@@ -294,6 +294,8 @@ export function Navbar({
                           : 'Ready!'
                         : activeOrdersCount > 1
                         ? `${activeOrdersCount} Live`
+                        : activeOrderStatus === 'pending_payment'
+                        ? 'Verifying Pay'
                         : activeOrderStatus === 'preparing'
                         ? 'Cooking'
                         : activeOrderStatus === 'accepted'

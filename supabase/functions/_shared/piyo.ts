@@ -68,7 +68,7 @@ export function getCorsHeaders(request: Request): HeadersInit {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Authorization, apikey, X-Kitchen-Pin",
+      "Content-Type, Authorization, apikey, X-Kitchen-Pin, X-Payment-Webhook-Secret",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -112,6 +112,20 @@ export async function verifyKitchenPin(request: Request): Promise<boolean> {
   const expected = Deno.env.get("KITCHEN_PIN") || "";
   if (!expected) return false;
   const provided = request.headers.get("X-Kitchen-Pin") || "";
+
+  const enc = new TextEncoder();
+  const [aBuf, bBuf] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(provided)),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  return timingSafeEqualBytes(new Uint8Array(aBuf), new Uint8Array(bBuf));
+}
+
+export async function verifyPaymentWebhookSecret(request: Request): Promise<boolean> {
+  const expected = Deno.env.get("PAYMENT_WEBHOOK_SECRET")?.trim() || "";
+  if (!expected) return false;
+  const provided = request.headers.get("X-Payment-Webhook-Secret")?.trim() || "";
+  if (!provided) return false;
 
   const enc = new TextEncoder();
   const [aBuf, bBuf] = await Promise.all([

@@ -33,6 +33,7 @@ import {
 import {
   buildCustomerOrderSmsHref,
   clearLocalCompletedOrders,
+  confirmPaymentReceived,
   createCheckoutOrder,
   getLiveBackendCapabilities,
   getOrderGrandTotal,
@@ -41,9 +42,11 @@ import {
   getPaymentMethodLabel,
   IS_SUPABASE_LIVE,
   listOrders,
+  listPendingPayments,
   markOrderSmsNotified,
   normalizePhMobile,
   playKitchenBell,
+  rejectUnpaidOrder,
   sendAutoCustomerSms,
   subscribeToOrderUpdates,
   updateOrderStatus,
@@ -72,12 +75,13 @@ const SESSION_PIN_KEY = "piyo_kitchen_pin_v1";
 const STORAGE_PAPER_KEY = "piyo_receipt_paper_mm_v1";
 const DEFAULT_LOCAL_PIN = "2025";
 
-type KitchenTab = "orders" | "reservations" | "qr";
+type KitchenTab = "orders" | "payments" | "reservations" | "qr";
 
 function getKitchenTabFromHash(): KitchenTab {
   if (typeof window === "undefined") return "orders";
   const hash = window.location.hash.toLowerCase();
   if (hash.startsWith("#kitchen/qr")) return "qr";
+  if (hash.startsWith("#kitchen/payments")) return "payments";
   if (
     hash.startsWith("#kitchen/reservations") ||
     hash.startsWith("#kitchen/bookings")
@@ -369,9 +373,11 @@ export function KitchenDashboard({
       const nextHash =
         nextTab === "qr"
           ? "#kitchen/qr"
-          : nextTab === "reservations"
-            ? "#kitchen/reservations"
-            : "#kitchen/orders";
+          : nextTab === "payments"
+            ? "#kitchen/payments"
+            : nextTab === "reservations"
+              ? "#kitchen/reservations"
+              : "#kitchen/orders";
       if (window.location.hash.toLowerCase() !== nextHash) {
         window.history.pushState(
           null,
@@ -408,6 +414,9 @@ export function KitchenDashboard({
   }, []);
   const [filter, setFilter] = useState<"active" | OrderStatus>("active");
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [pendingPayments, setPendingPayments] = useState<KitchenOrder[]>([]);
+  const [paymentBusyId, setPaymentBusyId] = useState<string | null>(null);
+  const [paymentBanner, setPaymentBanner] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [backendCaps, setBackendCaps] = useState<LiveBackendCapabilities | null>(null);
@@ -481,10 +490,20 @@ export function KitchenDashboard({
     async (pinToUse: string) => {
       try {
         setLoading(true);
-        const list = await listOrders(pinToUse);
-        setOrders(list);
+        const [list, heldPayments] = await Promise.all([
+          listOrders(pinToUse),
+          listPendingPayments(pinToUse),
+        ]);
+        // Defense-in-depth: Cashier & Kitchen queue ONLY admits Dine-In OR PAID Pick-up orders
+        const paidOrDineIn = list.filter(
+          (o) =>
+            o.status !== "pending_payment" &&
+            (o.orderType === "Dine-In" || o.paymentStatus === "paid"),
+        );
+        setOrders(paidOrDineIn);
+        setPendingPayments(heldPayments);
 
-        const incomingNew = list.filter((o) => o.status === "new");
+        const incomingNew = paidOrDineIn.filter((o) => o.status === "new");
         if (!initializedRef.current) {
           knownNewIdsRef.current = new Set(incomingNew.map((o) => o.id));
           initializedRef.current = true;
@@ -745,43 +764,71 @@ export function KitchenDashboard({
     }
   };
 
-  const handleSendSampleOrder = async () => {
-    const useDineIn = orders.length % 2 === 1;
-    if (useDineIn) {
-      await createCheckoutOrder({
-        orderType: "Dine-In",
-        tableNumber: "5",
-        customer: "Table #5 · Marco Villanueva",
-        phone: "0918 442 8821",
-        payAtCounter: true,
-        scheduledFor: "Serve Immediately",
-        notes: "Extra batwan broth & calamansi on the side",
-        items: [
-          { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
-          { name: "Bacolod Chicken Inasal", qty: 2, price: 366, meta: "Paa · Garlic Rice" },
-        ],
-        subtotal: 1398,
-        total: 1398,
-      });
-    } else {
-      await createCheckoutOrder({
-        orderType: "Pickup",
-        customer: "Carla Mendoza",
-        phone: "0917 555 0194",
-        paymentMethod: "GCash",
-        paymentProvider: "manual_ref",
-        paymentRef: "GC-901482375123",
-        payAtCounter: false,
-        scheduledFor: "ASAP (15–20 min)",
-        notes: "Pack sinamak & chili oil separately for Tagaytay ride home",
-        items: [
-          { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
-          { name: "Grilled Liempo", qty: 1, price: 420, meta: "Sweet Soy Glaze · Garlic Rice" },
-        ],
-        subtotal: 1086,
-        total: 1086,
-      });
+  const handleConfirmPaymentReceived = async (order: KitchenOrder) => {
+    setPaymentBusyId(order.id);
+    try {
+      await confirmPaymentReceived(order.id, activePin);
+      setPaymentBanner(
+        `Payment confirmed for Order #${String(order.orderNumber).padStart(4, "0")} — released to Cashier & Kitchen Dashboard!`,
+      );
+      window.setTimeout(() => setPaymentBanner(""), 5000);
+      await fetchOrders(activePin);
+    } finally {
+      setPaymentBusyId(null);
     }
+  };
+
+  const handleRejectUnpaidOrder = async (order: KitchenOrder) => {
+    setPaymentBusyId(order.id);
+    try {
+      await rejectUnpaidOrder(order.id, activePin);
+      setPaymentBanner(
+        `Order #${String(order.orderNumber).padStart(4, "0")} rejected (unpaid) — kept out of Cashier & Kitchen queue.`,
+      );
+      window.setTimeout(() => setPaymentBanner(""), 5000);
+      await fetchOrders(activePin);
+    } finally {
+      setPaymentBusyId(null);
+    }
+  };
+
+  const handleSendSampleOrder = async () => {
+    await createCheckoutOrder({
+      orderType: "Dine-In",
+      tableNumber: "5",
+      customer: "Table #5 · Marco Villanueva",
+      phone: "0918 442 8821",
+      payAtCounter: true,
+      scheduledFor: "Serve Immediately",
+      notes: "Extra batwan broth & calamansi on the side",
+      items: [
+        { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
+        { name: "Bacolod Chicken Inasal", qty: 2, price: 366, meta: "Paa · Garlic Rice" },
+      ],
+      subtotal: 1398,
+      total: 1398,
+    });
+    await fetchOrders(activePin);
+  };
+
+  const handleSendHeldSamplePickup = async () => {
+    await createCheckoutOrder({
+      orderType: "Pickup",
+      customer: "Carla Mendoza",
+      phone: "0917 555 0194",
+      paymentMethod: "GCash",
+      paymentProvider: "manual_ref",
+      paymentRef: `GC-${Math.floor(900000000000 + Math.random() * 99999999)}`,
+      payAtCounter: false,
+      scheduledFor: "ASAP (15–20 min)",
+      notes: "Pack sinamak & chili oil separately for Tagaytay ride home",
+      items: [
+        { name: "Bacolod Cansi", qty: 1, price: 666, meta: "Classic Sharing Bowl" },
+        { name: "Grilled Liempo", qty: 1, price: 420, meta: "Sweet Soy Glaze · Garlic Rice" },
+      ],
+      subtotal: 1086,
+      total: 1086,
+    });
     await fetchOrders(activePin);
   };
 
@@ -1035,6 +1082,24 @@ export function KitchenDashboard({
                 </button>
                 <button
                   type="button"
+                  onClick={() => navigateTab("payments")}
+                  aria-current={tab === "payments" ? "page" : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    tab === "payments"
+                      ? "bg-[#DFB96F] text-[#08130B]"
+                      : "text-[#B7C7BD] hover:text-white"
+                  }`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Payments</span>
+                  {pendingPayments.length > 0 && (
+                    <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-[#08130B]">
+                      {pendingPayments.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={() => navigateTab("reservations")}
                   aria-current={tab === "reservations" ? "page" : undefined}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
@@ -1130,8 +1195,8 @@ export function KitchenDashboard({
             </div>
           </div>
 
-          {/* Mobile Row 2: Full-Width Labeled Navigation Bar (Orders | Bookings | QR) */}
-          <div className="mt-2 grid grid-cols-3 rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden">
+          {/* Mobile Row 2: Full-Width Labeled Navigation Bar (Orders | Pay | Bookings | QR) */}
+          <div className="mt-2 grid grid-cols-4 rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden">
             <button
               type="button"
               onClick={() => navigateTab("orders")}
@@ -1155,6 +1220,24 @@ export function KitchenDashboard({
                   }`}
                 >
                   {counts.new > 0 ? counts.new : counts.active}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTab("payments")}
+              aria-current={tab === "payments" ? "page" : undefined}
+              className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold transition ${
+                tab === "payments"
+                  ? "bg-[#DFB96F] text-[#08130B]"
+                  : "text-[#B7C7BD] hover:text-white"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>Pay</span>
+              {pendingPayments.length > 0 && (
+                <span className="rounded-full bg-amber-500 px-1 py-0.2 text-[9.5px] font-extrabold tabular-nums text-[#08130B]">
+                  {pendingPayments.length}
                 </span>
               )}
             </button>
@@ -1393,9 +1476,17 @@ export function KitchenDashboard({
                   Kitchen Queue is Clear
                 </h2>
                 <p className="mt-1.5 max-w-md text-sm text-[#9BB0A1]">
-                  Keep this console open at the counter. When a customer places a
-                  Dine-In Table QR order or a PayMongo-verified Pick-up order, it
-                  chimes and appears here instantly.
+                  Only <strong className="text-[#FAF6EC]">paid Pick-up orders</strong> and{" "}
+                  <strong className="text-[#FAF6EC]">Dine-In Table QR tickets</strong> enter this
+                  Cashier &amp; Kitchen queue. Unpaid Pick-up orders stay held in the{" "}
+                  <button
+                    type="button"
+                    onClick={() => navigateTab("payments")}
+                    className="font-bold text-[#DFB96F] underline underline-offset-2"
+                  >
+                    Payments ({pendingPayments.length})
+                  </button>{" "}
+                  gate until payment is received.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   <button
@@ -1844,6 +1935,235 @@ export function KitchenDashboard({
                           >
                             <Printer className="h-3.5 w-3.5" />
                             <span>Print ({paperMm}mm)</span>
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : tab === "payments" ? (
+          <div className="space-y-4 sm:space-y-5">
+            {/* Payment-First Verification Gate Header */}
+            <div className="flex flex-col gap-3 rounded-3xl border border-amber-400/30 bg-[#0D1C11] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-300 ring-1 ring-amber-400/35">
+                    <ShieldCheck className="h-3 w-3" />
+                    <span>Payment-First Gate</span>
+                  </span>
+                  <span className="rounded-full bg-white/8 px-2.5 py-0.5 text-[10px] font-bold text-[#B7C7BD]">
+                    {pendingPayments.length} Held
+                  </span>
+                </div>
+                <h2 className="font-serif text-xl font-semibold text-[#FAF6EC] sm:text-2xl">
+                  Pending Payment Verification
+                </h2>
+                <p className="max-w-2xl text-xs leading-relaxed text-[#9BB0A1]">
+                  Pick-up orders are strictly <strong className="text-[#FAF6EC]">Payment First</strong> and{" "}
+                  <strong className="text-amber-300">never appear in the Cashier &amp; Kitchen Dashboard</strong>{" "}
+                  until payment is received &amp; processed (automatically via PayMongo / backend webhook,
+                  or after you verify the Reference # arrived in PIYO&apos;s account below).
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void fetchOrders(activePin)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#061009] px-3.5 py-2 text-xs font-semibold text-[#FAF6EC] transition hover:bg-[#152517]"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSendHeldSamplePickup()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/40 bg-[#DFB96F]/10 px-3.5 py-2 text-xs font-bold text-[#DFB96F] transition hover:bg-[#DFB96F]/20"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Test Held Pick-up</span>
+                </button>
+              </div>
+            </div>
+
+            {paymentBanner && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-950/90 px-4 py-3 text-xs font-semibold text-emerald-100">
+                <span>{paymentBanner}</span>
+                <button
+                  type="button"
+                  onClick={() => navigateTab("orders")}
+                  className="rounded-full bg-[#DFB96F] px-3 py-1 text-[11px] font-extrabold text-[#08130B]"
+                >
+                  Open Cashier Queue →
+                </button>
+              </div>
+            )}
+
+            {pendingPayments.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#DFB96F]/25 bg-[#0D1C11]/60 px-6 py-16 text-center">
+                <div className="mb-3 grid h-14 w-14 place-items-center rounded-full bg-emerald-500/15 text-emerald-300">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <h3 className="font-serif text-2xl font-semibold text-[#FAF6EC]">
+                  No Pending Pick-up Payments
+                </h3>
+                <p className="mt-1.5 max-w-md text-sm text-[#9BB0A1]">
+                  All confirmed payments have been released to the Cashier &amp; Kitchen Dashboard.
+                  Any new Pick-up order will wait here first until payment is received.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {pendingPayments.map((order) => {
+                  const isBusy = paymentBusyId === order.id;
+                  const grandTotal = getOrderGrandTotal(order);
+                  const payLabel = getPaymentMethodLabel(order.paymentMethod);
+
+                  return (
+                    <article
+                      key={order.id}
+                      className="flex flex-col overflow-hidden rounded-3xl bg-[#FAF6EC] text-[#1D231E] shadow-xl ring-2 ring-amber-400/75"
+                    >
+                      {/* Top Strip */}
+                      <div className="flex items-center justify-between bg-[#1C1408] px-4 py-3 text-[#FAF6EC]">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-lg font-extrabold tracking-tight text-[#DFB96F]">
+                              #{String(order.orderNumber).padStart(4, "0")}
+                            </span>
+                            <span className="rounded-full bg-white/12 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FAF6EC]">
+                              {order.orderType}
+                            </span>
+                            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-amber-200 ring-1 ring-amber-300/45">
+                              Held · Unpaid
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs font-semibold text-[#E5D7BF]">
+                            {order.customer || "Online Guest"}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#1C1408]">
+                            Not in Kitchen
+                          </span>
+                          <p className="mt-1 flex items-center justify-end gap-1 text-[11px] font-semibold text-[#C8B89E]">
+                            <Clock className="h-3 w-3" />
+                            <span>{formatElapsed(order.createdAt, nowMs)}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Payment Reference Box */}
+                      <div className="space-y-2 border-b border-amber-900/15 bg-amber-50 px-4 py-3">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          {order.phone && (
+                            <a
+                              href={`tel:${order.phone.replace(/\s+/g, "")}`}
+                              className="inline-flex items-center gap-1 font-bold text-[#0D1C11] underline decoration-[#C29645] underline-offset-2"
+                            >
+                              <Phone className="h-3 w-3 text-[#8A5316]" />
+                              <span>{order.phone}</span>
+                            </a>
+                          )}
+                          {order.scheduledFor && (
+                            <span className="rounded-full bg-[#0D1C11]/10 px-2 py-0.5 text-[10px] font-bold text-[#0D1C11]">
+                              {order.scheduledFor}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-700/35 bg-white px-3 py-2.5">
+                          <div className="min-w-0">
+                            <p className="text-[9.5px] font-extrabold uppercase tracking-wider text-amber-900">
+                              Verify {payLabel} Payment Received ({formatPeso(grandTotal)})
+                            </p>
+                            <p className="mt-0.5 truncate font-mono text-sm font-extrabold tracking-wide text-[#08130B]">
+                              {order.paymentRef || "Awaiting PayMongo Callback"}
+                            </p>
+                          </div>
+                          {order.paymentRef && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopyOrderRef(order.id, order.paymentRef!)
+                              }
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#0D1C11]/20 bg-[#FAF6EC] px-2.5 py-1 text-[10.5px] font-bold text-[#0D1C11] transition hover:bg-[#E5EDE7]"
+                            >
+                              {copiedOrderRefId === order.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-700" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Items */}
+                      <div className="flex-1 space-y-2 p-4">
+                        <ul className="divide-y divide-[#0D1C11]/10">
+                          {order.items.map((it, idx) => (
+                            <li
+                              key={`${it.name}-${idx}`}
+                              className="flex items-start justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
+                            >
+                              <div className="flex items-start gap-2">
+                                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-[#0D1C11] px-1 font-mono text-[11px] font-bold text-[#DFB96F]">
+                                  {it.qty}×
+                                </span>
+                                <span className="text-xs font-bold text-[#08130B]">
+                                  {it.name}
+                                </span>
+                              </div>
+                              <span className="shrink-0 font-mono text-xs font-bold text-[#0D1C11]">
+                                {formatPeso(it.qty * it.price)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        {order.notes && (
+                          <div className="rounded-xl border border-amber-700/20 bg-amber-100/70 px-3 py-1.5 text-[11px] text-amber-950">
+                            <strong>Note:</strong> {order.notes}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Release or Reject Action Bar */}
+                      <div className="space-y-2.5 border-t border-[#0D1C11]/12 bg-[#F2EADA] px-4 py-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B5E50]">
+                            Expected Amount
+                          </span>
+                          <span className="font-serif text-xl font-bold text-[#08130B]">
+                            {formatPeso(grandTotal)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleConfirmPaymentReceived(order)}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
+                          >
+                            <ShieldCheck className="h-4 w-4 shrink-0" />
+                            <span>Payment Received → Send to Cashier</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleRejectUnpaidOrder(order)}
+                            className="inline-flex items-center justify-center rounded-full border border-red-700/25 bg-white px-3 py-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                            title="Reject unpaid / invalid reference"
+                          >
+                            <XCircle className="h-4 w-4" />
                           </button>
                         </div>
                       </div>

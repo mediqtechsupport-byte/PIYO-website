@@ -187,7 +187,9 @@ Deno.serve(async (request: Request) => {
           ? String(body.paymentMethod).toLowerCase()
           : "gcash",
         payment_ref: cleanedPaymentRef,
-        status: "new",
+        // STRICT PAYMENT-FIRST GATE:
+        // Held in `pending_payment` — NEVER enters Cashier/Kitchen Dashboard until payment is confirmed received!
+        status: "pending_payment",
         notes,
       })
       .select("*")
@@ -199,6 +201,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const order = mapOrderRow(row);
+    // Notify payment verification listeners (NOT Kitchen active queue)
     await broadcastRealtimeEvent("order-updated", {
       orderId: order.id,
       orderNumber: order.orderNumber,

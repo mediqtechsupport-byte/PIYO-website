@@ -378,8 +378,8 @@ export function getOrderGrandTotal(
 export function getOrderSteps(orderType?: OrderMode) {
   const isDineIn = orderType === "Dine-In";
   return [
-    { key: "new", label: isDineIn ? "Sent" : "Paid" },
-    { key: "accepted", label: "Confirmed" },
+    { key: "pending_payment", label: isDineIn ? "Sent" : "Payment" },
+    { key: "accepted", label: isDineIn ? "Confirmed" : "Cashier" },
     { key: "preparing", label: "Cooking" },
     { key: "ready", label: isDineIn ? "Serving" : "Ready" },
   ];
@@ -400,28 +400,24 @@ export function getOrderStatusDisplay(order?: KitchenOrder | null) {
       stepIndex: 3,
     };
   }
-  if (
-    status === "new" &&
-    order?.paymentProvider === "manual_ref" &&
-    order?.paymentStatus !== "paid"
-  ) {
+  if (status === "pending_payment") {
     return {
-      label: "Verify Ref #",
-      customerLabel: "Verifying Payment Reference #",
+      label: "Payment Pending",
+      customerLabel: "Waiting for Payment Confirmation",
       customerHint: order?.paymentRef
-        ? `Ref #${order.paymentRef} submitted — our Km. 64 cashier is confirming your transfer`
-        : "Our Km. 64 cashier is confirming your payment reference now",
+        ? `Ref #${order.paymentRef} submitted — held until payment is received before sending to our Cashier & Kitchen`
+        : "Complete payment first — Pick-up orders enter our Cashier & Kitchen queue only after payment is received",
       stepIndex: 0,
     };
   }
   if (status === "new" && order?.paymentStatus === "paid") {
     return {
       label: "Paid · Incoming",
-      customerLabel: "Payment Verified · Sent to Kitchen",
+      customerLabel: "Payment Received · Sent to Cashier",
       customerHint: order?.paymentRef
-        ? `Payment verified (Ref #${order.paymentRef}) — our Km. 64 counter is queuing your ticket`
-        : "Payment verified — our Km. 64 counter is queuing your ticket now",
-      stepIndex: 0,
+        ? `Payment confirmed (Ref #${order.paymentRef}) — now queued on our Km. 64 Cashier & Kitchen board`
+        : "Payment confirmed — now queued on our Km. 64 Cashier & Kitchen board",
+      stepIndex: 1,
     };
   }
   return base;
@@ -709,6 +705,8 @@ export async function createCheckoutOrder(
   }
 
   // Local preview mode (before Supabase + PayMongo env vars are added)
+  // STRICT PAYMENT-FIRST GATE: Pick-up & online-paid orders ALWAYS start in `pending_payment`
+  // and NEVER enter the Cashier/Kitchen Dashboard until payment is confirmed received!
   const now = new Date().toISOString();
   const orderNumber = nextLocalOrderNumber();
   const discountAmount = payload.discountAmount ?? 0;
@@ -739,18 +737,12 @@ export async function createCheckoutOrder(
       : isManualRef
         ? "manual_ref"
         : "paymongo",
-    paymentStatus: isCounter
-      ? "unpaid"
-      : isManualRef
-        ? "pending"
-        : "paid",
+    paymentStatus: isCounter ? "unpaid" : "pending",
     paymentMethod: isCounter ? "counter" : payload.paymentMethod || "GCash",
-    paymentRef: isCounter
-      ? undefined
-      : cleanedRef || `PM-${orderNumber}`,
-    paidAt: isCounter || isManualRef ? undefined : now,
+    paymentRef: isCounter ? undefined : cleanedRef || `PM-${orderNumber}`,
+    paidAt: undefined,
     notes: payload.notes?.trim() || "",
-    status: "new",
+    status: isCounter ? "new" : "pending_payment",
     createdAt: now,
     updatedAt: now,
   };
@@ -761,6 +753,10 @@ export async function createCheckoutOrder(
   return { order, isLivePaymongo: false };
 }
 
+/**
+ * Lists Cashier & Kitchen Dashboard orders.
+ * STRICT PAYMENT-FIRST GATE: Pick-up / Takeout orders ONLY appear once `paymentStatus === 'paid'`.
+ */
 export async function listOrders(pin?: string): Promise<KitchenOrder[]> {
   if (IS_SUPABASE_LIVE) {
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/orders`, {
@@ -769,10 +765,119 @@ export async function listOrders(pin?: string): Promise<KitchenOrder[]> {
     if (res.status === 401) throw new Error("INVALID_PIN");
     if (!res.ok) throw new Error(`Kitchen API error (${res.status})`);
     const data = (await res.json()) as { orders: KitchenOrder[] };
+    return (data.orders || []).filter(
+      (o) =>
+        o.status !== "pending_payment" &&
+        (o.orderType === "Dine-In" || o.paymentStatus === "paid"),
+    );
+  }
+
+  return readLocalOrders().filter(
+    (o) =>
+      o.status !== "pending_payment" &&
+      (o.orderType === "Dine-In" || o.paymentStatus === "paid"),
+  );
+}
+
+/**
+ * Lists held Pick-up / online orders awaiting payment receipt confirmation.
+ * These are strictly kept OUT of the Cashier & Kitchen Dashboard until confirmed received!
+ */
+export async function listPendingPayments(pin?: string): Promise<KitchenOrder[]> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/kitchen-api/payments/pending`, {
+      headers: supabaseFunctionHeaders(pin),
+    });
+    if (res.status === 401) throw new Error("INVALID_PIN");
+    if (!res.ok) throw new Error(`Payments API error (${res.status})`);
+    const data = (await res.json()) as { orders: KitchenOrder[] };
     return data.orders || [];
   }
 
-  return readLocalOrders();
+  return readLocalOrders().filter((o) => o.status === "pending_payment");
+}
+
+/**
+ * Confirms payment was actually received & processed, releasing a held Pick-up order
+ * into the Cashier & Kitchen Dashboard (`paymentStatus = 'paid'`, `status = 'new'`).
+ */
+export async function confirmPaymentReceived(
+  id: string,
+  pin?: string,
+  verifiedRef?: string,
+): Promise<KitchenOrder | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/orders/${encodeURIComponent(id)}/confirm-payment`,
+      {
+        method: "POST",
+        headers: supabaseFunctionHeaders(pin),
+        body: JSON.stringify(verifiedRef ? { paymentRef: verifiedRef } : {}),
+      },
+    );
+    if (res.status === 401) throw new Error("INVALID_PIN");
+    if (!res.ok) throw new Error(`Payment confirm error (${res.status})`);
+    const data = (await res.json()) as { order: KitchenOrder };
+    return data.order || null;
+  }
+
+  const now = new Date().toISOString();
+  const orders = readLocalOrders();
+  let updated: KitchenOrder | null = null;
+  const next = orders.map((o) => {
+    if (o.id !== id) return o;
+    updated = {
+      ...o,
+      paymentStatus: "paid",
+      paymentRef: verifiedRef?.trim() ? verifiedRef.trim().toUpperCase() : o.paymentRef,
+      paidAt: o.paidAt || now,
+      status: o.status === "pending_payment" ? "new" : o.status,
+      updatedAt: now,
+    };
+    return updated;
+  });
+  writeLocalOrders(next);
+  notifyTabs("orders-updated", id);
+  return updated;
+}
+
+/**
+ * Rejects an unpaid / invalid Pick-up order so it never enters the Cashier & Kitchen Dashboard.
+ */
+export async function rejectUnpaidOrder(
+  id: string,
+  pin?: string,
+): Promise<KitchenOrder | null> {
+  if (IS_SUPABASE_LIVE) {
+    const res = await fetch(
+      `${SUPABASE_FUNCTIONS_URL}/kitchen-api/orders/${encodeURIComponent(id)}/reject-payment`,
+      {
+        method: "POST",
+        headers: supabaseFunctionHeaders(pin),
+      },
+    );
+    if (res.status === 401) throw new Error("INVALID_PIN");
+    if (!res.ok) throw new Error(`Payment reject error (${res.status})`);
+    const data = (await res.json()) as { order: KitchenOrder };
+    return data.order || null;
+  }
+
+  const now = new Date().toISOString();
+  const orders = readLocalOrders();
+  let updated: KitchenOrder | null = null;
+  const next = orders.map((o) => {
+    if (o.id !== id) return o;
+    updated = {
+      ...o,
+      paymentStatus: "failed",
+      status: "cancelled",
+      updatedAt: now,
+    };
+    return updated;
+  });
+  writeLocalOrders(next);
+  notifyTabs("orders-updated", id);
+  return updated;
 }
 
 export async function getOrderById(
@@ -823,6 +928,18 @@ export async function updateOrderStatus(
   let updated: KitchenOrder | null = null;
   const next = orders.map((o) => {
     if (o.id !== id) return o;
+    const willBePaid =
+      extra?.paymentStatus === "paid" || o.paymentStatus === "paid";
+    if (
+      o.orderType !== "Dine-In" &&
+      !willBePaid &&
+      status !== "pending_payment" &&
+      status !== "cancelled"
+    ) {
+      throw new Error(
+        "Pick-up order payment must be received & verified before entering the Cashier/Kitchen queue.",
+      );
+    }
     updated = {
       ...o,
       status,

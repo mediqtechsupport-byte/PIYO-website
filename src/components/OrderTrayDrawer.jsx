@@ -534,6 +534,7 @@ export function OrderTrayDrawer({
                 const isReady = ord.status === 'ready';
                 const isCompleted = ord.status === 'completed';
                 const isCancelled = ord.status === 'cancelled';
+                const isPendingPay = ord.status === 'pending_payment';
                 const isPaid = ord.paymentStatus === 'paid';
                 const payLabel = getPaymentMethodLabel(ord.paymentMethod);
 
@@ -545,6 +546,8 @@ export function OrderTrayDrawer({
                         ? 'border-emerald-600/45 bg-[#08190E] text-[#FAF6EC]'
                         : isCancelled
                         ? 'border-red-700/35 bg-[#241111] text-[#FAF6EC]'
+                        : isPendingPay
+                        ? 'border-amber-400/50 bg-[#1B150A] text-[#FAF6EC]'
                         : 'border-[#DFB96F]/40 bg-[#0D1C11] text-[#FAF6EC]'
                     }`}
                   >
@@ -564,8 +567,8 @@ export function OrderTrayDrawer({
                           >
                             {isPaid
                               ? `Paid · ${payLabel}`
-                              : ord.paymentProvider === 'manual_ref' || ord.paymentRef
-                              ? `Verify Ref · ${payLabel}`
+                              : isPendingPay
+                              ? `Payment Pending · ${payLabel}`
                               : payLabel}
                           </span>
                         </div>
@@ -575,6 +578,11 @@ export function OrderTrayDrawer({
                         <p className="mt-0.5 text-[11px] text-[#B7C7BD]">
                           {statusInfo.customerHint}
                         </p>
+                        {isPendingPay && (
+                          <p className="mt-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] font-semibold text-amber-200">
+                            Held until payment is received — moves straight to Cashier &amp; Kitchen once confirmed.
+                          </p>
+                        )}
                         {ord.paymentRef && (
                           <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/30 bg-[#DFB96F]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#DFB96F]">
                             <span>Ref #: {ord.paymentRef}</span>
@@ -1244,9 +1252,9 @@ export function OrderTrayDrawer({
                         </div>
 
                         <p className="text-[11px] leading-snug text-[#46574A]">
-                          Scan the QR or send exact total via{' '}
-                          <strong>{activePayment.label}</strong>, then enter your Ref # below for
-                          verification.
+                          <strong>Payment First:</strong> Scan the QR or send exact total via{' '}
+                          <strong>{activePayment.label}</strong>, then enter your Ref # below. Your
+                          order enters our Cashier &amp; Kitchen queue only once payment is received.
                         </p>
 
                         <div>
@@ -1404,8 +1412,8 @@ export function OrderTrayDrawer({
                           >
                             {isPaid
                               ? `Paid · ${payLabel}`
-                              : liveOrder.paymentProvider === 'manual_ref' || liveOrder.paymentRef
-                              ? `Verify Ref · ${payLabel}`
+                              : liveOrder.status === 'pending_payment'
+                              ? `Payment Pending · ${payLabel}`
                               : payLabel}
                           </span>
                         </div>
@@ -1415,6 +1423,11 @@ export function OrderTrayDrawer({
                         <p className="mt-0.5 text-[11px] text-[#9BB0A1]">
                           {statusInfo.customerHint}
                         </p>
+                        {liveOrder.status === 'pending_payment' && (
+                          <p className="mt-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
+                            Not yet sent to Cashier/Kitchen — releases automatically once payment is confirmed received.
+                          </p>
+                        )}
                       </div>
                       <button
                         type="button"

@@ -12,6 +12,7 @@ import {
   VALID_ORDER_STATUSES,
   VALID_RESERVATION_STATUSES,
   verifyKitchenPin,
+  verifyPaymentWebhookSecret,
   type OrderStatus,
   type ReservationStatus,
 } from "../_shared/piyo.ts";
@@ -164,7 +165,8 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ order: mapOrderRow(synced) }, 200, request);
   }
 
-  // 3. GET /orders — Staff Kitchen Console queue (PIN protected)
+  // 3. GET /orders — Cashier & Kitchen Console queue (PIN protected)
+  // STRICT PAYMENT-FIRST GATE: Pick-up / Takeout orders ONLY appear once payment_status = 'paid'!
   if (request.method === "GET" && route === "/orders") {
     if (!(await verifyKitchenPin(request))) {
       return jsonResponse({ error: "Unauthorized" }, 401, request);
@@ -173,6 +175,7 @@ Deno.serve(async (request: Request) => {
       .from("orders")
       .select("*")
       .neq("status", "pending_payment")
+      .or("order_type.eq.Dine-In,payment_status.eq.paid")
       .order("created_at", { ascending: false })
       .limit(120);
     if (error) return jsonResponse({ error: error.message }, 500, request);
@@ -181,6 +184,127 @@ Deno.serve(async (request: Request) => {
       200,
       request,
     );
+  }
+
+  // 3b. GET /payments/pending — Holding gate for unpaid Pick-up / online orders awaiting payment receipt (PIN protected)
+  if (request.method === "GET" && route === "/payments/pending") {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const { data, error } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("status", "pending_payment")
+      .order("created_at", { ascending: false })
+      .limit(120);
+    if (error) return jsonResponse({ error: error.message }, 500, request);
+    return jsonResponse(
+      { orders: (data || []).map(mapOrderRow) },
+      200,
+      request,
+    );
+  }
+
+  // 3c. POST /orders/:id/confirm-payment — Releases a held Pick-up order into the Cashier & Kitchen Dashboard ONLY once payment is received
+  // Authorized via Staff PIN OR external backend webhook secret (X-Payment-Webhook-Secret).
+  const confirmPayMatch = route.match(/^\/orders\/([^/]+)\/confirm-payment$/);
+  if (request.method === "POST" && confirmPayMatch) {
+    const authorized =
+      (await verifyKitchenPin(request)) || (await verifyPaymentWebhookSecret(request));
+    if (!authorized) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const id = decodeURIComponent(confirmPayMatch[1]);
+    const { data: existing } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!existing) return jsonResponse({ error: "Order not found" }, 404, request);
+
+    let body: { paymentRef?: string } = {};
+    try {
+      body = await request.json();
+    } catch {
+      // Optional
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextStatus = existing.status === "pending_payment" ? "new" : String(existing.status);
+    const verifiedRef = body.paymentRef
+      ? String(body.paymentRef).trim().toUpperCase().slice(0, 48)
+      : existing.payment_ref;
+
+    const { data: updated, error } = await supabase
+      .from("orders")
+      .update({
+        payment_status: "paid",
+        payment_ref: verifiedRef || null,
+        paid_at: existing.paid_at || nowIso,
+        status: nextStatus,
+      })
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error || !updated) {
+      return jsonResponse({ error: "Could not confirm payment" }, 500, request);
+    }
+
+    const mapped = mapOrderRow(updated);
+    await broadcastRealtimeEvent("order-updated", {
+      orderId: mapped.id,
+      orderNumber: mapped.orderNumber,
+      status: mapped.status,
+      paymentStatus: mapped.paymentStatus,
+    });
+
+    if (mapped.phone && mapped.smsNotifiedStatus !== "new") {
+      const smsRes = await sendSemaphoreSms(
+        mapped.phone,
+        buildCustomerOrderSms(mapped, "new"),
+      );
+      if (smsRes.sent) {
+        await supabase
+          .from("orders")
+          .update({
+            sms_notified_status: "new",
+            sms_notified_at: new Date().toISOString(),
+            sms_notified_via: "Auto",
+          })
+          .eq("id", mapped.id);
+      }
+    }
+
+    return jsonResponse({ order: mapped }, 200, request);
+  }
+
+  // 3d. POST /orders/:id/reject-payment — Rejects an unpaid/invalid Pick-up order so it never enters the Cashier & Kitchen queue
+  const rejectPayMatch = route.match(/^\/orders\/([^/]+)\/reject-payment$/);
+  if (request.method === "POST" && rejectPayMatch) {
+    if (!(await verifyKitchenPin(request))) {
+      return jsonResponse({ error: "Unauthorized" }, 401, request);
+    }
+    const id = decodeURIComponent(rejectPayMatch[1]);
+    const { data: updated, error } = await supabase
+      .from("orders")
+      .update({
+        payment_status: "failed",
+        status: "cancelled",
+      })
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (error || !updated) {
+      return jsonResponse({ error: "Could not reject unpaid order" }, 500, request);
+    }
+    const mapped = mapOrderRow(updated);
+    await broadcastRealtimeEvent("order-updated", {
+      orderId: mapped.id,
+      orderNumber: mapped.orderNumber,
+      status: mapped.status,
+      paymentStatus: mapped.paymentStatus,
+    });
+    return jsonResponse({ order: mapped }, 200, request);
   }
 
   // 4. PATCH /orders/:id — Staff Kitchen status update & optional counter payment settle (PIN protected)
@@ -211,6 +335,22 @@ Deno.serve(async (request: Request) => {
     const nextStatus = body.status || (existing.status as OrderStatus);
     if (!VALID_ORDER_STATUSES.has(nextStatus)) {
       return jsonResponse({ error: "Invalid status" }, 400, request);
+    }
+
+    // Enforce Payment-First Gate on PATCH too: Pick-up orders cannot enter active kitchen stages while unpaid
+    const willBePaid =
+      body.paymentStatus === "paid" || existing.payment_status === "paid";
+    if (
+      existing.order_type !== "Dine-In" &&
+      !willBePaid &&
+      nextStatus !== "pending_payment" &&
+      nextStatus !== "cancelled"
+    ) {
+      return jsonResponse(
+        { error: "Pick-up order payment must be received & verified before entering the Cashier/Kitchen queue." },
+        409,
+        request,
+      );
     }
 
     const patch: Record<string, unknown> = { status: nextStatus };
