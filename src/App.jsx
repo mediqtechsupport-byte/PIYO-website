@@ -1,8 +1,13 @@
-import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Facebook, Instagram, ExternalLink, ArrowRight, QrCode, Lock, Bell, X, Check } from 'lucide-react';
 import { RESTAURANT_INFO, MENU_ITEMS } from './data/menuData';
 import { getTagaytayOpenStatus, formatPeso } from './utils/hours';
+import {
+  DEFAULT_STORE_CONTROLS,
+  fetchStoreControls,
+  subscribeToStoreUpdates,
+} from '@/services/storeControlService';
 import {
   getLockedTableSession,
   resolveLockedTableFromUrl,
@@ -91,6 +96,11 @@ export default function App() {
   const [isTrayOpen, setIsTrayOpen] = useState(false);
   const [toastText, setToastText] = useState('');
   const [openStatus, setOpenStatus] = useState(() => getTagaytayOpenStatus());
+  const [storeControls, setStoreControls] = useState(() => DEFAULT_STORE_CONTROLS);
+  const soldOutSet = useMemo(
+    () => new Set(storeControls.soldOutDishIds || []),
+    [storeControls.soldOutDishIds]
+  );
   const [trackedOrderIds, setTrackedOrderIds] = useState(() =>
     getSavedCustomerOrderIds()
   );
@@ -386,6 +396,23 @@ export default function App() {
       setOpenStatus(getTagaytayOpenStatus());
     }, 60_000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Live-sync 1-tap Sold Out dishes & Rush-Hour Pause switches from /kitchen/
+  useEffect(() => {
+    let active = true;
+    const syncStore = async () => {
+      const next = await fetchStoreControls();
+      if (active) setStoreControls(next);
+    };
+    void syncStore();
+    const unsub = subscribeToStoreUpdates(() => {
+      void syncStore();
+    }, 20_000);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Full-Page Desktop Wheel & Keyboard Page-Turn Controller + Mobile Native Mandatory Snap + Continuous GPU Depth Transitions:
@@ -882,6 +909,10 @@ export default function App() {
   };
 
   const addToTray = ({ dish, variantLabel, addons, unitPrice, quantity }) => {
+    if (soldOutSet.has(dish.id)) {
+      showToast(`Sorry, ${dish.name} is currently sold out today.`);
+      return;
+    }
     const addonKey = addons.map((a) => a.id).sort().join(',');
     const key = `${dish.id}::${variantLabel}::${addonKey}`;
 
@@ -901,6 +932,10 @@ export default function App() {
   };
 
   const quickAddDish = (dish) => {
+    if (soldOutSet.has(dish.id)) {
+      showToast(`Sorry, ${dish.name} is currently sold out today.`);
+      return;
+    }
     const defaultVariant = dish.variants?.[0]?.label || 'Standard';
     addToTray({
       dish,
@@ -1116,7 +1151,10 @@ export default function App() {
           }
         />
 
-        <SignatureOrbitSection onSelectMenuDish={setSelectedDish} />
+        <SignatureOrbitSection
+          onSelectMenuDish={setSelectedDish}
+          soldOutIds={storeControls.soldOutDishIds}
+        />
 
         <MenuSection
           onSelectDish={setSelectedDish}
@@ -1127,6 +1165,7 @@ export default function App() {
           onUpdateTrayQty={updateTrayQty}
           deliveryPrefs={deliveryPrefs}
           onUpdateDeliveryPrefs={updateDeliveryPrefs}
+          soldOutIds={storeControls.soldOutDishIds}
         />
 
         <HeritageAndReviews
@@ -1141,7 +1180,11 @@ export default function App() {
           }
         />
 
-        <VisitAndReserveSection openStatus={openStatus} trayItems={trayItems} />
+        <VisitAndReserveSection
+          openStatus={openStatus}
+          trayItems={trayItems}
+          storeControls={storeControls}
+        />
       </main>
 
       {/* Heritage Forest Green Footer */}
@@ -1210,6 +1253,7 @@ export default function App() {
         <Suspense fallback={null}>
           <DishDetailModal
             dish={selectedDish}
+            isSoldOut={soldOutSet.has(selectedDish.id)}
             onClose={() => setSelectedDish(null)}
             onAddToTray={addToTray}
           />
@@ -1229,6 +1273,7 @@ export default function App() {
             onClear={() => setTrayItems([])}
             activeTable={activeTable}
             activeTableSig={activeTableSig}
+            storeControls={storeControls}
             deliveryPrefs={deliveryPrefs}
             onUpdateDeliveryPrefs={updateDeliveryPrefs}
             trackedOrders={trackedOrders}

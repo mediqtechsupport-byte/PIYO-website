@@ -1,12 +1,14 @@
 import {
   broadcastRealtimeEvent,
   consumeRateLimit,
+  fetchStoreControls,
   getClientIp,
   getCorsHeaders,
   getServiceSupabase,
   isBotTrapTriggered,
   isLowEntropyJunkRef,
   isPaymentRefActiveInTable,
+  isValidReceiptPath,
   jsonResponse,
   mapOrderRow,
   normalizeFixedTableNumber,
@@ -52,6 +54,7 @@ Deno.serve(async (request: Request) => {
     paymentMethod?: string;
     paymentProvider?: string;
     paymentRef?: string;
+    paymentReceiptPath?: string;
     payAtCounter?: boolean;
     returnUrl?: string;
     notes?: string;
@@ -97,6 +100,19 @@ Deno.serve(async (request: Request) => {
     ? (body.orderType as OrderMode)
     : "Pickup";
 
+  // Live Rush-Hour Pause & Sold-Out Enforcement (fetched directly from Postgres store_controls)
+  const store = await fetchStoreControls(supabase);
+  if (!isStaffRequest && orderType !== "Dine-In" && store.pickupPaused) {
+    return jsonResponse(
+      {
+        error: store.pickupPauseMessage,
+        paused: true,
+      },
+      503,
+      request,
+    );
+  }
+
   const customer = String(body.customer || "").trim().slice(0, 80);
   const rawPhone = String(body.phone || "").trim().slice(0, 24);
   const normalizedPhone = normalizePhMobile(rawPhone);
@@ -114,14 +130,25 @@ Deno.serve(async (request: Request) => {
     }
   }
 
-  // Shield 1: Authoritative Server-Side Menu Price Lock (NEVER trust client-sent price!)
-  const sanitizedItems: Array<{ name: string; qty: number; price: number; meta?: string }> = [];
+  // Shield 1: Authoritative Server-Side Menu Price Lock + Live Sold-Out Check (NEVER trust client-sent price!)
+  const soldOutSet = new Set(store.soldOutDishIds);
+  const soldOutHits: string[] = [];
+  const sanitizedItems: Array<{
+    dishId: string;
+    name: string;
+    qty: number;
+    price: number;
+    meta?: string;
+  }> = [];
   let totalItemCount = 0;
 
   for (const rawItem of body.items) {
     const resolved = resolveAuthoritativeItem(rawItem);
     if ("error" in resolved) {
       return jsonResponse({ error: resolved.error }, 400, request);
+    }
+    if (!isStaffRequest && soldOutSet.has(resolved.dishId)) {
+      soldOutHits.push(resolved.name);
     }
     totalItemCount += resolved.qty;
     if (totalItemCount > MAX_ITEMS_PER_ORDER) {
@@ -134,6 +161,20 @@ Deno.serve(async (request: Request) => {
       );
     }
     sanitizedItems.push(resolved);
+  }
+
+  if (soldOutHits.length > 0) {
+    const uniqueNames = Array.from(new Set(soldOutHits));
+    return jsonResponse(
+      {
+        error: `Sorry, ${uniqueNames.join(", ")} ${
+          uniqueNames.length === 1 ? "is" : "are"
+        } currently sold out today. Please remove it from your tray and try again.`,
+        soldOutDishes: uniqueNames,
+      },
+      409,
+      request,
+    );
   }
 
   const subtotal = sanitizedItems.reduce((sum, it) => sum + it.qty * it.price, 0);
@@ -278,6 +319,10 @@ Deno.serve(async (request: Request) => {
       );
     }
 
+    const paymentReceiptPath = isValidReceiptPath(body.paymentReceiptPath)
+      ? body.paymentReceiptPath.trim()
+      : null;
+
     const { data: row, error } = await supabase
       .from("orders")
       .insert({
@@ -297,6 +342,7 @@ Deno.serve(async (request: Request) => {
           ? String(body.paymentMethod).toLowerCase()
           : "gcash",
         payment_ref: cleanedPaymentRef,
+        payment_receipt_path: paymentReceiptPath,
         status: "pending_payment",
         notes,
       })

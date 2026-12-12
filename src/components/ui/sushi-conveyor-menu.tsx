@@ -19,6 +19,8 @@ export interface ConveyorDish {
   image: string;
   /** Short facts such as serving size or key ingredients, listed as chips in the dialog. */
   details?: string[];
+  /** Live Sold Out status controlled from /kitchen/. */
+  soldOut?: boolean;
 }
 
 export interface SushiConveyorMenuLabels {
@@ -990,9 +992,11 @@ export function SushiConveyorMenu({
               <span aria-hidden="true" data-ring className={`pointer-events-none absolute -inset-[2%] rounded-[50%] border-[2.5px] ${tier.ring}`} />
               <span ref={(node) => { anchors.current[i] = node; }} aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 size-0">
                 <span data-chip className={`absolute bottom-[8px] left-0 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0D1C11]/20 bg-[#F5EFE2] py-1.5 pl-2.5 pr-3 text-[11px] font-bold leading-none text-[#0D1C11] shadow-[0_10px_22px_-6px_rgba(0,0,0,0.65)] transition-[opacity,transform,translate] duration-300 motion-reduce:transition-none ${isActive && lifted !== i ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}>
-                  <span className={`size-2 rounded-full ${tier.dot}`} />
+                  <span className={`size-2 rounded-full ${item.soldOut ? "bg-rose-600" : tier.dot}`} />
                   {item.name}
-                  <span className="tabular-nums text-[#755C3B]">{item.price}</span>
+                  <span className={`tabular-nums ${item.soldOut ? "text-rose-700" : "text-[#755C3B]"}`}>
+                    {item.soldOut ? "SOLD OUT" : item.price}
+                  </span>
                 </span>
               </span>
             </span>
@@ -1207,16 +1211,24 @@ function DishDialog({ uid, item, index, total, labels, reduced, broken, source, 
           )}
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
             <p className="text-2xl font-extrabold tabular-nums tracking-tight text-[#0D1C11]">{item.price}</p>
-            <button type="button" data-add onClick={add} className="inline-flex items-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-sm font-bold text-[#F5EFE2] shadow-sm outline-none transition-[transform,translate,box-shadow,background-color] hover:-translate-y-px hover:bg-[#182A1B] hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#0D1C11] motion-reduce:transition-none">
-              {added
-                ? <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
-                : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>}
-              {labels.add}
-            </button>
-            {onCustomize && (
-              <button type="button" onClick={onCustomize} className="hidden items-center gap-1.5 rounded-full border border-[#0D1C11]/30 bg-[#EAE0CA] px-4 py-2.5 text-sm font-bold text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-[#DFD2B6] md:inline-flex">
-                {labels.customize ?? "Customize"}
-              </button>
+            {item.soldOut ? (
+              <span className="inline-flex items-center gap-2 rounded-full border border-rose-700/30 bg-rose-100 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-rose-800">
+                Sold Out Today
+              </span>
+            ) : (
+              <>
+                <button type="button" data-add onClick={add} className="inline-flex items-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-sm font-bold text-[#F5EFE2] shadow-sm outline-none transition-[transform,translate,box-shadow,background-color] hover:-translate-y-px hover:bg-[#182A1B] hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#0D1C11] motion-reduce:transition-none">
+                  {added
+                    ? <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+                    : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>}
+                  {labels.add}
+                </button>
+                {onCustomize && (
+                  <button type="button" onClick={onCustomize} className="hidden items-center gap-1.5 rounded-full border border-[#0D1C11]/30 bg-[#EAE0CA] px-4 py-2.5 text-sm font-bold text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-[#DFD2B6] md:inline-flex">
+                    {labels.customize ?? "Customize"}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

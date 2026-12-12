@@ -53,6 +53,9 @@ export type TableReservation = {
   paymentStatus?: ReservationPaymentStatus;
   paymentMethod?: string;
   paymentRef?: string;
+  paymentReceiptPath?: string;
+  paymentReceiptUrl?: string;
+  hasPaymentReceipt?: boolean;
   downpaymentPaidAt?: string;
   assignedTable?: string;
   notifiedAt?: string;
@@ -75,6 +78,7 @@ export type CreateReservationPayload = {
   paymentMethod: string;
   paymentProvider?: "manual_ref";
   paymentRef: string;
+  paymentReceiptPath?: string;
   websiteUrl?: string;
   formFillMs?: number;
 };
@@ -306,6 +310,10 @@ export async function createReservation(
     paymentStatus: "pending",
     paymentMethod: (payload.paymentMethod || "GCash").toLowerCase(),
     paymentRef: cleanedRef,
+    paymentReceiptPath: payload.paymentReceiptPath,
+    paymentReceiptUrl:
+      payload.paymentReceiptPath?.startsWith("data:") ? payload.paymentReceiptPath : undefined,
+    hasPaymentReceipt: Boolean(payload.paymentReceiptPath),
     status: "pending_payment",
     createdAt: nowIso,
     updatedAt: nowIso,

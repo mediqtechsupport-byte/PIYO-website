@@ -129,7 +129,9 @@ export function RestaurantMenuBoard({
   onSelectDish,
   onCustomizeDish,
   onOpenTray,
+  soldOutIds = [],
 }) {
+  const soldOutSet = useMemo(() => new Set(soldOutIds), [soldOutIds]);
   const [boardRevealRef, boardRevealed] = useSectionReveal({ threshold: 0.04 });
   const lockedScrollRef = useRef(null);
   const catRailRef = useRef(null);
@@ -230,14 +232,15 @@ export function RestaurantMenuBoard({
           price: formatPeso(dish.price),
           tier,
           image: dish.image,
+          soldOut: soldOutSet.has(dish.id),
           details: [
-            dish.badge,
+            soldOutSet.has(dish.id) ? 'Sold Out Today' : dish.badge,
             dish.serving,
             dish.prepTime ? `Prep ${dish.prepTime}` : null,
           ].filter(Boolean),
         };
       }).filter(Boolean),
-    []
+    [soldOutSet]
   );
 
   const visibleItems = useMemo(() => {
@@ -309,11 +312,12 @@ export function RestaurantMenuBoard({
   const renderDishCards = (items) => (
     <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-x-6 gap-y-7 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 xl:grid-cols-4 xl:gap-y-8">
       {items.map((dish) => {
+        const isSoldOut = soldOutSet.has(dish.id);
         const stats = trayStatsByDishId[dish.id] || {
           totalQty: 0,
           latestEntry: null,
         };
-        const inCart = stats.totalQty > 0 && Boolean(stats.latestEntry);
+        const inCart = !isSoldOut && stats.totalQty > 0 && Boolean(stats.latestEntry);
         const arcText = (
           dish.badge ||
           CATEGORY_ARC_FALLBACK[dish.category] ||
@@ -341,7 +345,9 @@ export function RestaurantMenuBoard({
                       src={dish.image}
                       alt={dish.name}
                       decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className={`h-full w-full object-cover transition-transform duration-500 ${
+                        isSoldOut ? 'grayscale opacity-70' : 'group-hover:scale-105'
+                      }`}
                     />
                   </span>
                 </span>
@@ -487,15 +493,22 @@ export function RestaurantMenuBoard({
                 className="pointer-events-none absolute bottom-[13px] right-[13px] h-3.5 w-3.5 rounded-br-[4px] border-b-[1.5px] border-r-[1.5px] border-[#B88B3D]/70"
               />
 
-              {/* Compact Gold "In Cart" Count Stamp tucked inside top-right corner */}
-              {inCart && (
+              {/* Compact Gold "In Cart" Count Stamp or "Sold Out" Stamp tucked inside top-right corner */}
+              {isSoldOut ? (
+                <span
+                  aria-label="Sold out today"
+                  className="pointer-events-none absolute right-[16px] top-[16px] z-10 inline-flex items-center rounded-full bg-rose-700 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-white shadow-xs"
+                >
+                  Sold Out
+                </span>
+              ) : inCart ? (
                 <span
                   aria-label={`${stats.totalQty} in cart`}
                   className="pointer-events-none absolute right-[18px] top-[18px] z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0D1C11] px-1.5 text-[10px] font-extrabold tabular-nums text-[#DFB96F] shadow-xs ring-1 ring-[#DFB96F]/55"
                 >
                   ×{stats.totalQty}
                 </span>
-              )}
+              ) : null}
 
               {/* Dish Title, Gold Flourish, Description & Single-Line Culinary Ribbon */}
               <div className="relative z-10 px-1">
@@ -591,58 +604,66 @@ export function RestaurantMenuBoard({
                     />
 
                     <div className="flex shrink-0 items-center justify-end gap-2 md:justify-center">
-                      <button
-                        type="button"
-                        onClick={() => onCustomizeDish && onCustomizeDish(dish)}
-                        className="hidden min-h-[32px] items-center gap-1 rounded-full border border-[#B88B3D]/48 bg-[#FAF6EC]/94 px-3 py-1 text-[11px] font-semibold text-[#0D1C11] shadow-xs transition hover:border-[#0D1C11] hover:bg-[#FAF6EC] md:inline-flex"
-                      >
-                        <SlidersHorizontal
-                          className="h-3 w-3 text-[#8E6526]"
-                          aria-hidden="true"
-                        />
-                        <span>Customize</span>
-                      </button>
-
-                      {inCart ? (
-                        <div className="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-[#DFB96F]/65 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-2 text-xs font-extrabold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] md:h-auto md:min-h-[32px] md:px-2 md:py-0.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateTrayQty &&
-                              onUpdateTrayQty(
-                                stats.latestEntry.key,
-                                stats.latestEntry.quantity - 1
-                              )
-                            }
-                            aria-label={`Remove one ${dish.name}`}
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-[#DFB96F] transition hover:bg-[#FAF6EC]/12"
-                          >
-                            <Minus className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                          <span className="min-w-[16px] text-center tabular-nums">
-                            {stats.totalQty}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onQuickAdd && onQuickAdd(dish)}
-                            aria-label={`Add one more ${dish.name}`}
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-[#DFB96F] transition hover:bg-[#FAF6EC]/12"
-                          >
-                            <Plus className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        </div>
+                      {isSoldOut ? (
+                        <span className="inline-flex h-[32px] items-center rounded-full border border-rose-700/35 bg-rose-100/95 px-3.5 text-[11px] font-extrabold uppercase tracking-wider text-rose-800">
+                          Sold Out Today
+                        </span>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => onQuickAdd && onQuickAdd(dish)}
-                          className="inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/45 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-4 text-xs font-bold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] transition hover:border-[#DFB96F]/80 hover:from-[#1F3725] hover:to-[#112416] active:scale-95 md:h-auto md:min-h-[32px] md:px-3.5 md:py-1 md:text-[11px]"
-                        >
-                          <Plus
-                            className="h-3.5 w-3.5 stroke-[2.5] text-[#DFB96F]"
-                            aria-hidden="true"
-                          />
-                          <span>Add</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onCustomizeDish && onCustomizeDish(dish)}
+                            className="hidden min-h-[32px] items-center gap-1 rounded-full border border-[#B88B3D]/48 bg-[#FAF6EC]/94 px-3 py-1 text-[11px] font-semibold text-[#0D1C11] shadow-xs transition hover:border-[#0D1C11] hover:bg-[#FAF6EC] md:inline-flex"
+                          >
+                            <SlidersHorizontal
+                              className="h-3 w-3 text-[#8E6526]"
+                              aria-hidden="true"
+                            />
+                            <span>Customize</span>
+                          </button>
+
+                          {inCart ? (
+                            <div className="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-[#DFB96F]/65 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-2 text-xs font-extrabold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] md:h-auto md:min-h-[32px] md:px-2 md:py-0.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateTrayQty &&
+                                  onUpdateTrayQty(
+                                    stats.latestEntry.key,
+                                    stats.latestEntry.quantity - 1
+                                  )
+                                }
+                                aria-label={`Remove one ${dish.name}`}
+                                className="flex h-6 w-6 items-center justify-center rounded-full text-[#DFB96F] transition hover:bg-[#FAF6EC]/12"
+                              >
+                                <Minus className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                              <span className="min-w-[16px] text-center tabular-nums">
+                                {stats.totalQty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onQuickAdd && onQuickAdd(dish)}
+                                aria-label={`Add one more ${dish.name}`}
+                                className="flex h-6 w-6 items-center justify-center rounded-full text-[#DFB96F] transition hover:bg-[#FAF6EC]/12"
+                              >
+                                <Plus className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onQuickAdd && onQuickAdd(dish)}
+                              className="inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/45 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-4 text-xs font-bold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] transition hover:border-[#DFB96F]/80 hover:from-[#1F3725] hover:to-[#112416] active:scale-95 md:h-auto md:min-h-[32px] md:px-3.5 md:py-1 md:text-[11px]"
+                            >
+                              <Plus
+                                className="h-3.5 w-3.5 stroke-[2.5] text-[#DFB96F]"
+                                aria-hidden="true"
+                              />
+                              <span>Add</span>
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

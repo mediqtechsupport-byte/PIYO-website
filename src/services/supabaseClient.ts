@@ -10,12 +10,13 @@ export const SUPABASE_PUBLISHABLE_KEY = RAW_KEY;
 export const SUPABASE_FUNCTIONS_URL = RAW_URL ? `${RAW_URL}/functions/v1` : "";
 export const IS_SUPABASE_LIVE = Boolean(RAW_URL && RAW_KEY);
 
-type LiveEventName = "order-updated" | "reservation-updated";
+type LiveEventName = "order-updated" | "reservation-updated" | "store-updated";
 type LiveListener = (payload: Record<string, unknown>) => void;
 
 const listeners: Record<LiveEventName, Set<LiveListener>> = {
   "order-updated": new Set(),
   "reservation-updated": new Set(),
+  "store-updated": new Set(),
 };
 
 let ws: WebSocket | null = null;
@@ -25,7 +26,11 @@ let reconnectAttempt = 0;
 let refCounter = 1;
 
 function totalListeners(): number {
-  return listeners["order-updated"].size + listeners["reservation-updated"].size;
+  return (
+    listeners["order-updated"].size +
+    listeners["reservation-updated"].size +
+    listeners["store-updated"].size
+  );
 }
 
 function buildRealtimeWsUrl(): string {

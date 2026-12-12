@@ -417,8 +417,140 @@ export async function verifyPaymongoWebhookSignature(
   );
 }
 
+export const PAYMENT_RECEIPTS_BUCKET = "payment-receipts";
+
+export const DEFAULT_PICKUP_PAUSE_MESSAGE =
+  "Our Km. 64 kitchen is currently at peak rush. Online Pick-up orders will resume shortly — walk-in dining & Foodpanda remain available.";
+
+export const DEFAULT_RESERVATIONS_PAUSE_MESSAGE =
+  "Table reservations are temporarily paused during peak Tagaytay service. Please call 0939 637 4163 for live table availability.";
+
+export type StoreControls = {
+  soldOutDishIds: string[];
+  pickupPaused: boolean;
+  pickupPauseMessage: string;
+  reservationsPaused: boolean;
+  reservationsPauseMessage: string;
+  updatedAt: string;
+};
+
+export function mapStoreControlsRow(row?: Record<string, unknown> | null): StoreControls {
+  return {
+    soldOutDishIds: Array.isArray(row?.sold_out_dish_ids)
+      ? row!.sold_out_dish_ids.map((id) => String(id).trim()).filter(Boolean)
+      : [],
+    pickupPaused: Boolean(row?.pickup_paused),
+    pickupPauseMessage:
+      typeof row?.pickup_pause_message === "string" && row.pickup_pause_message.trim()
+        ? row.pickup_pause_message.trim()
+        : DEFAULT_PICKUP_PAUSE_MESSAGE,
+    reservationsPaused: Boolean(row?.reservations_paused),
+    reservationsPauseMessage:
+      typeof row?.reservations_pause_message === "string" &&
+      row.reservations_pause_message.trim()
+        ? row.reservations_pause_message.trim()
+        : DEFAULT_RESERVATIONS_PAUSE_MESSAGE,
+    updatedAt: row?.updated_at ? String(row.updated_at) : new Date().toISOString(),
+  };
+}
+
+export async function fetchStoreControls(
+  supabase: ReturnType<typeof getServiceSupabase>,
+): Promise<StoreControls> {
+  try {
+    const { data } = await supabase
+      .from("store_controls")
+      .select("*")
+      .eq("id", "default")
+      .maybeSingle();
+    return mapStoreControlsRow(data as Record<string, unknown> | null);
+  } catch {
+    return mapStoreControlsRow(null);
+  }
+}
+
+export function isValidReceiptPath(raw?: unknown): raw is string {
+  if (typeof raw !== "string") return false;
+  return /^receipts\/(pickup|reservation)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(
+    raw.trim(),
+  );
+}
+
+export function detectValidReceiptImage(
+  bytes: Uint8Array,
+  declaredMime: string,
+): { ext: "jpg" | "png" | "webp"; contentType: "image/jpeg" | "image/png" | "image/webp" } | null {
+  if (bytes.length < 32 || bytes.length > 3 * 1024 * 1024) return null;
+  const mime = declaredMime.trim().toLowerCase();
+
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (isJpeg && (mime === "image/jpeg" || mime === "image/jpg")) {
+    return { ext: "jpg", contentType: "image/jpeg" };
+  }
+
+  const isPng =
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a;
+  if (isPng && mime === "image/png") {
+    return { ext: "png", contentType: "image/png" };
+  }
+
+  const isWebp =
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50;
+  if (isWebp && mime === "image/webp") {
+    return { ext: "webp", contentType: "image/webp" };
+  }
+
+  return null;
+}
+
+export async function signReceiptUrlsMap(
+  supabase: ReturnType<typeof getServiceSupabase>,
+  paths: Array<string | undefined | null>,
+  expiresInSeconds = 600,
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const uniquePaths = Array.from(
+    new Set(
+      paths
+        .map((p) => (typeof p === "string" ? p.trim() : ""))
+        .filter((p) => isValidReceiptPath(p)),
+    ),
+  );
+  if (uniquePaths.length === 0) return result;
+
+  try {
+    const { data, error } = await supabase.storage
+      .from(PAYMENT_RECEIPTS_BUCKET)
+      .createSignedUrls(uniquePaths, expiresInSeconds);
+    if (!error && Array.isArray(data)) {
+      for (const item of data) {
+        if (item?.path && item?.signedUrl) {
+          result.set(item.path, item.signedUrl);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Failed to sign receipt URLs:", err);
+  }
+  return result;
+}
+
 export async function broadcastRealtimeEvent(
-  eventName: "order-updated" | "reservation-updated",
+  eventName: "order-updated" | "reservation-updated" | "store-updated",
   payload: Record<string, unknown>,
 ): Promise<void> {
   const url = Deno.env.get("SUPABASE_URL");
@@ -466,6 +598,10 @@ export function mapOrderRow(row: Record<string, unknown>) {
     paymentStatus: String(row.payment_status || "unpaid") as PaymentStatus,
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
     paymentRef: row.payment_ref ? String(row.payment_ref) : undefined,
+    paymentReceiptPath: row.payment_receipt_path
+      ? String(row.payment_receipt_path)
+      : undefined,
+    hasPaymentReceipt: Boolean(row.payment_receipt_path),
     paymongoCheckoutId: row.paymongo_checkout_id
       ? String(row.paymongo_checkout_id)
       : undefined,
@@ -491,6 +627,7 @@ export function maskOrderForPublic(order: ReturnType<typeof mapOrderRow>) {
   return {
     ...order,
     phone: maskPhone(order.phone),
+    paymentReceiptPath: undefined,
   };
 }
 
@@ -515,6 +652,10 @@ export function mapReservationRow(row: Record<string, unknown>) {
     paymentStatus: String(row.payment_status || "unpaid") as PaymentStatus,
     paymentMethod: row.payment_method ? String(row.payment_method) : undefined,
     paymentRef: row.payment_ref ? String(row.payment_ref) : undefined,
+    paymentReceiptPath: row.payment_receipt_path
+      ? String(row.payment_receipt_path)
+      : undefined,
+    hasPaymentReceipt: Boolean(row.payment_receipt_path),
     downpaymentPaidAt: row.downpayment_paid_at ? String(row.downpayment_paid_at) : undefined,
     assignedTable: row.assigned_table ? String(row.assigned_table) : undefined,
     notifiedAt: row.notified_at ? String(row.notified_at) : undefined,
@@ -532,6 +673,7 @@ export function maskReservationForPublic(
     ...res,
     phone: maskPhone(res.phone) || "•••",
     email: maskEmail(res.email),
+    paymentReceiptPath: undefined,
   };
 }
 

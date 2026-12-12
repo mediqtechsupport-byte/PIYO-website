@@ -147,9 +147,11 @@ export const AUTHORITATIVE_MENU: CatalogDish[] = [
 
 const BY_ID = new Map<string, CatalogDish>();
 const BY_NAME = new Map<string, CatalogDish>();
+export const VALID_DISH_IDS = new Set<string>();
 for (const d of AUTHORITATIVE_MENU) {
   BY_ID.set(d.id.toLowerCase(), d);
   BY_NAME.set(d.name.toLowerCase(), d);
+  VALID_DISH_IDS.add(d.id);
 }
 
 export type IncomingOrderItem = {
@@ -168,7 +170,7 @@ export type IncomingOrderItem = {
  */
 export function resolveAuthoritativeItem(
   raw: IncomingOrderItem,
-): { name: string; qty: number; price: number; meta?: string } | { error: string } {
+): { dishId: string; name: string; qty: number; price: number; meta?: string } | { error: string } {
   const byId = raw.dishId ? BY_ID.get(String(raw.dishId).trim().toLowerCase()) : undefined;
   const byName = raw.name ? BY_NAME.get(String(raw.name).trim().toLowerCase()) : undefined;
   const dish = byId || byName;
@@ -230,6 +232,7 @@ export function resolveAuthoritativeItem(
   const authoritativePrice = Math.max(1, dish.price + variantDelta + addonsTotal);
 
   return {
+    dishId: dish.id,
     name: dish.name,
     qty,
     price: authoritativePrice,

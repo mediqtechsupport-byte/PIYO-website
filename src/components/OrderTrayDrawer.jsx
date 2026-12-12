@@ -29,10 +29,14 @@ import {
   Compass,
   Radio,
   Lock,
+  Upload,
+  PauseCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { RESTAURANT_INFO } from '../data/menuData';
 import { formatPeso } from '../utils/hours';
 import { ReceiptPrinter } from '@/components/ui/receipt-printer';
+import { uploadPaymentReceipt } from '@/services/storeControlService';
 import {
   createCheckoutOrder,
   getOrderById,
@@ -69,6 +73,7 @@ export function OrderTrayDrawer({
   onClear,
   activeTable = null,
   activeTableSig = null,
+  storeControls = null,
   deliveryPrefs,
   onUpdateDeliveryPrefs,
   onOrderCreated,
@@ -97,6 +102,10 @@ export function OrderTrayDrawer({
   const [websiteUrl, setWebsiteUrl] = useState('');
   const openedAtRef = useRef(Date.now());
   const [paymentRef, setPaymentRef] = useState('');
+  const [receiptPath, setReceiptPath] = useState('');
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState('');
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [receiptError, setReceiptError] = useState('');
   const [paymentQrDataUrl, setPaymentQrDataUrl] = useState('');
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -236,10 +245,33 @@ export function OrderTrayDrawer({
   if (!isOpen) return null;
 
   const isDineIn = orderType === 'Dine-In';
+  const pickupPaused = Boolean(!isDineIn && storeControls?.pickupPaused);
+  const soldOutSet = new Set(storeControls?.soldOutDishIds || []);
+  const soldOutTrayItems = items.filter((entry) => soldOutSet.has(entry.dish.id));
+  const hasSoldOutItems = soldOutTrayItems.length > 0;
   const canUsePaymongoInstant = IS_SUPABASE_LIVE && backendCaps.paymongoEnabled;
   const isManualRefCheckout =
     !(isDineIn && payAtCounter) &&
     (!canUsePaymongoInstant || onlinePayMode === 'manual_ref');
+
+  const handleReceiptFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setReceiptError('');
+    setReceiptUploading(true);
+    try {
+      const uploaded = await uploadPaymentReceipt(file, 'pickup');
+      setReceiptPath(uploaded.receiptPath);
+      setReceiptPreviewUrl(uploaded.previewUrl);
+    } catch (err) {
+      setReceiptError(
+        err instanceof Error ? err.message : 'Could not upload receipt image.'
+      );
+    } finally {
+      setReceiptUploading(false);
+    }
+  };
 
   const handleCopyAccount = async () => {
     const numberToCopy = activePayment.accountNumber.replace(/\s+/g, '');
@@ -306,7 +338,24 @@ export function OrderTrayDrawer({
   };
 
   const handleSubmitOrder = async () => {
-    if (items.length === 0 || isSubmitting) return;
+    if (items.length === 0 || isSubmitting || receiptUploading) return;
+
+    if (pickupPaused) {
+      setSubmitError(
+        storeControls?.pickupPauseMessage ||
+          'Online Pick-up orders are temporarily paused during peak rush.'
+      );
+      return;
+    }
+
+    if (hasSoldOutItems) {
+      setSubmitError(
+        `Please remove sold-out item(s) before ordering: ${soldOutTrayItems
+          .map((e) => e.dish.name)
+          .join(', ')}.`
+      );
+      return;
+    }
 
     if (!isDineIn) {
       if (!recipientName.trim()) {
@@ -355,6 +404,7 @@ export function OrderTrayDrawer({
             ? 'manual_ref'
             : 'paymongo',
         paymentRef: isManualRefCheckout ? cleanedRef : undefined,
+        paymentReceiptPath: isManualRefCheckout && receiptPath ? receiptPath : undefined,
         payAtCounter: isDineIn && payAtCounter,
         notes: notes.trim(),
         websiteUrl,
@@ -380,6 +430,9 @@ export function OrderTrayDrawer({
       if (onClear) onClear();
       setNotes('');
       setPaymentRef('');
+      setReceiptPath('');
+      setReceiptPreviewUrl('');
+      setReceiptError('');
     } catch (err) {
       setSubmitError(
         err instanceof Error
@@ -450,8 +503,17 @@ export function OrderTrayDrawer({
     : '';
 
   const ctaLabel = (() => {
+    if (pickupPaused) {
+      return 'Online Pick-up Temporarily Paused';
+    }
+    if (hasSoldOutItems) {
+      return 'Remove Sold-Out Dish to Continue';
+    }
     if (isDineIn && !hasVerifiedTable) {
       return 'Scan Fixed Table QR (#1–#12) to Order Dine-In';
+    }
+    if (receiptUploading) {
+      return 'Uploading Receipt Screenshot…';
     }
     if (isSubmitting) {
       return isDineIn && payAtCounter
@@ -786,7 +848,19 @@ export function OrderTrayDrawer({
               </div>
             </div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#0D1C11]/20 bg-white/55 px-5 py-10 text-center">
+            <div className="space-y-3">
+              {pickupPaused && (
+                <div className="rounded-2xl border border-amber-700/35 bg-amber-50 p-3.5 text-xs text-amber-950">
+                  <p className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[10.5px] text-amber-900">
+                    <PauseCircle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span>Online Pick-up Temporarily Paused · Peak Rush</span>
+                  </p>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-amber-950/90">
+                    {storeControls?.pickupPauseMessage}
+                  </p>
+                </div>
+              )}
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#0D1C11]/20 bg-white/55 px-5 py-10 text-center">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#E5EDE7] text-[#0D1C11]">
                 {isDineIn ? (
                   <UtensilsCrossed className="h-5 w-5" />
@@ -814,6 +888,7 @@ export function OrderTrayDrawer({
               >
                 Browse PIYO Menu
               </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
@@ -833,24 +908,86 @@ export function OrderTrayDrawer({
                 </div>
               )}
 
+              {/* Rush-Hour Pick-up Pause Notice (when switched ON in /kitchen/) */}
+              {pickupPaused && (
+                <div className="space-y-2 rounded-2xl border border-amber-700/35 bg-amber-50 p-3.5 text-xs text-amber-950 shadow-2xs">
+                  <div className="flex items-start gap-2">
+                    <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="font-bold uppercase tracking-wider text-[10.5px] text-amber-900">
+                        Online Pick-up Temporarily Paused · Peak Rush
+                      </p>
+                      <p className="mt-0.5 leading-relaxed text-[11.5px] text-amber-950/90">
+                        {storeControls?.pickupPauseMessage}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <a
+                      href={RESTAURANT_INFO.foodpandaUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#D70F64] px-3 py-1 text-[10.5px] font-bold text-white transition hover:bg-[#BE0B57]"
+                    >
+                      <span>Order via Foodpanda</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    <a
+                      href={`tel:${RESTAURANT_INFO.mobileTel}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-800/25 bg-white px-3 py-1 text-[10.5px] font-bold text-[#0D1C11] hover:bg-amber-100/60"
+                    >
+                      <Phone className="h-3 w-3 text-[#8A5316]" />
+                      <span>Call {RESTAURANT_INFO.mobile}</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* Warning if any dish in customer's tray became Sold Out */}
+              {hasSoldOutItems && (
+                <div className="flex items-start gap-2 rounded-2xl border border-rose-700/35 bg-rose-50 px-3.5 py-2.5 text-[11.5px] text-rose-900">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
+                  <p>
+                    <strong>Sold Out Update:</strong>{' '}
+                    {soldOutTrayItems.map((e) => e.dish.name).join(', ')} just sold out at our Km. 64
+                    kitchen. Please remove it below before checking out.
+                  </p>
+                </div>
+              )}
+
               {/* Line Items */}
               <div className="space-y-2.5">
-                {items.map((entry) => (
+                {items.map((entry) => {
+                  const isEntrySoldOut = soldOutSet.has(entry.dish.id);
+                  return (
                   <div
                     key={entry.key}
-                    className="flex gap-3 rounded-2xl border border-[#0D1C11]/12 bg-white/85 p-3 shadow-2xs"
+                    className={`flex gap-3 rounded-2xl border p-3 shadow-2xs ${
+                      isEntrySoldOut
+                        ? 'border-rose-500/50 bg-rose-50/75'
+                        : 'border-[#0D1C11]/12 bg-white/85'
+                    }`}
                   >
                     <img
                       src={entry.dish.image}
                       alt={entry.dish.name}
-                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                      className={`h-14 w-14 shrink-0 rounded-xl object-cover ${
+                        isEntrySoldOut ? 'grayscale opacity-70' : ''
+                      }`}
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h4 className="truncate font-serif text-base font-semibold text-[#0D1C11]">
-                            {entry.dish.name}
-                          </h4>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h4 className="truncate font-serif text-base font-semibold text-[#0D1C11]">
+                              {entry.dish.name}
+                            </h4>
+                            {isEntrySoldOut && (
+                              <span className="rounded-full bg-rose-700 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white">
+                                Sold Out
+                              </span>
+                            )}
+                          </div>
                           {entry.variantLabel && entry.variantLabel !== 'Standard' && (
                             <p className="text-[11px] text-[#5A6D5F]">{entry.variantLabel}</p>
                           )}
@@ -898,7 +1035,8 @@ export function OrderTrayDrawer({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Pick-up / Dine-In Details Card */}
@@ -1318,6 +1456,76 @@ export function OrderTrayDrawer({
                             className="w-full rounded-xl border border-[#0D1C11]/25 bg-white px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#08130B] placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#718275] focus:border-[#0D1C11] focus:outline-none"
                           />
                         </div>
+
+                        {/* Optional Payment Receipt Screenshot Upload (stored privately; visible only inside PIN-locked /kitchen/ Payments gate) */}
+                        <div className="space-y-1.5 border-t border-[#0D1C11]/10 pt-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1C11]">
+                              Receipt Screenshot{' '}
+                              <span className="font-semibold normal-case text-[#5A6D5F]">
+                                (Optional · speeds up verification)
+                              </span>
+                            </span>
+                            {receiptPreviewUrl && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReceiptPath('');
+                                  setReceiptPreviewUrl('');
+                                  setReceiptError('');
+                                }}
+                                className="text-[10px] font-bold text-rose-700 hover:underline"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+
+                          {receiptPreviewUrl ? (
+                            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-700/25 bg-emerald-50/85 p-2">
+                              <img
+                                src={receiptPreviewUrl}
+                                alt="Uploaded payment receipt preview"
+                                className="h-12 w-12 shrink-0 rounded-lg border border-emerald-900/15 object-cover"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="flex items-center gap-1 text-[11px] font-bold text-emerald-900">
+                                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                                  <span>Receipt Screenshot Attached</span>
+                                </p>
+                                <p className="text-[10px] text-emerald-800/80">
+                                  Stored privately — visible only to PIYO cashier
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0D1C11]/25 bg-white/85 px-3 py-2 text-[11px] font-bold text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-white">
+                              {receiptUploading ? (
+                                <>
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8A5316]" />
+                                  <span>Uploading receipt screenshot…</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Upload className="h-3.5 w-3.5 text-[#8A5316]" />
+                                  <span>Attach {activePayment.shortLabel} Screenshot (JPG / PNG)</span>
+                                </>
+                              )}
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                disabled={receiptUploading}
+                                onChange={handleReceiptFileChange}
+                                className="sr-only"
+                              />
+                            </label>
+                          )}
+                          {receiptError && (
+                            <p className="text-[10.5px] font-semibold text-rose-700">
+                              {receiptError}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     ) : (
                       <div className="rounded-xl border border-[#C69C4E]/35 bg-[#F7EFE0] px-3 py-2.5 text-[11px] leading-relaxed text-[#3F4F43]">
@@ -1382,7 +1590,13 @@ export function OrderTrayDrawer({
             <button
               type="button"
               onClick={handleSubmitOrder}
-              disabled={isSubmitting || (isDineIn && !hasVerifiedTable)}
+              disabled={
+                isSubmitting ||
+                receiptUploading ||
+                pickupPaused ||
+                hasSoldOutItems ||
+                (isDineIn && !hasVerifiedTable)
+              }
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-4 py-3 text-sm font-bold text-[#FAF6EC] shadow-md transition hover:bg-[#172B1C] disabled:cursor-not-allowed disabled:opacity-55"
             >
               {isSubmitting ? (

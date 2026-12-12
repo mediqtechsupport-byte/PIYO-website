@@ -174,11 +174,14 @@ const PIYO_ORBIT_DISHES: Dish[] = [
 
 type SignatureOrbitSectionProps = {
   onSelectMenuDish?: (dish: (typeof MENU_ITEMS)[number]) => void;
+  soldOutIds?: string[];
 };
 
 export function SignatureOrbitSection({
   onSelectMenuDish,
+  soldOutIds = [],
 }: SignatureOrbitSectionProps) {
+  const soldOutSet = React.useMemo(() => new Set(soldOutIds), [soldOutIds]);
   const [storyIndex, setStoryIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -209,6 +212,7 @@ export function SignatureOrbitSection({
   const activeMenuDish = activeStoryMeta
     ? MENU_ITEMS.find((item) => item.id === activeStoryMeta.menuId)
     : undefined;
+  const activeDishSoldOut = activeMenuDish ? soldOutSet.has(activeMenuDish.id) : false;
 
   return (
     <section
@@ -302,19 +306,25 @@ export function SignatureOrbitSection({
                   Close
                 </button>
                 {activeMenuDish && onSelectMenuDish && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStoryIndex(null);
-                      onSelectMenuDish(activeMenuDish);
-                    }}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-xs font-bold text-[#FAF6EC] shadow-sm hover:bg-[#152517]"
-                  >
-                    <UtensilsCrossed className="h-4 w-4 text-[#D8B36A]" />
-                    <span>
-                      Customize &amp; Order · {formatPeso(activeMenuDish.price)}
+                  activeDishSoldOut ? (
+                    <span className="flex flex-1 items-center justify-center rounded-full border border-rose-700/25 bg-rose-50 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-rose-800">
+                      Sold Out Today
                     </span>
-                  </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStoryIndex(null);
+                        onSelectMenuDish(activeMenuDish);
+                      }}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-xs font-bold text-[#FAF6EC] shadow-sm hover:bg-[#152517]"
+                    >
+                      <UtensilsCrossed className="h-4 w-4 text-[#D8B36A]" />
+                      <span>
+                        Customize &amp; Order · {formatPeso(activeMenuDish.price)}
+                      </span>
+                    </button>
+                  )
                 )}
               </div>
             </div>

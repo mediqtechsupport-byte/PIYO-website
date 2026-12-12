@@ -3,6 +3,10 @@ import {
   broadcastRealtimeEvent,
   buildCustomerOrderSms,
   consumeRateLimit,
+  DEFAULT_PICKUP_PAUSE_MESSAGE,
+  DEFAULT_RESERVATIONS_PAUSE_MESSAGE,
+  detectValidReceiptImage,
+  fetchStoreControls,
   FIXED_TABLE_COUNT,
   FIXED_TABLE_NUMBERS,
   getClientIp,
@@ -11,15 +15,19 @@ import {
   isBotTrapTriggered,
   isLowEntropyJunkRef,
   isPaymentRefActiveInTable,
+  isValidReceiptPath,
   jsonResponse,
   mapOrderRow,
   mapReservationRow,
+  mapStoreControlsRow,
   maskOrderForPublic,
   maskReservationForPublic,
   normalizePaymentRefKey,
   normalizePhMobile,
+  PAYMENT_RECEIPTS_BUCKET,
   sendSemaphoreSms,
   signFixedTableNumber,
+  signReceiptUrlsMap,
   VALID_ORDER_STATUSES,
   VALID_RESERVATION_STATUSES,
   verifyFixedTableSignature,
@@ -31,6 +39,7 @@ import {
 } from "../_shared/piyo.ts";
 import {
   resolveAuthoritativeItem,
+  VALID_DISH_IDS,
   type IncomingOrderItem,
 } from "../_shared/menuCatalog.ts";
 
@@ -189,6 +198,185 @@ Deno.serve(async (request: Request) => {
       200,
       request,
     );
+  }
+
+  // 1s. GET /store-state — Public live operational status (Sold Out dishes + Rush-Hour Pause flags; zero PII)
+  if (request.method === "GET" && route === "/store-state") {
+    const store = await fetchStoreControls(supabase);
+    return jsonResponse({ store }, 200, request);
+  }
+
+  // 1s-staff. PATCH /store-state — Staff 1-tap Sold Out & Rush-Hour Pause switches (PIN protected + lockout)
+  if (request.method === "PATCH" && route === "/store-state") {
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
+    let body: {
+      soldOutDishIds?: unknown;
+      pickupPaused?: unknown;
+      pickupPauseMessage?: unknown;
+      reservationsPaused?: unknown;
+      reservationsPauseMessage?: unknown;
+    };
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON" }, 400, request);
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (Array.isArray(body.soldOutDishIds)) {
+      const cleanedIds = Array.from(
+        new Set(
+          body.soldOutDishIds
+            .map((id) => String(id || "").trim())
+            .filter((id) => VALID_DISH_IDS.has(id)),
+        ),
+      );
+      patch.sold_out_dish_ids = cleanedIds;
+    }
+    if (typeof body.pickupPaused === "boolean") {
+      patch.pickup_paused = body.pickupPaused;
+    }
+    if (typeof body.pickupPauseMessage === "string") {
+      const cleaned = body.pickupPauseMessage.trim().slice(0, 260);
+      patch.pickup_pause_message = cleaned || DEFAULT_PICKUP_PAUSE_MESSAGE;
+    }
+    if (typeof body.reservationsPaused === "boolean") {
+      patch.reservations_paused = body.reservationsPaused;
+    }
+    if (typeof body.reservationsPauseMessage === "string") {
+      const cleaned = body.reservationsPauseMessage.trim().slice(0, 260);
+      patch.reservations_pause_message = cleaned || DEFAULT_RESERVATIONS_PAUSE_MESSAGE;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      const store = await fetchStoreControls(supabase);
+      return jsonResponse({ store }, 200, request);
+    }
+
+    const { data: updated, error } = await supabase
+      .from("store_controls")
+      .upsert({ id: "default", ...patch }, { onConflict: "id" })
+      .select("*")
+      .single();
+
+    if (error || !updated) {
+      console.error("Failed to update store_controls:", error);
+      return jsonResponse({ error: "Could not update store controls" }, 500, request);
+    }
+
+    const store = mapStoreControlsRow(updated as Record<string, unknown>);
+    await broadcastRealtimeEvent("store-updated", {
+      soldOutCount: store.soldOutDishIds.length,
+      pickupPaused: store.pickupPaused,
+      reservationsPaused: store.reservationsPaused,
+    });
+    return jsonResponse({ store }, 200, request);
+  }
+
+  // 1r. POST /receipts/upload — Customer optional payment receipt screenshot upload (strict private bucket + magic bytes check + rate-limited)
+  if (request.method === "POST" && route === "/receipts/upload") {
+    const ip = getClientIp(request);
+    const rate = await consumeRateLimit(supabase, `receipt_upload:${ip}`, 10, 900);
+    if (!rate.allowed) {
+      return jsonResponse(
+        {
+          error: `Too many receipt uploads. Please wait ${Math.max(1, Math.ceil(rate.retryAfterSeconds / 60))} minute(s) or submit your Reference # directly.`,
+        },
+        429,
+        request,
+        { "Retry-After": String(rate.retryAfterSeconds) },
+      );
+    }
+
+    let body: {
+      kind?: string;
+      mimeType?: string;
+      base64Data?: string;
+    };
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid receipt upload payload." }, 400, request);
+    }
+
+    const kind = body.kind === "reservation" ? "reservation" : "pickup";
+    const declaredMime = String(body.mimeType || "").trim().toLowerCase();
+    const rawBase64 = String(body.base64Data || "")
+      .trim()
+      .replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "")
+      .replace(/\s+/g, "");
+
+    if (!rawBase64 || rawBase64.length > 4_300_000) {
+      return jsonResponse(
+        { error: "Receipt screenshot must be a valid image under 3 MB (JPG, PNG, or WebP)." },
+        400,
+        request,
+      );
+    }
+
+    let bytes: Uint8Array;
+    try {
+      const bin = atob(rawBase64);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+    } catch {
+      return jsonResponse({ error: "Could not decode receipt image data." }, 400, request);
+    }
+
+    const detected = detectValidReceiptImage(bytes, declaredMime);
+    if (!detected) {
+      return jsonResponse(
+        { error: "Invalid image format. Please upload a real JPG, PNG, or WebP screenshot under 3 MB." },
+        400,
+        request,
+      );
+    }
+
+    const receiptPath = `receipts/${kind}/${crypto.randomUUID()}.${detected.ext}`;
+    const { error: uploadErr } = await supabase.storage
+      .from(PAYMENT_RECEIPTS_BUCKET)
+      .upload(receiptPath, bytes, {
+        contentType: detected.contentType,
+        upsert: false,
+      });
+
+    if (uploadErr) {
+      console.error("Receipt storage upload failed:", uploadErr);
+      return jsonResponse({ error: "Could not save receipt screenshot right now." }, 500, request);
+    }
+
+    return jsonResponse({ receiptPath }, 201, request);
+  }
+
+  // 1r-staff. POST /receipts/signed-url — PIN-verified short-lived signed URL for inspecting private receipt screenshots
+  if (request.method === "POST" && route === "/receipts/signed-url") {
+    const denied = await requireStaffPin(request, supabase);
+    if (denied) return denied;
+
+    let body: { path?: unknown };
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON" }, 400, request);
+    }
+
+    if (!isValidReceiptPath(body.path)) {
+      return jsonResponse({ error: "Invalid receipt path" }, 400, request);
+    }
+
+    const { data, error } = await supabase.storage
+      .from(PAYMENT_RECEIPTS_BUCKET)
+      .createSignedUrl(body.path.trim(), 600);
+
+    if (error || !data?.signedUrl) {
+      return jsonResponse({ error: "Receipt image not found or expired" }, 404, request);
+    }
+
+    return jsonResponse({ signedUrl: data.signedUrl, expiresIn: 600 }, 200, request);
   }
 
   // 1a. GET /table-qrs — Fixed Tables #1–#12 with server-signed anti-tamper tokens (PIN protected + lockout)
@@ -364,8 +552,20 @@ Deno.serve(async (request: Request) => {
       .order("created_at", { ascending: false })
       .limit(120);
     if (error) return jsonResponse({ error: error.message }, 500, request);
+    const mappedOrders = (data || []).map(mapOrderRow);
+    const signedUrls = await signReceiptUrlsMap(
+      supabase,
+      mappedOrders.map((o) => o.paymentReceiptPath),
+    );
     return jsonResponse(
-      { orders: (data || []).map(mapOrderRow) },
+      {
+        orders: mappedOrders.map((o) => ({
+          ...o,
+          paymentReceiptUrl: o.paymentReceiptPath
+            ? signedUrls.get(o.paymentReceiptPath)
+            : undefined,
+        })),
+      },
       200,
       request,
     );
@@ -392,10 +592,28 @@ Deno.serve(async (request: Request) => {
     ]);
     if (ordersRes.error) return jsonResponse({ error: ordersRes.error.message }, 500, request);
     if (resRes.error) return jsonResponse({ error: resRes.error.message }, 500, request);
+
+    const mappedOrders = (ordersRes.data || []).map(mapOrderRow);
+    const mappedReservations = (resRes.data || []).map(mapReservationRow);
+    const signedUrls = await signReceiptUrlsMap(supabase, [
+      ...mappedOrders.map((o) => o.paymentReceiptPath),
+      ...mappedReservations.map((r) => r.paymentReceiptPath),
+    ]);
+
     return jsonResponse(
       {
-        orders: (ordersRes.data || []).map(mapOrderRow),
-        reservations: (resRes.data || []).map(mapReservationRow),
+        orders: mappedOrders.map((o) => ({
+          ...o,
+          paymentReceiptUrl: o.paymentReceiptPath
+            ? signedUrls.get(o.paymentReceiptPath)
+            : undefined,
+        })),
+        reservations: mappedReservations.map((r) => ({
+          ...r,
+          paymentReceiptUrl: r.paymentReceiptPath
+            ? signedUrls.get(r.paymentReceiptPath)
+            : undefined,
+        })),
       },
       200,
       request,
@@ -662,6 +880,7 @@ Deno.serve(async (request: Request) => {
       paymentMethod?: string;
       paymentProvider?: string;
       paymentRef?: string;
+      paymentReceiptPath?: string;
       websiteUrl?: string;
       formFillMs?: number;
     };
@@ -676,6 +895,17 @@ Deno.serve(async (request: Request) => {
     }
 
     const isStaff = await verifyKitchenPin(request);
+    const store = await fetchStoreControls(supabase);
+    if (!isStaff && store.reservationsPaused) {
+      return jsonResponse(
+        {
+          error: store.reservationsPauseMessage,
+          paused: true,
+        },
+        503,
+        request,
+      );
+    }
     if (!isStaff) {
       const ip = getClientIp(request);
       const rate = await consumeRateLimit(supabase, `res_create:${ip}`, 4, 1800);
@@ -722,12 +952,23 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    const sanitizedPreorderItems: Array<{ name: string; qty: number; price: number; meta?: string }> = [];
+    const soldOutSet = new Set(store.soldOutDishIds);
+    const soldOutHits: string[] = [];
+    const sanitizedPreorderItems: Array<{
+      dishId: string;
+      name: string;
+      qty: number;
+      price: number;
+      meta?: string;
+    }> = [];
     let totalItemQty = 0;
     for (const rawItem of body.preorderItems) {
       const resolved = resolveAuthoritativeItem(rawItem);
       if ("error" in resolved) {
         return jsonResponse({ error: resolved.error }, 400, request);
+      }
+      if (!isStaff && soldOutSet.has(resolved.dishId)) {
+        soldOutHits.push(resolved.name);
       }
       totalItemQty += resolved.qty;
       if (totalItemQty > 40) {
@@ -741,6 +982,20 @@ Deno.serve(async (request: Request) => {
         );
       }
       sanitizedPreorderItems.push(resolved);
+    }
+
+    if (soldOutHits.length > 0) {
+      const uniqueNames = Array.from(new Set(soldOutHits));
+      return jsonResponse(
+        {
+          error: `Sorry, ${uniqueNames.join(", ")} ${
+            uniqueNames.length === 1 ? "is" : "are"
+          } currently sold out today. Please remove or swap before booking.`,
+          soldOutDishes: uniqueNames,
+        },
+        409,
+        request,
+      );
     }
 
     const preorderTotal = sanitizedPreorderItems.reduce(
@@ -799,6 +1054,9 @@ Deno.serve(async (request: Request) => {
     }
 
     const cleanedMethod = String(body.paymentMethod || "gcash").trim().toLowerCase().slice(0, 24);
+    const paymentReceiptPath = isValidReceiptPath(body.paymentReceiptPath)
+      ? body.paymentReceiptPath.trim()
+      : null;
 
     const { data: row, error } = await supabase
       .from("table_reservations")
@@ -819,6 +1077,7 @@ Deno.serve(async (request: Request) => {
         payment_status: "pending",
         payment_method: cleanedMethod || "gcash",
         payment_ref: cleanedPaymentRef,
+        payment_receipt_path: paymentReceiptPath,
         status: "pending_payment",
       })
       .select("*")
@@ -865,8 +1124,20 @@ Deno.serve(async (request: Request) => {
       .order("created_at", { ascending: false })
       .limit(120);
     if (error) return jsonResponse({ error: error.message }, 500, request);
+    const mapped = (data || []).map(mapReservationRow);
+    const signedUrls = await signReceiptUrlsMap(
+      supabase,
+      mapped.map((r) => r.paymentReceiptPath),
+    );
     return jsonResponse(
-      { reservations: (data || []).map(mapReservationRow) },
+      {
+        reservations: mapped.map((r) => ({
+          ...r,
+          paymentReceiptUrl: r.paymentReceiptPath
+            ? signedUrls.get(r.paymentReceiptPath)
+            : undefined,
+        })),
+      },
       200,
       request,
     );
@@ -1075,8 +1346,20 @@ Deno.serve(async (request: Request) => {
       .order("created_at", { ascending: false })
       .limit(120);
     if (error) return jsonResponse({ error: error.message }, 500, request);
+    const mapped = (data || []).map(mapReservationRow);
+    const signedUrls = await signReceiptUrlsMap(
+      supabase,
+      mapped.map((r) => r.paymentReceiptPath),
+    );
     return jsonResponse(
-      { reservations: (data || []).map(mapReservationRow) },
+      {
+        reservations: mapped.map((r) => ({
+          ...r,
+          paymentReceiptUrl: r.paymentReceiptPath
+            ? signedUrls.get(r.paymentReceiptPath)
+            : undefined,
+        })),
+      },
       200,
       request,
     );

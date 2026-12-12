@@ -155,7 +155,9 @@ export function MenuSection({
   onUpdateTrayQty,
   deliveryPrefs,
   onUpdateDeliveryPrefs,
+  soldOutIds = [],
 }) {
+  const soldOutSet = useMemo(() => new Set(soldOutIds), [soldOutIds]);
   const [activeCategory, setActiveCategory] = useState('soups');
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -319,7 +321,7 @@ export function MenuSection({
   };
 
   const handleAddFeaturedToOrder = () => {
-    if (!featuredDish) return;
+    if (!featuredDish || soldOutSet.has(featuredDish.id)) return;
     const chosenAddons = buildAddons.filter((a) =>
       selectedAddonIds.includes(a.id)
     );
@@ -401,6 +403,7 @@ export function MenuSection({
         onSelectDish={onSelectDish}
         onCustomizeDish={handleCustomizeDish}
         onOpenTray={onOpenTray}
+        soldOutIds={soldOutIds}
       />
 
       {menuView === 'customize' &&
@@ -622,6 +625,7 @@ export function MenuSection({
                   {filteredItems.length > 0 ? (
                     filteredItems.map((item) => {
                       const isSelected = featuredDish?.id === item.id;
+                      const itemSoldOut = soldOutSet.has(item.id);
                       return (
                         <button
                           key={item.id}
@@ -630,10 +634,13 @@ export function MenuSection({
                           className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-semibold transition-all ${
                             isSelected
                               ? 'bg-[#DFB96F] text-[#08130B] shadow-sm'
+                              : itemSoldOut
+                              ? 'border border-rose-400/30 bg-[#08130B]/60 text-[#9EB2A6] line-through opacity-75 hover:border-rose-400/55'
                               : 'border border-white/10 bg-[#08130B]/75 text-[#D2DFD6] hover:border-[#DFB96F]/40 hover:text-[#FAF6EC]'
                           }`}
                         >
                           {item.name}
+                          {itemSoldOut ? ' · Sold Out' : ''}
                         </button>
                       );
                     })
@@ -832,42 +839,50 @@ export function MenuSection({
 
                     {/* Stepper + Compact Split "₱Price | Add to order" Gold Pill CTA */}
                     <div className="mt-6 flex max-w-[390px] flex-wrap items-center gap-2.5">
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#08130B]/80 px-1.5 py-1">
-                        <button
-                          type="button"
-                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                          aria-label="Decrease quantity"
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-[#162719] text-[#FAF6EC] transition hover:bg-[#DFB96F] hover:text-[#08130B]"
-                        >
-                          <Minus className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                        <span className="min-w-[18px] text-center text-xs font-bold text-[#FAF6EC]">
-                          {quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setQuantity((q) => q + 1)}
-                          aria-label="Increase quantity"
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-[#162719] text-[#FAF6EC] transition hover:bg-[#DFB96F] hover:text-[#08130B]"
-                        >
-                          <Plus className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                      </div>
+                      {soldOutSet.has(featuredDish.id) ? (
+                        <div className="inline-flex min-h-[40px] w-full items-center justify-center rounded-full border border-rose-400/40 bg-rose-500/15 px-5 py-2 text-xs font-bold uppercase tracking-wider text-rose-200">
+                          Currently Sold Out Today at Km. 64 Kitchen
+                        </div>
+                      ) : (
+                        <>
+                          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#08130B]/80 px-1.5 py-1">
+                            <button
+                              type="button"
+                              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                              aria-label="Decrease quantity"
+                              className="flex h-7 w-7 items-center justify-center rounded-full bg-[#162719] text-[#FAF6EC] transition hover:bg-[#DFB96F] hover:text-[#08130B]"
+                            >
+                              <Minus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                            <span className="min-w-[18px] text-center text-xs font-bold text-[#FAF6EC]">
+                              {quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setQuantity((q) => q + 1)}
+                              aria-label="Increase quantity"
+                              className="flex h-7 w-7 items-center justify-center rounded-full bg-[#162719] text-[#FAF6EC] transition hover:bg-[#DFB96F] hover:text-[#08130B]"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </div>
 
-                      <button
-                        type="button"
-                        onClick={handleAddFeaturedToOrder}
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-3.5 rounded-full bg-[#DFB96F] px-5 py-2 text-xs font-bold text-[#08130B] shadow-lg transition hover:bg-[#E7C88B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] active:scale-[0.99] sm:max-w-[260px] sm:text-[13px]"
-                      >
-                        <span className="tabular-nums">
-                          {formatPeso(builderLineTotal)}
-                        </span>
-                        <span
-                          className="h-3.5 w-px bg-[#08130B]/25"
-                          aria-hidden="true"
-                        />
-                        <span>Add to order</span>
-                      </button>
+                          <button
+                            type="button"
+                            onClick={handleAddFeaturedToOrder}
+                            className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-3.5 rounded-full bg-[#DFB96F] px-5 py-2 text-xs font-bold text-[#08130B] shadow-lg transition hover:bg-[#E7C88B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] active:scale-[0.99] sm:max-w-[260px] sm:text-[13px]"
+                          >
+                            <span className="tabular-nums">
+                              {formatPeso(builderLineTotal)}
+                            </span>
+                            <span
+                              className="h-3.5 w-px bg-[#08130B]/25"
+                              aria-hidden="true"
+                            />
+                            <span>Add to order</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -912,14 +927,20 @@ export function MenuSection({
                         {formatPeso(pairing.price)}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onQuickAdd && onQuickAdd(pairing)}
-                      aria-label={`Quick add ${pairing.name} to order`}
-                      className="absolute bottom-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#DFB96F] text-[#08130B] shadow-xs transition hover:bg-[#E7C88B] active:scale-95"
-                    >
-                      <Plus className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
-                    </button>
+                    {soldOutSet.has(pairing.id) ? (
+                      <span className="absolute bottom-2.5 right-2.5 rounded-full border border-rose-400/35 bg-rose-500/15 px-2 py-0.5 text-[9px] font-bold uppercase text-rose-200">
+                        Sold Out
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onQuickAdd && onQuickAdd(pairing)}
+                        aria-label={`Quick add ${pairing.name} to order`}
+                        className="absolute bottom-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#DFB96F] text-[#08130B] shadow-xs transition hover:bg-[#E7C88B] active:scale-95"
+                      >
+                        <Plus className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

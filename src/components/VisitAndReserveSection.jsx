@@ -26,10 +26,15 @@ import {
   Smartphone,
   Wallet,
   Building2,
+  Upload,
+  Loader2,
+  PauseCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { MENU_CATEGORIES, MENU_ITEMS, RESTAURANT_INFO } from '../data/menuData';
 import { formatPeso } from '../utils/hours';
 import { useSectionReveal } from '../hooks/useSectionReveal';
+import { uploadPaymentReceipt } from '@/services/storeControlService';
 import {
   ONLINE_PAYMENT_METHODS,
   getPaymentMethodConfig,
@@ -59,7 +64,12 @@ const PAYMENT_ICONS = {
   Bank: Building2,
 };
 
-export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
+export function VisitAndReserveSection({ openStatus, trayItems = [], storeControls = null }) {
+  const soldOutSet = useMemo(
+    () => new Set(storeControls?.soldOutDishIds || []),
+    [storeControls?.soldOutDishIds],
+  );
+  const reservationsPaused = Boolean(storeControls?.reservationsPaused);
   const [infoRef, infoRevealed] = useSectionReveal(0.06);
   const [bookRef, bookRevealed] = useSectionReveal(0.06);
   const todayIso = useMemo(() => {
@@ -93,9 +103,13 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
   const [preorderSearch, setPreorderSearch] = useState('');
   const [preorderSelections, setPreorderSelections] = useState({});
 
-  // Step 2: 50% Downpayment online transfer & Reference # verification
+  // Step 3: 50% Downpayment online transfer, Ref # & optional receipt screenshot
   const [paymentMethod, setPaymentMethod] = useState('GCash');
   const [paymentRef, setPaymentRef] = useState('');
+  const [receiptPath, setReceiptPath] = useState('');
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState('');
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [receiptError, setReceiptError] = useState('');
   const [paymentQrDataUrl, setPaymentQrDataUrl] = useState('');
   const [copiedAccount, setCopiedAccount] = useState(false);
 
@@ -111,6 +125,12 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
     () => Object.values(preorderSelections).filter((it) => it && it.qty > 0),
     [preorderSelections],
   );
+
+  const soldOutPreorderItems = useMemo(
+    () => preorderList.filter((it) => soldOutSet.has(it.dishId)),
+    [preorderList, soldOutSet],
+  );
+  const hasSoldOutPreorder = soldOutPreorderItems.length > 0;
 
   const preorderItemCount = useMemo(
     () => preorderList.reduce((sum, it) => sum + it.qty, 0),
@@ -144,6 +164,10 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
 
   const adjustPreorderDish = (dish, delta) => {
     setFormError('');
+    if (delta > 0 && soldOutSet.has(dish.id)) {
+      setFormError(`Sorry, ${dish.name} is currently sold out today.`);
+      return;
+    }
     setPreorderSelections((prev) => {
       const current = prev[dish.id];
       const nextQty = Math.min(15, Math.max(0, (current?.qty || 0) + delta));
@@ -172,6 +196,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
       const next = { ...prev };
       for (const entry of trayItems) {
         if (!entry?.dish?.id || !entry.quantity) continue;
+        if (soldOutSet.has(entry.dish.id)) continue;
         const metaParts = [];
         if (entry.variantLabel && entry.variantLabel !== 'Standard') {
           metaParts.push(entry.variantLabel);
@@ -332,18 +357,63 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
       );
       return;
     }
+    if (hasSoldOutPreorder) {
+      setFormError(
+        `Please remove sold-out dish(es) before continuing: ${soldOutPreorderItems
+          .map((i) => i.name)
+          .join(', ')}.`,
+      );
+      return;
+    }
     setBookingStep(3);
+  };
+
+  const handleReceiptFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setReceiptError('');
+    setReceiptUploading(true);
+    try {
+      const uploaded = await uploadPaymentReceipt(file, 'reservation');
+      setReceiptPath(uploaded.receiptPath);
+      setReceiptPreviewUrl(uploaded.previewUrl);
+    } catch (err) {
+      setReceiptError(
+        err instanceof Error ? err.message : 'Could not upload receipt screenshot.',
+      );
+    } finally {
+      setReceiptUploading(false);
+    }
   };
 
   const handleSubmitReservation = async (e) => {
     e.preventDefault();
     setFormError('');
 
+    if (reservationsPaused) {
+      setFormError(
+        storeControls?.reservationsPauseMessage ||
+          'Table reservations are temporarily paused during peak service.',
+      );
+      return;
+    }
+
     if (preorderList.length === 0) {
       setBookingStep(2);
       setFormError('Please select at least 1 PIYO dish to pre-order.');
       return;
     }
+
+    if (hasSoldOutPreorder) {
+      setBookingStep(2);
+      setFormError(
+        `Sorry, ${soldOutPreorderItems.map((i) => i.name).join(', ')} just sold out today. Please remove or swap before submitting.`,
+      );
+      return;
+    }
+
+    if (receiptUploading) return;
 
     const cleanedRef = paymentRef.trim().toUpperCase().replace(/\s+/g, ' ');
     const refAlnumLen = cleanedRef.replace(/[^A-Z0-9]/g, '').length;
@@ -377,6 +447,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
         paymentMethod,
         paymentProvider: 'manual_ref',
         paymentRef: cleanedRef,
+        paymentReceiptPath: receiptPath || undefined,
         websiteUrl,
         formFillMs: Date.now() - formStartedAtRef.current,
       });
@@ -384,6 +455,9 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
       setLookupOpen(false);
       setBookingStep(1);
       setPaymentRef('');
+      setReceiptPath('');
+      setReceiptPreviewUrl('');
+      setReceiptError('');
       setPreorderSelections({});
     } catch (err) {
       setFormError(
@@ -743,7 +817,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                 </p>
 
                 {/* Clean 3-Step Guided Progress Bar */}
-                {!lookupOpen && !activeReservation && (
+                {!lookupOpen && !activeReservation && !reservationsPaused && (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
                     {[
                       { step: 1, label: '1. Details' },
@@ -1064,7 +1138,45 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                       </div>
                     </div>
                   );
-                })() : bookingStep === 1 ? (
+                })() : reservationsPaused ? (
+                  /* Rush-Hour Table Reservations Paused Notice */
+                  <div className="space-y-4 py-2">
+                    <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-5 text-center sm:p-6">
+                      <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-500/15 text-amber-300">
+                        <PauseCircle className="h-6 w-6" aria-hidden="true" />
+                      </span>
+                      <p className="mt-3 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                        Peak Tagaytay Service · Temporarily Paused
+                      </p>
+                      <h4 className="mt-1 font-serif text-xl font-semibold text-[#FAF6EC] sm:text-2xl">
+                        Table Reservations Are Paused Right Now
+                      </h4>
+                      <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#E3EADF] sm:text-[13px]">
+                        {storeControls?.reservationsPauseMessage}
+                      </p>
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                        <a
+                          href={`tel:${RESTAURANT_INFO.mobileTel}`}
+                          className="inline-flex h-[42px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] transition hover:brightness-105"
+                        >
+                          <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Call {RESTAURANT_INFO.mobile}</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLookupOpen(true);
+                            setLookupError('');
+                          }}
+                          className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#DFB96F]/35 bg-[#061009] px-4 text-[11px] font-bold uppercase tracking-[0.14em] text-[#DFB96F] transition hover:border-[#DFB96F]/65"
+                        >
+                          <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Check Existing Booking</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : bookingStep === 1 ? (
                   /* Step 1: Compact Guest & Table Details (fits cleanly in one viewport alongside PIYO Tagaytay info) */
                   <form onSubmit={handleProceedToPreorder} className="space-y-3 sm:space-y-3.5">
                     {/* Guest Name & Mobile Number Row */}
@@ -1377,14 +1489,26 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                       </div>
 
                       {/* Breathable Dish Picker Grid with Minimal Thin Gold Scrollbar */}
+                      {hasSoldOutPreorder && (
+                        <div className="flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/15 px-3 py-2 text-[11px] text-rose-200">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+                          <span>
+                            <strong>Sold Out Update:</strong> Remove{' '}
+                            {soldOutPreorderItems.map((i) => i.name).join(', ')} before continuing.
+                          </span>
+                        </div>
+                      )}
                       <div className="piyo-minimal-scroll grid max-h-[210px] grid-cols-1 gap-1.5 overflow-y-auto pr-1.5 sm:grid-cols-2">
                         {filteredMenuDishes.map((dish) => {
                           const qty = preorderSelections[dish.id]?.qty || 0;
+                          const isSoldOut = soldOutSet.has(dish.id);
                           return (
                             <div
                               key={dish.id}
                               className={`flex items-center justify-between gap-2 rounded-xl border p-1.5 transition ${
-                                qty > 0
+                                isSoldOut
+                                  ? 'border-rose-400/25 bg-[#0B190F]/55 opacity-75'
+                                  : qty > 0
                                   ? 'border-[#DFB96F]/55 bg-[#DFB96F]/10'
                                   : 'border-white/8 bg-[#0B190F]/85 hover:border-white/20'
                               }`}
@@ -1394,7 +1518,9 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                                   src={dish.image}
                                   alt={dish.name}
                                   loading="lazy"
-                                  className="h-9 w-9 shrink-0 rounded-lg object-cover"
+                                  className={`h-9 w-9 shrink-0 rounded-lg object-cover ${
+                                    isSoldOut ? 'grayscale opacity-70' : ''
+                                  }`}
                                 />
                                 <div className="min-w-0">
                                   <p className="truncate text-[11.5px] font-semibold text-[#FAF6EC]">
@@ -1407,7 +1533,11 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                               </div>
 
                               <div className="flex shrink-0 items-center gap-1">
-                                {qty > 0 ? (
+                                {isSoldOut && qty === 0 ? (
+                                  <span className="inline-flex h-7 items-center rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 text-[9.5px] font-extrabold uppercase tracking-wider text-rose-200">
+                                    Sold Out
+                                  </span>
+                                ) : qty > 0 ? (
                                   <div className="inline-flex items-center rounded-full border border-[#DFB96F]/45 bg-[#061009] p-0.5">
                                     <button
                                       type="button"
@@ -1422,9 +1552,10 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                                     </span>
                                     <button
                                       type="button"
+                                      disabled={isSoldOut}
                                       onClick={() => adjustPreorderDish(dish, 1)}
                                       aria-label={`Add another ${dish.name}`}
-                                      className="grid h-5 w-5 place-items-center rounded-full text-[#FAF6EC] hover:bg-white/10"
+                                      className="grid h-5 w-5 place-items-center rounded-full text-[#FAF6EC] hover:bg-white/10 disabled:opacity-35"
                                     >
                                       <Plus className="h-2.5 w-2.5" />
                                     </button>
@@ -1647,6 +1778,77 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                           className="min-h-[42px] w-full rounded-xl border border-[#DFB96F]/45 bg-[#0B190F] px-3.5 py-2 font-mono text-sm font-bold uppercase tracking-wide text-[#FAF6EC] placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-[#6B8275] focus:border-[#DFB96F] focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/30"
                         />
                       </div>
+
+                      {/* Optional 50% Deposit Receipt Screenshot Upload (strictly private; visible only to PIN-locked cashier) */}
+                      <div className="space-y-1.5 border-t border-[#FAF6EC]/10 pt-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#B7C9BE]">
+                            Receipt Screenshot{' '}
+                            <span className="font-normal normal-case tracking-normal text-[#8DA496]">
+                              (Optional · helps cashier verify faster)
+                            </span>
+                          </span>
+                          {receiptPreviewUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReceiptPath('');
+                                setReceiptPreviewUrl('');
+                                setReceiptError('');
+                              }}
+                              className="text-[10.5px] font-bold text-rose-300 hover:underline"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+
+                        {receiptPreviewUrl ? (
+                          <div className="flex items-center gap-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 p-2">
+                            <img
+                              src={receiptPreviewUrl}
+                              alt="Uploaded 50% deposit receipt preview"
+                              className="h-11 w-11 shrink-0 rounded-lg border border-white/15 object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="flex items-center gap-1 text-xs font-bold text-emerald-200">
+                                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                                <span>Receipt Screenshot Attached</span>
+                              </p>
+                              <p className="text-[10.5px] text-[#B7C9BE]">
+                                Stored privately — visible only to PIYO cashier
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#DFB96F]/35 bg-[#0B190F] px-3 py-2 text-[11px] font-bold text-[#DFB96F] transition hover:border-[#DFB96F]/70 hover:bg-[#132519]">
+                            {receiptUploading ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <span>Uploading receipt screenshot…</span>
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="h-3.5 w-3.5" />
+                                <span>Attach {activePayment.shortLabel} Receipt Screenshot (JPG / PNG)</span>
+                              </>
+                            )}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              disabled={receiptUploading}
+                              onChange={handleReceiptFileChange}
+                              className="sr-only"
+                            />
+                          </label>
+                        )}
+
+                        {receiptError && (
+                          <p className="text-[11px] font-medium text-rose-300">
+                            {receiptError}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     {formError && (
@@ -1657,12 +1859,14 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
 
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || receiptUploading}
                       className="flex h-[46px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] disabled:opacity-60 sm:rounded-xl"
                     >
                       <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>
-                        {submitting
+                        {receiptUploading
+                          ? 'Uploading Receipt Screenshot…'
+                          : submitting
                           ? 'Submitting 50% Downpayment…'
                           : `Submit 50% Downpayment (${formatPeso(downpaymentAmount)}) & Reserve`}
                       </span>

@@ -31,9 +31,25 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Plus,
+  SlidersHorizontal,
+  TrendingUp,
+  Image as ImageIcon,
+  PauseCircle,
+  Loader2,
 } from "lucide-react";
+import { KitchenStoreControls } from "@/components/KitchenStoreControls";
+import {
+  DEFAULT_STORE_CONTROLS,
+  fetchStoreControls,
+  getStaffReceiptSignedUrl,
+  subscribeToStoreUpdates,
+  updateStoreControls,
+  type StoreControlState,
+} from "@/services/storeControlService";
 import {
   downloadFullJsonBackup,
   downloadOrdersCsv,
@@ -94,12 +110,15 @@ const SESSION_PIN_KEY = "piyo_kitchen_pin_v1";
 const STORAGE_PAPER_KEY = "piyo_receipt_paper_mm_v1";
 const DEFAULT_LOCAL_PIN = "2025";
 
-type KitchenTab = "orders" | "payments" | "reservations" | "qr";
+type KitchenTab = "orders" | "payments" | "reservations" | "controls" | "qr";
 
 function getKitchenTabFromHash(): KitchenTab {
   if (typeof window === "undefined") return "orders";
   const hash = window.location.hash.toLowerCase();
   if (hash.startsWith("#kitchen/qr")) return "qr";
+  if (hash.startsWith("#kitchen/controls") || hash.startsWith("#kitchen/menu")) {
+    return "controls";
+  }
   if (hash.startsWith("#kitchen/payments")) return "payments";
   if (
     hash.startsWith("#kitchen/reservations") ||
@@ -108,6 +127,32 @@ function getKitchenTabFromHash(): KitchenTab {
     return "reservations";
   }
   return "orders";
+}
+
+function getManilaDateKey(input: string | number | Date): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(input));
+  } catch {
+    return new Date(input).toISOString().slice(0, 10);
+  }
+}
+
+function formatManilaTodayLabel(nowMs: number): string {
+  try {
+    return new Intl.DateTimeFormat("en-PH", {
+      timeZone: "Asia/Manila",
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    }).format(new Date(nowMs));
+  } catch {
+    return "Today";
+  }
 }
 
 type ReceiptPaperMm = 58 | 80;
@@ -392,11 +437,13 @@ export function KitchenDashboard({
       const nextHash =
         nextTab === "qr"
           ? "#kitchen/qr"
-          : nextTab === "payments"
-            ? "#kitchen/payments"
-            : nextTab === "reservations"
-              ? "#kitchen/reservations"
-              : "#kitchen/orders";
+          : nextTab === "controls"
+            ? "#kitchen/controls"
+            : nextTab === "payments"
+              ? "#kitchen/payments"
+              : nextTab === "reservations"
+                ? "#kitchen/reservations"
+                : "#kitchen/orders";
       if (window.location.hash.toLowerCase() !== nextHash) {
         window.history.pushState(
           null,
@@ -465,6 +512,23 @@ export function KitchenDashboard({
   const [resBusyId, setResBusyId] = useState<string | null>(null);
   const [copiedResId, setCopiedResId] = useState<string | null>(null);
   const [copiedOrderRefId, setCopiedOrderRefId] = useState<string | null>(null);
+  const [storeControls, setStoreControls] = useState<StoreControlState>(
+    () => DEFAULT_STORE_CONTROLS,
+  );
+  const [storeSaving, setStoreSaving] = useState(false);
+  const [storeError, setStoreError] = useState("");
+  const [storeNotice, setStoreNotice] = useState("");
+  const [showShiftSummary, setShowShiftSummary] = useState(true);
+  const [receiptLightbox, setReceiptLightbox] = useState<{
+    title: string;
+    subtitle: string;
+    refNumber?: string;
+    amountLabel?: string;
+    url: string;
+    path?: string;
+    loading?: boolean;
+    error?: string;
+  } | null>(null);
   const knownPendingResIdsRef = useRef<Set<string>>(new Set());
   const resInitializedRef = useRef(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -624,6 +688,116 @@ export function KitchenDashboard({
     }, 3000);
   }, [unlocked, fetchReservations]);
 
+  const refreshStoreControls = useCallback(async () => {
+    try {
+      const next = await fetchStoreControls();
+      setStoreControls(next);
+    } catch {
+      // Keep last known controls
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!unlocked) return undefined;
+    void refreshStoreControls();
+    return subscribeToStoreUpdates(() => {
+      void refreshStoreControls();
+    }, 20_000);
+  }, [unlocked, refreshStoreControls]);
+
+  const handleUpdateStoreControls = useCallback(
+    async (
+      patch: Partial<
+        Pick<
+          StoreControlState,
+          | "soldOutDishIds"
+          | "pickupPaused"
+          | "pickupPauseMessage"
+          | "reservationsPaused"
+          | "reservationsPauseMessage"
+        >
+      >,
+      successMsg?: string,
+    ) => {
+      setStoreSaving(true);
+      setStoreError("");
+      try {
+        const updated = await updateStoreControls(patch, activePin);
+        setStoreControls(updated);
+        if (successMsg) {
+          setStoreNotice(successMsg);
+          window.setTimeout(() => setStoreNotice(""), 4500);
+        }
+      } catch (err) {
+        const authErr = formatKitchenAuthError(err);
+        if (authErr.isAuthError) {
+          setUnlocked(false);
+          setActivePin("");
+          setPinError(authErr.message);
+        } else {
+          setStoreError(authErr.message);
+        }
+      } finally {
+        setStoreSaving(false);
+      }
+    },
+    [activePin],
+  );
+
+  const handleInspectReceipt = useCallback(
+    async (info: {
+      title: string;
+      subtitle: string;
+      refNumber?: string;
+      amountLabel?: string;
+      url?: string;
+      path?: string;
+    }) => {
+      if (info.url) {
+        setReceiptLightbox({
+          title: info.title,
+          subtitle: info.subtitle,
+          refNumber: info.refNumber,
+          amountLabel: info.amountLabel,
+          url: info.url,
+          path: info.path,
+          loading: false,
+        });
+        return;
+      }
+      if (!info.path) return;
+      setReceiptLightbox({
+        title: info.title,
+        subtitle: info.subtitle,
+        refNumber: info.refNumber,
+        amountLabel: info.amountLabel,
+        url: "",
+        path: info.path,
+        loading: true,
+      });
+      try {
+        const signedUrl = await getStaffReceiptSignedUrl(info.path, activePin);
+        setReceiptLightbox((cur) =>
+          cur ? { ...cur, url: signedUrl, loading: false, error: undefined } : null,
+        );
+      } catch (err) {
+        setReceiptLightbox((cur) =>
+          cur
+            ? {
+                ...cur,
+                loading: false,
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : "Could not load payment receipt image.",
+              }
+            : null,
+        );
+      }
+    },
+    [activePin],
+  );
+
   const handleUpdateReservation = async (
     res: TableReservation,
     nextStatus: ReservationStatus,
@@ -741,6 +915,101 @@ export function KitchenDashboard({
   };
 
   const totalHeldPayments = pendingPayments.length + pendingReservationPayments.length;
+  const activeStoreAlertCount =
+    storeControls.soldOutDishIds.length +
+    (storeControls.pickupPaused ? 1 : 0) +
+    (storeControls.reservationsPaused ? 1 : 0);
+
+  // Live Today's Shift / Closing Sales Summary (Asia/Manila calendar day)
+  const shiftSummary = useMemo(() => {
+    const todayKey = getManilaDateKey(nowMs);
+    let paidPickupSalesPhp = 0;
+    let paidPickupCount = 0;
+    let dineInBillsPhp = 0;
+    let dineInPaidPhp = 0;
+    let dineInOpenPhp = 0;
+    let dineInCount = 0;
+    const dishTotals = new Map<string, number>();
+
+    for (const o of orders) {
+      if (o.status === "cancelled") continue;
+      if (getManilaDateKey(o.createdAt) !== todayKey) continue;
+      const grand = getOrderGrandTotal(o);
+      if (o.orderType === "Dine-In") {
+        dineInBillsPhp += grand;
+        dineInCount += 1;
+        if (o.paymentStatus === "paid") {
+          dineInPaidPhp += grand;
+        } else {
+          dineInOpenPhp += grand;
+        }
+      } else if (o.paymentStatus === "paid") {
+        paidPickupSalesPhp += grand;
+        paidPickupCount += 1;
+      }
+      for (const it of o.items || []) {
+        if (!it?.name) continue;
+        dishTotals.set(it.name, (dishTotals.get(it.name) || 0) + (Number(it.qty) || 1));
+      }
+    }
+
+    let verifiedDepositsPhp = 0;
+    let verifiedDepositsCount = 0;
+    let remainingBalancesPhp = 0;
+    let remainingBalancesCount = 0;
+
+    for (const r of reservations) {
+      if (r.status === "cancelled") continue;
+      const paidDateKey = r.downpaymentPaidAt
+        ? getManilaDateKey(r.downpaymentPaidAt)
+        : getManilaDateKey(r.createdAt);
+      const isPaidToday = r.paymentStatus === "paid" && paidDateKey === todayKey;
+      const isVisitingToday = r.visitDate === todayKey;
+
+      if (isPaidToday && (r.downpaymentAmount || 0) > 0) {
+        verifiedDepositsPhp += r.downpaymentAmount || 0;
+        verifiedDepositsCount += 1;
+      }
+      if (
+        r.paymentStatus === "paid" &&
+        (r.remainingBalance || 0) > 0 &&
+        (r.status === "confirmed" || r.status === "seated") &&
+        (isVisitingToday || isPaidToday)
+      ) {
+        remainingBalancesPhp += r.remainingBalance || 0;
+        remainingBalancesCount += 1;
+      }
+      if (isVisitingToday && r.paymentStatus === "paid") {
+        for (const it of r.preorderItems || []) {
+          if (!it?.name) continue;
+          dishTotals.set(it.name, (dishTotals.get(it.name) || 0) + (Number(it.qty) || 1));
+        }
+      }
+    }
+
+    const totalCollectedTodayPhp =
+      paidPickupSalesPhp + dineInPaidPhp + verifiedDepositsPhp;
+    const topDishesToday = Array.from(dishTotals.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([name, qty]) => ({ name, qty }));
+
+    return {
+      todayLabel: formatManilaTodayLabel(nowMs),
+      paidPickupSalesPhp,
+      paidPickupCount,
+      dineInBillsPhp,
+      dineInPaidPhp,
+      dineInOpenPhp,
+      dineInCount,
+      verifiedDepositsPhp,
+      verifiedDepositsCount,
+      remainingBalancesPhp,
+      remainingBalancesCount,
+      totalCollectedTodayPhp,
+      topDishesToday,
+    };
+  }, [orders, reservations, nowMs]);
 
   const reservationCounts = useMemo(() => {
     const map: Record<ReservationStatus | "active", number> = {
@@ -1305,6 +1574,30 @@ export function KitchenDashboard({
                 </button>
                 <button
                   type="button"
+                  onClick={() => navigateTab("controls")}
+                  aria-current={tab === "controls" ? "page" : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    tab === "controls"
+                      ? "bg-[#DFB96F] text-[#08130B]"
+                      : "text-[#B7C7BD] hover:text-white"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>Menu &amp; Rush</span>
+                  {activeStoreAlertCount > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                        storeControls.pickupPaused || storeControls.reservationsPaused
+                          ? "bg-amber-400 text-[#08130B]"
+                          : "bg-rose-500 text-white"
+                      }`}
+                    >
+                      {activeStoreAlertCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={() => navigateTab("qr")}
                   aria-current={tab === "qr" ? "page" : undefined}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
@@ -1382,8 +1675,8 @@ export function KitchenDashboard({
             </div>
           </div>
 
-          {/* Mobile Row 2: Full-Width Labeled Navigation Bar (Orders | Pay | Bookings | QR) */}
-          <div className="mt-2 grid grid-cols-4 rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden">
+          {/* Mobile Row 2: Full-Width Labeled Navigation Bar (Orders | Pay | Book | Menu | QR) */}
+          <div className="mt-2 grid grid-cols-5 rounded-full border border-white/10 bg-[#0D1C11] p-0.5 lg:hidden">
             <button
               type="button"
               onClick={() => navigateTab("orders")}
@@ -1458,6 +1751,30 @@ export function KitchenDashboard({
             </button>
             <button
               type="button"
+              onClick={() => navigateTab("controls")}
+              aria-current={tab === "controls" ? "page" : undefined}
+              className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold transition ${
+                tab === "controls"
+                  ? "bg-[#DFB96F] text-[#08130B]"
+                  : "text-[#B7C7BD] hover:text-white"
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+              <span>Menu</span>
+              {activeStoreAlertCount > 0 && (
+                <span
+                  className={`rounded-full px-1 py-0.2 text-[9.5px] font-extrabold tabular-nums ${
+                    storeControls.pickupPaused || storeControls.reservationsPaused
+                      ? "bg-amber-400 text-[#08130B]"
+                      : "bg-rose-500 text-white"
+                  }`}
+                >
+                  {activeStoreAlertCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => navigateTab("qr")}
               aria-current={tab === "qr" ? "page" : undefined}
               className={`inline-flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-bold transition ${
@@ -1472,6 +1789,34 @@ export function KitchenDashboard({
           </div>
         </div>
       </header>
+
+      {/* Active Rush-Hour Pause Reminder Strip (so staff never forgets to resume after peak rush) */}
+      {(storeControls.pickupPaused || storeControls.reservationsPaused) && (
+        <div className="border-b border-amber-400/40 bg-amber-500/15 px-4 py-2 text-amber-100">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+            <span className="inline-flex items-center gap-2">
+              <PauseCircle className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                <strong className="text-amber-200">Rush-Hour Pause Active:</strong>{" "}
+                {[
+                  storeControls.pickupPaused ? "Online Pick-up Orders" : null,
+                  storeControls.reservationsPaused ? "Table Reservations" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" & ")}{" "}
+                temporarily paused on customer site.
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => navigateTab("controls")}
+              className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold text-[#08130B] transition hover:bg-amber-300"
+            >
+              Manage / Resume →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Incoming New Table Reservation Alert Banner */}
       {flashNewReservation && (
@@ -1536,6 +1881,134 @@ export function KitchenDashboard({
       <main className="mx-auto max-w-7xl px-3.5 py-3.5 sm:px-6 sm:py-6">
         {tab === "orders" ? (
           <div className="space-y-3.5 sm:space-y-5">
+            {/* Today's Shift / Closing Sales Summary Card (Asia/Manila live KPIs) */}
+            <section
+              aria-label="Today's shift and closing sales summary"
+              className="overflow-hidden rounded-3xl border border-[#DFB96F]/25 bg-gradient-to-br from-[#0E1E13] via-[#0B180F] to-[#08130B] shadow-lg"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#DFB96F]">
+                    <TrendingUp className="h-3 w-3" />
+                    <span>Today&apos;s Shift · {shiftSummary.todayLabel}</span>
+                  </span>
+                  <span className="text-xs font-semibold text-[#C8D6CD]">
+                    Collected:{" "}
+                    <strong className="font-mono text-[#FAF6EC]">
+                      {formatPeso(shiftSummary.totalCollectedTodayPhp)}
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenBackupModal()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/40 bg-[#DFB96F]/15 px-3 py-1 text-[11px] font-bold text-[#DFB96F] transition hover:bg-[#DFB96F] hover:text-[#08130B]"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Closing Backup CSV</span>
+                    <span className="sm:hidden">CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowShiftSummary((v) => !v)}
+                    aria-expanded={showShiftSummary}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/12 bg-white/5 text-[#B7C7BD] transition hover:text-white"
+                    title={showShiftSummary ? "Collapse shift summary" : "Expand shift summary"}
+                  >
+                    {showShiftSummary ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {showShiftSummary && (
+                <div className="space-y-3 border-t border-white/8 px-4 py-3.5 sm:px-5">
+                  <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                    <div className="rounded-2xl border border-emerald-400/20 bg-[#061009]/90 p-3">
+                      <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-emerald-300/90">
+                        Paid Pick-up Sales
+                      </p>
+                      <p className="mt-1 font-serif text-xl font-bold tabular-nums text-[#FAF6EC] sm:text-2xl">
+                        {formatPeso(shiftSummary.paidPickupSalesPhp)}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] text-[#8EA395]">
+                        {shiftSummary.paidPickupCount}{" "}
+                        {shiftSummary.paidPickupCount === 1 ? "paid order" : "paid orders"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#DFB96F]/25 bg-[#061009]/90 p-3">
+                      <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#DFB96F]">
+                        Dine-In Counter Bills
+                      </p>
+                      <p className="mt-1 font-serif text-xl font-bold tabular-nums text-[#FAF6EC] sm:text-2xl">
+                        {formatPeso(shiftSummary.dineInBillsPhp)}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] text-[#8EA395]">
+                        {shiftSummary.dineInCount} tables ·{" "}
+                        <span className="text-emerald-300">
+                          {formatPeso(shiftSummary.dineInPaidPhp)} paid
+                        </span>
+                        {shiftSummary.dineInOpenPhp > 0 && (
+                          <> · {formatPeso(shiftSummary.dineInOpenPhp)} open</>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-emerald-400/20 bg-[#061009]/90 p-3">
+                      <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-emerald-300/90">
+                        Verified 50% Deposits
+                      </p>
+                      <p className="mt-1 font-serif text-xl font-bold tabular-nums text-[#FAF6EC] sm:text-2xl">
+                        {formatPeso(shiftSummary.verifiedDepositsPhp)}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] text-[#8EA395]">
+                        {shiftSummary.verifiedDepositsCount}{" "}
+                        {shiftSummary.verifiedDepositsCount === 1 ? "booking" : "bookings"} verified
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-amber-400/25 bg-[#061009]/90 p-3">
+                      <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-amber-300">
+                        50% Balance at Tables
+                      </p>
+                      <p className="mt-1 font-serif text-xl font-bold tabular-nums text-[#FAF6EC] sm:text-2xl">
+                        {formatPeso(shiftSummary.remainingBalancesPhp)}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] text-[#8EA395]">
+                        {shiftSummary.remainingBalancesCount}{" "}
+                        {shiftSummary.remainingBalancesCount === 1 ? "table" : "tables"} to collect
+                      </p>
+                    </div>
+                  </div>
+
+                  {shiftSummary.topDishesToday.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-white/8 pt-2.5 text-[11px]">
+                      <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-[#8EA395]">
+                        Top Dishes Today:
+                      </span>
+                      {shiftSummary.topDishesToday.map((dish) => (
+                        <span
+                          key={dish.name}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/25 bg-[#061009] px-2.5 py-0.5 font-semibold text-[#E5ECE7]"
+                        >
+                          <span className="font-mono font-bold text-[#DFB96F]">
+                            {dish.qty}×
+                          </span>
+                          <span>{dish.name}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
             {/* Filter & Action Strip — Compact Single-Row Scrollable Filters with ‹ › Arrows + Slim Actions on Mobile */}
             <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-3">
               <div className="flex min-w-0 items-center gap-1 lg:block">
@@ -1878,6 +2351,25 @@ export function KitchenDashboard({
                                 )}
                               </button>
                             </div>
+                          )}
+                          {(order.paymentReceiptUrl || order.paymentReceiptPath) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleInspectReceipt({
+                                  title: `Order #${String(order.orderNumber).padStart(4, "0")} Receipt`,
+                                  subtitle: `${order.customer || "Online Guest"} · ${getPaymentMethodLabel(order.paymentMethod)}`,
+                                  refNumber: order.paymentRef,
+                                  amountLabel: formatPeso(grandTotal),
+                                  url: order.paymentReceiptUrl,
+                                  path: order.paymentReceiptPath,
+                                })
+                              }
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#0D1C11]/20 bg-white/90 px-2.5 py-1.5 text-[10.5px] font-bold text-[#0D1C11] transition hover:bg-white"
+                            >
+                              <ImageIcon className="h-3.5 w-3.5 text-[#8A5316]" />
+                              <span>View Attached Payment Receipt Screenshot</span>
+                            </button>
                           )}
                         </div>
                       )}
@@ -2319,6 +2811,43 @@ export function KitchenDashboard({
                                   </button>
                                 )}
                               </div>
+
+                              {(res.paymentReceiptUrl || res.paymentReceiptPath) && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleInspectReceipt({
+                                      title: `Reservation #${res.bookingCode} · 50% DP Receipt`,
+                                      subtitle: `${res.guestName} · ${payLabel} (${formatPeso(res.downpaymentAmount || 0)})`,
+                                      refNumber: res.paymentRef,
+                                      amountLabel: formatPeso(res.downpaymentAmount || 0),
+                                      url: res.paymentReceiptUrl,
+                                      path: res.paymentReceiptPath,
+                                    })
+                                  }
+                                  className="flex w-full items-center gap-2.5 rounded-2xl border border-emerald-700/30 bg-white p-2 text-left transition hover:border-emerald-700 hover:bg-emerald-50/40"
+                                >
+                                  {res.paymentReceiptUrl ? (
+                                    <img
+                                      src={res.paymentReceiptUrl}
+                                      alt={`50% downpayment receipt for #${res.bookingCode}`}
+                                      className="h-12 w-12 shrink-0 rounded-xl border border-[#0D1C11]/15 object-cover"
+                                    />
+                                  ) : (
+                                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-800">
+                                      <ImageIcon className="h-5 w-5" />
+                                    </span>
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+                                      Receipt Screenshot Attached
+                                    </p>
+                                    <p className="text-xs font-bold text-[#08130B]">
+                                      Tap to inspect transfer proof →
+                                    </p>
+                                  </div>
+                                </button>
+                              )}
                             </div>
 
                             {/* Pre-Ordered Dishes & Optional Table Assignment */}
@@ -2516,6 +3045,43 @@ export function KitchenDashboard({
                             </button>
                           )}
                         </div>
+
+                        {(order.paymentReceiptUrl || order.paymentReceiptPath) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleInspectReceipt({
+                                title: `Pick-up Order #${String(order.orderNumber).padStart(4, "0")} Receipt`,
+                                subtitle: `${order.customer || "Online Guest"} · ${payLabel} (${formatPeso(grandTotal)})`,
+                                refNumber: order.paymentRef,
+                                amountLabel: formatPeso(grandTotal),
+                                url: order.paymentReceiptUrl,
+                                path: order.paymentReceiptPath,
+                              })
+                            }
+                            className="flex w-full items-center gap-2.5 rounded-2xl border border-emerald-700/30 bg-white p-2 text-left transition hover:border-emerald-700 hover:bg-emerald-50/40"
+                          >
+                            {order.paymentReceiptUrl ? (
+                              <img
+                                src={order.paymentReceiptUrl}
+                                alt={`Payment receipt for Order #${String(order.orderNumber).padStart(4, "0")}`}
+                                className="h-12 w-12 shrink-0 rounded-xl border border-[#0D1C11]/15 object-cover"
+                              />
+                            ) : (
+                              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-800">
+                                <ImageIcon className="h-5 w-5" />
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+                                Receipt Screenshot Attached
+                              </p>
+                              <p className="text-xs font-bold text-[#08130B]">
+                                Tap to inspect transfer proof →
+                              </p>
+                            </div>
+                          </button>
+                        )}
                       </div>
 
                       {/* Items */}
@@ -2868,9 +3434,30 @@ export function KitchenDashboard({
                                 </ul>
                               )}
                               {res.paymentRef && (
-                                <p className="border-t border-white/[0.07] pt-1.5 font-mono text-[10px] text-[#9BB0A1]">
-                                  {getPaymentMethodLabel(res.paymentMethod)} · Ref #{res.paymentRef}
-                                </p>
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-1.5">
+                                  <p className="font-mono text-[10px] text-[#9BB0A1]">
+                                    {getPaymentMethodLabel(res.paymentMethod)} · Ref #{res.paymentRef}
+                                  </p>
+                                  {(res.paymentReceiptUrl || res.paymentReceiptPath) && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleInspectReceipt({
+                                          title: `Reservation #${res.bookingCode} · 50% DP Receipt`,
+                                          subtitle: `${res.guestName} · ${getPaymentMethodLabel(res.paymentMethod)}`,
+                                          refNumber: res.paymentRef,
+                                          amountLabel: formatPeso(res.downpaymentAmount || 0),
+                                          url: res.paymentReceiptUrl,
+                                          path: res.paymentReceiptPath,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2 py-0.5 text-[10px] font-bold text-[#DFB96F] hover:bg-[#DFB96F]/25"
+                                    >
+                                      <ImageIcon className="h-3 w-3" />
+                                      <span>View Receipt</span>
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
                           )}
@@ -3138,10 +3725,139 @@ export function KitchenDashboard({
               </div>
             )}
           </div>
+        ) : tab === "controls" ? (
+          <KitchenStoreControls
+            storeControls={storeControls}
+            saving={storeSaving}
+            error={storeError}
+            notice={storeNotice}
+            onUpdate={handleUpdateStoreControls}
+          />
         ) : (
           <TableQrStudio activePin={activePin} />
         )}
       </main>
+
+      {/* Private Payment Receipt Screenshot Lightbox (PIN-authenticated staff only) */}
+      {receiptLightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={receiptLightbox.title}
+          onClick={() => setReceiptLightbox(null)}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[#DFB96F]/35 bg-[#0B170F] text-[#FAF6EC] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#08130B] px-5 py-3.5">
+              <div className="min-w-0">
+                <h3 className="truncate font-serif text-lg font-semibold text-[#FAF6EC]">
+                  {receiptLightbox.title}
+                </h3>
+                <p className="truncate text-xs text-[#9BB0A1]">{receiptLightbox.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiptLightbox(null)}
+                aria-label="Close receipt viewer"
+                className="rounded-full p-1.5 text-[#9BB0A1] transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {(receiptLightbox.refNumber || receiptLightbox.amountLabel) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0D1C11] px-5 py-2.5 text-xs">
+                {receiptLightbox.refNumber && (
+                  <span className="font-mono font-bold text-[#DFB96F]">
+                    Entered Ref #: {receiptLightbox.refNumber}
+                  </span>
+                )}
+                {receiptLightbox.amountLabel && (
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono font-bold text-emerald-300 ring-1 ring-emerald-400/30">
+                    Expected: {receiptLightbox.amountLabel}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-[#061009] p-4">
+              {receiptLightbox.loading ? (
+                <div className="flex flex-col items-center gap-2 py-12 text-xs text-[#B7C7BD]">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#DFB96F]" />
+                  <span>Loading private receipt image…</span>
+                </div>
+              ) : receiptLightbox.error ? (
+                <div className="space-y-3 py-10 text-center text-xs text-rose-200">
+                  <p>{receiptLightbox.error}</p>
+                  {receiptLightbox.path && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleInspectReceipt({
+                          title: receiptLightbox.title,
+                          subtitle: receiptLightbox.subtitle,
+                          refNumber: receiptLightbox.refNumber,
+                          amountLabel: receiptLightbox.amountLabel,
+                          path: receiptLightbox.path,
+                        })
+                      }
+                      className="rounded-full bg-[#DFB96F] px-4 py-1.5 text-xs font-bold text-[#08130B]"
+                    >
+                      Retry Signed Link
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <img
+                  src={receiptLightbox.url}
+                  alt={receiptLightbox.title}
+                  onError={() => {
+                    if (receiptLightbox.path) {
+                      void handleInspectReceipt({
+                        title: receiptLightbox.title,
+                        subtitle: receiptLightbox.subtitle,
+                        refNumber: receiptLightbox.refNumber,
+                        amountLabel: receiptLightbox.amountLabel,
+                        path: receiptLightbox.path,
+                      });
+                    }
+                  }}
+                  className="max-h-[64vh] w-auto rounded-2xl border border-white/15 object-contain shadow-xl"
+                />
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#08130B] px-5 py-3 text-xs">
+              <span className="text-[11px] text-[#8EA395]">
+                Private signed link · Staff-only verification
+              </span>
+              <div className="flex items-center gap-2">
+                {receiptLightbox.url && (
+                  <a
+                    href={receiptLightbox.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/35 px-3 py-1.5 text-[11px] font-bold text-[#DFB96F] hover:bg-[#DFB96F]/15"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    <span>Full Size</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReceiptLightbox(null)}
+                  className="rounded-full bg-[#DFB96F] px-4 py-1.5 text-[11px] font-extrabold text-[#08130B] hover:bg-[#E7C88B]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 1-Click Backup & Daily Sales Export Modal */}
       {backupOpen && (

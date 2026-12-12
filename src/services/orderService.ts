@@ -77,6 +77,9 @@ export type KitchenOrder = {
   paymentStatus?: PaymentStatus;
   paymentMethod?: string;
   paymentRef?: string;
+  paymentReceiptPath?: string;
+  paymentReceiptUrl?: string;
+  hasPaymentReceipt?: boolean;
   paymongoCheckoutId?: string;
   paymongoPaymentId?: string;
   paidAt?: string;
@@ -100,6 +103,7 @@ export type CreateCheckoutPayload = {
   paymentMethod?: PaymentMethod;
   paymentProvider?: PaymentProvider;
   paymentRef?: string;
+  paymentReceiptPath?: string;
   payAtCounter?: boolean;
   notes?: string;
   websiteUrl?: string;
@@ -975,6 +979,10 @@ export async function createCheckoutOrder(
     paymentStatus: isCounter ? "unpaid" : "pending",
     paymentMethod: isCounter ? "counter" : payload.paymentMethod || "GCash",
     paymentRef: isCounter ? undefined : cleanedRef || `PM-${orderNumber}`,
+    paymentReceiptPath: payload.paymentReceiptPath,
+    paymentReceiptUrl:
+      payload.paymentReceiptPath?.startsWith("data:") ? payload.paymentReceiptPath : undefined,
+    hasPaymentReceipt: Boolean(payload.paymentReceiptPath),
     paidAt: undefined,
     notes: payload.notes?.trim() || "",
     status: isCounter ? "new" : "pending_payment",

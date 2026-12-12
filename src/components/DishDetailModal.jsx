@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Plus, Minus, Clock, Flame, Users, Check, ShoppingBag } from 'lucide-react';
 import { formatPeso } from '../utils/hours';
 
-export function DishDetailModal({ dish, onClose, onAddToTray }) {
+export function DishDetailModal({ dish, isSoldOut = false, onClose, onAddToTray }) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [selectedAddonIds, setSelectedAddonIds] = useState([]);
   const [quantity, setQuantity] = useState(1);
@@ -43,6 +43,7 @@ export function DishDetailModal({ dish, onClose, onAddToTray }) {
   };
 
   const handleConfirm = () => {
+    if (isSoldOut) return;
     const chosenAddons = addons.filter((a) => selectedAddonIds.includes(a.id));
     onAddToTray({
       dish,
@@ -86,11 +87,18 @@ export function DishDetailModal({ dish, onClose, onAddToTray }) {
 
           <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
             <div>
-              {dish.badge && (
-                <span className="mb-1.5 inline-block rounded-full bg-[#D8B36A] px-2.5 py-0.5 text-[11px] font-bold text-[#08130B]">
-                  {dish.badge}
-                </span>
-              )}
+              <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                {isSoldOut && (
+                  <span className="inline-block rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm">
+                    Sold Out Today
+                  </span>
+                )}
+                {dish.badge && (
+                  <span className="inline-block rounded-full bg-[#D8B36A] px-2.5 py-0.5 text-[11px] font-bold text-[#08130B]">
+                    {dish.badge}
+                  </span>
+                )}
+              </div>
               <h3 className="font-serif text-2xl font-semibold leading-tight text-[#FAF6EC] sm:text-3xl">
                 {dish.name}
               </h3>
@@ -230,36 +238,44 @@ export function DishDetailModal({ dish, onClose, onAddToTray }) {
 
         {/* Sticky Footer Bar */}
         <div className="flex items-center gap-3 border-t border-[#0D1C11]/15 bg-[#FAF6EC] px-5 py-3.5 pb-safe">
-          <div className="flex items-center rounded-full border border-[#0D1C11]/25 bg-white p-1">
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[#0D1C11] transition hover:bg-[#E5EDE7]"
-              aria-label="Decrease quantity"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="w-8 text-center text-sm font-bold text-[#0D1C11]">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => q + 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[#0D1C11] transition hover:bg-[#E5EDE7]"
-              aria-label="Increase quantity"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
+          {isSoldOut ? (
+            <div className="flex flex-1 items-center justify-center rounded-full border border-rose-700/25 bg-rose-50 px-5 py-3 text-xs font-bold uppercase tracking-wider text-rose-800">
+              Currently Sold Out at Km. 64 Kitchen
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center rounded-full border border-[#0D1C11]/25 bg-white p-1">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#0D1C11] transition hover:bg-[#E5EDE7]"
+                  aria-label="Decrease quantity"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-8 text-center text-sm font-bold text-[#0D1C11]">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => q + 1)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[#0D1C11] transition hover:bg-[#E5EDE7]"
+                  aria-label="Increase quantity"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
 
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-5 py-3 text-sm font-bold text-[#FAF6EC] shadow-md transition hover:bg-[#152517] active:scale-[0.99]"
-          >
-            <ShoppingBag className="h-4 w-4 text-[#D8B36A]" />
-            <span>Add to Tray · {formatPeso(totalPrice)}</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-5 py-3 text-sm font-bold text-[#FAF6EC] shadow-md transition hover:bg-[#152517] active:scale-[0.99]"
+              >
+                <ShoppingBag className="h-4 w-4 text-[#D8B36A]" />
+                <span>Add to Tray · {formatPeso(totalPrice)}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>,
