@@ -339,3 +339,101 @@ export function KitchenEmptyState({
     </div>
   );
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 21st.dev Clean Data Table Primitives (Shadcn / Linear / Dashral style)
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export function KitchenTableFrame({
+  toolbar,
+  footer,
+  children,
+  className,
+}: {
+  toolbar?: React.ReactNode;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border border-white/[0.08] bg-[#0A160E]/95 shadow-lg",
+        className,
+      )}
+    >
+      {toolbar && (
+        <div className="flex flex-col gap-2.5 border-b border-white/[0.07] bg-[#08130B]/90 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+          {toolbar}
+        </div>
+      )}
+      <div className="w-full overflow-x-auto">{children}</div>
+      {footer && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] bg-[#08130B]/70 px-4 py-2.5 text-[11px] text-[#7F9587]">
+          {footer}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type StatusTone = "emerald" | "gold" | "amber" | "rose" | "neutral" | "blue";
+
+export function KitchenStatusPill({
+  label,
+  tone = "neutral",
+  pulse = false,
+  className,
+}: {
+  label: string;
+  tone?: StatusTone;
+  pulse?: boolean;
+  className?: string;
+}) {
+  const styles: Record<StatusTone, { pill: string; dot: string }> = {
+    emerald: {
+      pill: "border-emerald-400/25 bg-emerald-500/10 text-emerald-300",
+      dot: "bg-emerald-400",
+    },
+    gold: {
+      pill: "border-[#DFB96F]/30 bg-[#DFB96F]/12 text-[#DFB96F]",
+      dot: "bg-[#DFB96F]",
+    },
+    amber: {
+      pill: "border-amber-400/30 bg-amber-400/12 text-amber-200",
+      dot: "bg-amber-400",
+    },
+    rose: {
+      pill: "border-rose-400/30 bg-rose-500/12 text-rose-200",
+      dot: "bg-rose-400",
+    },
+    blue: {
+      pill: "border-sky-400/30 bg-sky-500/12 text-sky-200",
+      dot: "bg-sky-400",
+    },
+    neutral: {
+      pill: "border-white/[0.1] bg-white/[0.04] text-[#B7C7BD]",
+      dot: "bg-[#8EA395]",
+    },
+  };
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[10.5px] font-semibold",
+        styles[tone].pill,
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "h-1.5 w-1.5 shrink-0 rounded-full",
+          styles[tone].dot,
+          pulse && "animate-pulse",
+        )}
+      />
+      <span>{label}</span>
+    </span>
+  );
+}
+
