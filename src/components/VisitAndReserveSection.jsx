@@ -197,7 +197,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
 
   // Generate crisp scannable merchant QR code encoded with exact 50% downpayment amount
   useEffect(() => {
-    if (bookingStep !== 2 || downpaymentAmount <= 0) return undefined;
+    if (bookingStep !== 3 || downpaymentAmount <= 0) return undefined;
     let alive = true;
     const qrPayload = [
       'PIYO-RESERVATION-DP50',
@@ -303,7 +303,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
     return lines.join('\n');
   };
 
-  const handleProceedToDownpayment = (e) => {
+  const handleProceedToPreorder = (e) => {
     e.preventDefault();
     setFormError('');
     if (!name.trim() || name.trim().length < 2) {
@@ -320,13 +320,19 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
       setFormError('Please select your date of visit.');
       return;
     }
+    setBookingStep(2);
+  };
+
+  const handleProceedToDownpayment = (e) => {
+    e.preventDefault();
+    setFormError('');
     if (preorderList.length === 0) {
       setFormError(
         'Please select at least 1 PIYO dish to pre-order — a 50% downpayment is required to reserve your table.',
       );
       return;
     }
-    setBookingStep(2);
+    setBookingStep(3);
   };
 
   const handleSubmitReservation = async (e) => {
@@ -334,7 +340,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
     setFormError('');
 
     if (preorderList.length === 0) {
-      setBookingStep(1);
+      setBookingStep(2);
       setFormError('Please select at least 1 PIYO dish to pre-order.');
       return;
     }
@@ -434,14 +440,14 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
       />
 
       <div data-page-stage="visit" className="relative z-10 mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-14 2xl:px-8">
-        <div className="grid items-stretch gap-0 lg:grid-cols-12 lg:gap-10 xl:gap-12">
+        <div className="grid items-stretch gap-0 lg:grid-cols-12 lg:items-center lg:gap-10 xl:gap-12">
           {/* Left Column (Desktop) / Second Page After Book a Table (Mobile): Unified Premier Location, Hours, Directions & Direct Contacts */}
           <div
             ref={infoRef}
             id="visit-info"
-            className="order-2 flex min-h-[var(--stage-h)] flex-col justify-center py-5 sm:py-10 lg:order-1 lg:col-span-5 lg:min-h-0 lg:justify-between lg:py-0"
+            className="order-2 flex min-h-[var(--stage-h)] flex-col justify-center py-5 sm:py-10 lg:order-1 lg:col-span-5 lg:min-h-0 lg:py-0"
           >
-            <div className="flex flex-1 flex-col justify-between gap-4 sm:gap-5">
+            <div className="flex flex-col gap-4 sm:gap-5">
               {/* Top Heading Block */}
               <div
                 data-revealed={infoRevealed ? 'true' : 'false'}
@@ -703,21 +709,16 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
               />
 
               <div className="relative">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-serif text-[1.6rem] font-semibold leading-tight tracking-tight text-[#FAF6EC] sm:text-[2rem]">
-                        Book a Table
-                      </h3>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#DFB96F]">
-                        <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                        <span>50% Downpayment</span>
-                      </span>
-                    </div>
-                    <p className="mt-1 max-w-lg text-[11.5px] leading-relaxed text-[#A3B8AC] sm:text-[13px]">
-                      Pre-order your dishes and pay a <strong className="text-[#FAF6EC]">50% downpayment</strong>{' '}
-                      to lock in your Tagaytay table (deducted from your final dine-in bill).
-                    </p>
+                {/* Top Header Row — Check Status pinned neatly top-right (never wraps below subtitle) */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <h3 className="font-serif text-[1.6rem] font-semibold leading-tight tracking-tight text-[#FAF6EC] sm:text-[2rem]">
+                      Book a Table
+                    </h3>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#DFB96F]">
+                      <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>50% Deposit</span>
+                    </span>
                   </div>
 
                   {!activeReservation && (
@@ -729,44 +730,66 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                       }}
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#DFB96F]/30 bg-[#061009]/85 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#DFB96F] transition hover:border-[#DFB96F]/60 hover:bg-[#0D1C11]"
                     >
-                      <Search className="h-3 w-3" aria-hidden="true" />
+                      <Search className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{lookupOpen ? 'Back to Form' : 'Check Status'}</span>
                     </button>
                   )}
                 </div>
 
-                {/* Clean 2-Step Guided Bar (Only when filling form) */}
+                <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#A3B8AC] sm:text-[13px]">
+                  Reserve your Tagaytay table in 3 quick steps —{' '}
+                  <strong className="text-[#FAF6EC]">50% pre-order deposit</strong> is fully deducted
+                  from your final dine-in bill.
+                </p>
+
+                {/* Clean 3-Step Guided Progress Bar */}
                 {!lookupOpen && !activeReservation && (
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBookingStep(1);
-                        setFormError('');
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] transition ${
-                        bookingStep === 1
-                          ? 'bg-[#DFB96F] text-[#08130B]'
-                          : 'border border-[#DFB96F]/30 bg-[#061009]/80 text-[#DFB96F] hover:bg-[#0D1C11]'
-                      }`}
-                    >
-                      <span>1. Table &amp; Pre-Order</span>
-                    </button>
-                    <span className="h-px w-4 bg-[#DFB96F]/35" aria-hidden="true" />
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] transition ${
-                        bookingStep === 2
-                          ? 'bg-[#DFB96F] text-[#08130B]'
-                          : 'border border-white/10 bg-[#061009]/60 text-[#8DA496]'
-                      }`}
-                    >
-                      <span>2. 50% Downpayment</span>
-                    </span>
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {[
+                      { step: 1, label: '1. Details' },
+                      { step: 2, label: '2. Pre-Order' },
+                      { step: 3, label: '3. 50% Deposit' },
+                    ].map((item, idx) => {
+                      const isCurrent = bookingStep === item.step;
+                      const isCompleted = bookingStep > item.step;
+                      return (
+                        <React.Fragment key={item.step}>
+                          {idx > 0 && (
+                            <span
+                              className={`h-px w-3 sm:w-4 ${
+                                bookingStep >= item.step ? 'bg-[#DFB96F]/60' : 'bg-white/12'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            disabled={item.step > bookingStep}
+                            onClick={() => {
+                              if (item.step < bookingStep) {
+                                setBookingStep(item.step);
+                                setFormError('');
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.13em] transition sm:px-3 ${
+                              isCurrent
+                                ? 'bg-[#DFB96F] text-[#08130B]'
+                                : isCompleted
+                                ? 'border border-[#DFB96F]/40 bg-[#DFB96F]/12 text-[#DFB96F] hover:bg-[#DFB96F]/20'
+                                : 'cursor-default border border-white/10 bg-[#061009]/60 text-[#7C9386]'
+                            }`}
+                          >
+                            {isCompleted && <Check className="h-2.5 w-2.5 shrink-0" />}
+                            <span>{item.label}</span>
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
                   </div>
                 )}
 
                 <div
-                  className="my-3 h-px w-full bg-[#FAF6EC]/10 sm:my-4"
+                  className="my-3.5 h-px w-full bg-[#FAF6EC]/10 sm:my-4"
                   aria-hidden="true"
                 />
 
@@ -1042,7 +1065,8 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                     </div>
                   );
                 })() : bookingStep === 1 ? (
-                  <form onSubmit={handleProceedToDownpayment} className="space-y-3">
+                  /* Step 1: Compact Guest & Table Details (fits cleanly in one viewport alongside PIYO Tagaytay info) */
+                  <form onSubmit={handleProceedToPreorder} className="space-y-3 sm:space-y-3.5">
                     {/* Guest Name & Mobile Number Row */}
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
                       <div className="min-w-0">
@@ -1061,7 +1085,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                             if (formError) setFormError('');
                           }}
                           placeholder="Enter your full name"
-                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
+                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
                         />
                       </div>
 
@@ -1082,7 +1106,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                             if (formError) setFormError('');
                           }}
                           placeholder="09XX XXX XXXX"
-                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
+                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
                         />
                       </div>
                     </div>
@@ -1106,7 +1130,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                             if (formError) setFormError('');
                           }}
                           style={{ colorScheme: 'dark' }}
-                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-2 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:px-3.5 sm:text-sm"
+                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-2 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:px-3.5 sm:text-sm"
                         />
                       </div>
 
@@ -1122,7 +1146,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                             id="reserve-time"
                             value={timeSlot}
                             onChange={(e) => setTimeSlot(e.target.value)}
-                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:pl-3.5 sm:pr-9 sm:text-sm"
+                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">Fri–Sun Breakfast (7:30 AM)</option>
                             <option className="bg-[#0B190F]">Early Lunch (11:00 AM)</option>
@@ -1153,7 +1177,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                             id="reserve-party"
                             value={partySize}
                             onChange={(e) => setPartySize(e.target.value)}
-                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:pl-3.5 sm:pr-9 sm:text-sm"
+                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">1–2 Guests</option>
                             <option className="bg-[#0B190F]">3–5 Guests</option>
@@ -1180,7 +1204,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                             id="reserve-occasion"
                             value={occasion}
                             onChange={(e) => setOccasion(e.target.value)}
-                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:pl-3.5 sm:pr-9 sm:text-sm"
+                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">General Dining</option>
                             <option className="bg-[#0B190F]">Family Dine-In</option>
@@ -1211,7 +1235,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="For email confirmation"
-                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
+                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
                         />
                       </div>
 
@@ -1228,77 +1252,132 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
                           placeholder="e.g. Veranda seat, baby chair..."
-                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[42px] sm:text-sm"
+                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
                         />
                       </div>
                     </div>
 
-                    {/* Required Pre-Order Dish Picker (Computes 50% Downpayment) */}
+                    {/* Anti-spam bot honeypot */}
+                    <input
+                      type="text"
+                      name="websiteUrl"
+                      value={websiteUrl}
+                      onChange={(e) => setWebsiteUrl(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      className="sr-only"
+                    />
+
+                    {formError && (
+                      <p className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-xs font-medium text-rose-200">
+                        {formError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[46px] sm:rounded-xl"
+                    >
+                      <span>Next: Choose Pre-Order Menu</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </button>
+
+                    <p className="text-center text-[11px] text-[#8DA496]">
+                      Next step: select dishes to compute your 50% consumable table deposit
+                    </p>
+                  </form>
+                ) : bookingStep === 2 ? (
+                  /* Step 2: Dedicated Breathable Pre-Order Menu Picker */
+                  <form onSubmit={handleProceedToDownpayment} className="space-y-3">
+                    {/* Compact Booking Recap Bar */}
+                    <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#DFB96F]/25 bg-[#061009]/90 px-3.5 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[#FAF6EC]">
+                          {name} · {partySize}
+                        </p>
+                        <p className="truncate text-[11px] text-[#A3B8AC]">
+                          {formatReservationDate(date)} · {timeSlot}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBookingStep(1);
+                          setFormError('');
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#0B190F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#DFB96F] transition hover:bg-[#132519]"
+                      >
+                        <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+                        <span>Details</span>
+                      </button>
+                    </div>
+
+                    {/* Clean Pre-Order Picker Panel */}
                     <div className="space-y-2.5 rounded-2xl border border-[#DFB96F]/28 bg-[#061009]/92 p-3 sm:p-3.5">
+                      {/* Header Row: Title + Tray Import + Search (cleanly separated from category pills) */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <UtensilsCrossed className="h-3.5 w-3.5 text-[#DFB96F]" aria-hidden="true" />
                           <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#DFB96F]">
-                            Pre-Order Menu * (50% DP Basis)
+                            Pre-Order Menu
                           </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          {trayItems.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={handleImportFromTray}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/55 bg-[#DFB96F]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#DFB96F] transition hover:bg-[#DFB96F]/25"
-                            >
-                              <ShoppingBag className="h-3 w-3" aria-hidden="true" />
-                              <span>
-                                Use Order Tray ({trayItems.reduce((s, i) => s + (i.quantity || 0), 0)})
-                              </span>
-                            </button>
-                          )}
                           <span className="rounded-full bg-white/8 px-2 py-0.5 text-[10px] font-bold text-[#FAF6EC]">
                             {preorderItemCount} selected
                           </span>
                         </div>
-                      </div>
-
-                      {/* Category Pills + Quick Search */}
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar sm:flex-1">
-                          {MENU_CATEGORIES.map((cat) => {
-                            const active = !preorderSearch && preorderCategory === cat.id;
-                            return (
-                              <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => {
-                                  setPreorderSearch('');
-                                  setPreorderCategory(cat.id);
-                                }}
-                                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
-                                  active
-                                    ? 'bg-[#DFB96F] text-[#08130B]'
-                                    : 'border border-white/10 bg-[#0B190F] text-[#B7C9BE] hover:border-[#DFB96F]/40 hover:text-white'
-                                }`}
-                              >
-                                {cat.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="relative sm:w-36 sm:shrink-0">
-                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6B8275]" />
-                          <input
-                            type="text"
-                            value={preorderSearch}
-                            onChange={(e) => setPreorderSearch(e.target.value)}
-                            placeholder="Search dish..."
-                            className="w-full rounded-full border border-white/12 bg-[#0B190F] py-1 pl-7 pr-2.5 text-[11px] text-[#FAF6EC] placeholder-[#6B8275] focus:border-[#DFB96F]/60 focus:outline-none"
-                          />
+                        <div className="flex items-center gap-2">
+                          {trayItems.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleImportFromTray}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/55 bg-[#DFB96F]/15 px-2.5 py-1 text-[10px] font-bold text-[#DFB96F] transition hover:bg-[#DFB96F]/25"
+                            >
+                              <ShoppingBag className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                Use Tray ({trayItems.reduce((s, i) => s + (i.quantity || 0), 0)})
+                              </span>
+                            </button>
+                          )}
+                          <div className="relative w-36 sm:w-44">
+                            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6B8275]" />
+                            <input
+                              type="text"
+                              value={preorderSearch}
+                              onChange={(e) => setPreorderSearch(e.target.value)}
+                              placeholder="Search dish..."
+                              className="w-full rounded-full border border-white/12 bg-[#0B190F] py-1 pl-7 pr-2.5 text-[11px] text-[#FAF6EC] placeholder-[#6B8275] focus:border-[#DFB96F]/60 focus:outline-none"
+                            />
+                          </div>
                         </div>
                       </div>
 
-                      {/* Compact Dish Picker Grid */}
-                      <div className="piyo-minimal-scroll grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto pr-1.5 sm:grid-cols-2">
+                      {/* Full-Width Category Pills (no awkward clipping against search input) */}
+                      <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                        {MENU_CATEGORIES.map((cat) => {
+                          const active = !preorderSearch && preorderCategory === cat.id;
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => {
+                                setPreorderSearch('');
+                                setPreorderCategory(cat.id);
+                              }}
+                              className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                                active
+                                  ? 'bg-[#DFB96F] text-[#08130B]'
+                                  : 'border border-white/10 bg-[#0B190F] text-[#B7C9BE] hover:border-[#DFB96F]/40 hover:text-white'
+                              }`}
+                            >
+                              {cat.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Breathable Dish Picker Grid with Minimal Thin Gold Scrollbar */}
+                      <div className="piyo-minimal-scroll grid max-h-[210px] grid-cols-1 gap-1.5 overflow-y-auto pr-1.5 sm:grid-cols-2">
                         {filteredMenuDishes.map((dish) => {
                           const qty = preorderSelections[dish.id]?.qty || 0;
                           return (
@@ -1379,7 +1458,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                         </div>
                         <div className="rounded-xl border border-[#DFB96F]/45 bg-[#DFB96F]/14 px-2 py-1.5">
                           <span className="block text-[9px] font-bold uppercase tracking-wider text-[#DFB96F]">
-                            50% Downpayment
+                            50% Deposit Now
                           </span>
                           <span className="font-mono text-xs font-extrabold text-[#FAF6EC]">
                             {formatPeso(downpaymentAmount)}
@@ -1396,18 +1475,6 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                       </div>
                     </div>
 
-                    {/* Anti-spam bot honeypot */}
-                    <input
-                      type="text"
-                      name="websiteUrl"
-                      value={websiteUrl}
-                      onChange={(e) => setWebsiteUrl(e.target.value)}
-                      tabIndex={-1}
-                      autoComplete="off"
-                      aria-hidden="true"
-                      className="sr-only"
-                    />
-
                     {formError && (
                       <p className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-xs font-medium text-rose-200">
                         {formError}
@@ -1420,21 +1487,17 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                     >
                       <span>
                         {downpaymentAmount > 0
-                          ? `Continue to 50% Downpayment (${formatPeso(downpaymentAmount)})`
-                          : 'Select Pre-Order Dishes to Reserve'}
+                          ? `Continue to 50% Deposit (${formatPeso(downpaymentAmount)})`
+                          : 'Select at Least 1 Dish to Continue'}
                       </span>
                       <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                     </button>
-
-                    <p className="text-center text-[11px] text-[#8DA496]">
-                      50% downpayment is fully deducted from your final dine-in bill at PIYO Tagaytay
-                    </p>
                   </form>
                 ) : (
-                  /* Step 2: 50% Downpayment Transfer + Reference # Verification */
-                  <form onSubmit={handleSubmitReservation} className="space-y-3.5">
+                  /* Step 3: 50% Downpayment Transfer + Reference # Verification */
+                  <form onSubmit={handleSubmitReservation} className="space-y-3">
                     {/* Compact Booking Recap Strip */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DFB96F]/25 bg-[#061009]/90 px-3.5 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DFB96F]/25 bg-[#061009]/90 px-3.5 py-2 text-xs">
                       <div className="min-w-0">
                         <p className="font-semibold text-[#FAF6EC]">
                           {name} · {partySize}
@@ -1447,13 +1510,13 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                       <button
                         type="button"
                         onClick={() => {
-                          setBookingStep(1);
+                          setBookingStep(2);
                           setFormError('');
                         }}
                         className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#0B190F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#DFB96F] transition hover:bg-[#132519]"
                       >
                         <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-                        <span>Edit</span>
+                        <span>Edit Menu</span>
                       </button>
                     </div>
 
