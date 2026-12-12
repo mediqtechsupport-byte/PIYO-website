@@ -1298,7 +1298,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [] }) {
                       </div>
 
                       {/* Compact Dish Picker Grid */}
-                      <div className="grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                      <div className="piyo-minimal-scroll grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto pr-1.5 sm:grid-cols-2">
                         {filteredMenuDishes.map((dish) => {
                           const qty = preorderSelections[dish.id]?.qty || 0;
                           return (
