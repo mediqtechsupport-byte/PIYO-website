@@ -94,7 +94,6 @@ import {
   subscribeToOrderUpdates,
   updateOrderStatus,
   type KitchenOrder,
-  type LiveBackendCapabilities,
   type OrderStatus,
   type SignedTableQr,
 } from "@/services/orderService";
@@ -503,7 +502,6 @@ export function KitchenDashboard({
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastBackupAt());
   const [loading, setLoading] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [backendCaps, setBackendCaps] = useState<LiveBackendCapabilities | null>(null);
   const [cloudSmsAutoEnabled, setCloudSmsAutoEnabled] = useState(false);
   const [smsSendingId, setSmsSendingId] = useState<string | null>(null);
   const [smsToast, setSmsToast] = useState<string>("");
@@ -636,7 +634,6 @@ export function KitchenDashboard({
     if (!unlocked) return undefined;
     void fetchOrders(activePin);
     void getLiveBackendCapabilities().then((caps) => {
-      setBackendCaps(caps);
       setCloudSmsAutoEnabled(caps.smsAutoEnabled);
     });
     return subscribeToOrderUpdates(() => {
@@ -1574,21 +1571,9 @@ export function KitchenDashboard({
               <p className="truncate font-serif text-[15px] font-semibold leading-tight text-[#FAF6EC]">
                 PIYO Tagaytay
               </p>
-              <div className="mt-0.5 flex items-center gap-1.5">
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full animate-pulse",
-                    IS_SUPABASE_LIVE ? "bg-emerald-400" : "bg-[#DFB96F]",
-                  )}
-                />
-                <span className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300/90">
-                  {IS_SUPABASE_LIVE
-                    ? backendCaps?.paymongoEnabled
-                      ? `Live · PayMongo`
-                      : "Supabase Live"
-                    : "Local Preview"}
-                </span>
-              </div>
+              <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#7F9587]">
+                Kitchen &amp; Cashier
+              </p>
             </div>
           )}
         </div>
@@ -4088,7 +4073,7 @@ export function KitchenDashboard({
                   </h2>
                   <p className="text-[11px] text-[#9BB0A1]">
                     {IS_SUPABASE_LIVE
-                      ? "Live Supabase Postgres snapshot · Save daily to PC or Google Drive"
+                      ? "Live PIYO database snapshot · Save daily to PC or Google Drive"
                       : "Local Preview snapshot"}
                   </p>
                 </div>
