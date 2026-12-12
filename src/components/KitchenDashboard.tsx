@@ -178,6 +178,10 @@ function formatElapsed(iso: string, nowMs: number) {
   const mins = Math.floor(diffSec / 60);
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
+  if (hrs >= 24) {
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  }
   const rem = mins % 60;
   return `${hrs}h ${rem}m ago`;
 }
@@ -2388,16 +2392,16 @@ export function KitchenDashboard({
                   </>
                 }
               >
-                <table className="w-full min-w-[780px] border-collapse text-left">
+                <table className="w-full min-w-[900px] table-fixed border-collapse text-left">
                   <thead>
                     <tr className="border-b border-white/[0.07] bg-[#08130B]/60 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#7F9587]">
-                      <th className="whitespace-nowrap px-3 py-2.5 w-[112px]">Order</th>
-                      <th className="whitespace-nowrap px-2 py-2.5 w-[128px]">Guest / Table</th>
-                      <th className="whitespace-nowrap px-2 py-2.5">Items</th>
-                      <th className="whitespace-nowrap px-2 py-2.5 w-[124px]">Payment</th>
-                      <th className="whitespace-nowrap px-2 py-2.5 w-[72px] text-right">Total</th>
-                      <th className="whitespace-nowrap px-2 py-2.5 w-[100px]">Status</th>
-                      <th className="whitespace-nowrap px-3 py-2.5 w-[184px] text-right">Actions</th>
+                      <th className="whitespace-nowrap px-3.5 py-2.5 w-[114px]">Order</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 w-[126px]">Guest / Table</th>
+                      <th className="whitespace-nowrap px-3 py-2.5">Items</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 w-[134px]">Payment</th>
+                      <th className="whitespace-nowrap pl-3 pr-5 py-2.5 w-[82px] text-right">Total</th>
+                      <th className="whitespace-nowrap pl-2 pr-4 py-2.5 w-[108px]">Status</th>
+                      <th className="whitespace-nowrap pl-3 pr-4 py-2.5 w-[244px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06] text-xs">
@@ -2464,7 +2468,7 @@ export function KitchenDashboard({
                         const isExpanded = expandedOrderId === order.id;
 
                         const statusTone: StatusTone = isNew
-                          ? "gold"
+                          ? "amber"
                           : isReady
                             ? "emerald"
                             : order.status === "preparing"
@@ -2473,7 +2477,7 @@ export function KitchenDashboard({
                                 ? "rose"
                                 : order.status === "completed"
                                   ? "neutral"
-                                  : "blue";
+                                  : "gold";
 
                         const guestDisplay =
                           order.tableNumber &&
@@ -2507,7 +2511,7 @@ export function KitchenDashboard({
                               )}
                             >
                               {/* ORDER # & TYPE */}
-                              <td className="px-3 py-3 align-middle">
+                              <td className="px-3.5 py-3 align-middle">
                                 <div className="flex items-center gap-1.5">
                                   <span className="whitespace-nowrap font-mono text-[13px] font-bold text-[#DFB96F]">
                                     #{String(order.orderNumber).padStart(4, "0")}
@@ -2526,7 +2530,7 @@ export function KitchenDashboard({
                               </td>
 
                               {/* GUEST / TABLE */}
-                              <td className="max-w-[145px] px-2.5 py-3 align-middle">
+                              <td className="max-w-[138px] px-3 py-3 align-middle">
                                 <p className="truncate font-semibold text-[#FAF6EC]">
                                   {guestDisplay}
                                 </p>
@@ -2545,7 +2549,7 @@ export function KitchenDashboard({
                               </td>
 
                               {/* ITEMS SUMMARY */}
-                              <td className="max-w-[175px] px-2.5 py-3 align-middle xl:max-w-[300px]">
+                              <td className="px-3 py-3 align-middle">
                                 <div className="space-y-0.5">
                                   {order.items.slice(0, 2).map((it, idx) => (
                                     <p
@@ -2579,7 +2583,7 @@ export function KitchenDashboard({
 
                               {/* PAYMENT & RECEIPT */}
                               <td
-                                className="px-2.5 py-3 align-middle"
+                                className="px-3 py-3 align-middle"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <div className="space-y-1">
@@ -2655,7 +2659,7 @@ export function KitchenDashboard({
                               </td>
 
                               {/* TOTAL */}
-                              <td className="px-2.5 py-3 text-right align-middle">
+                              <td className="pl-3 pr-5 py-3 text-right align-middle">
                                 <span className="whitespace-nowrap font-mono text-[13px] font-bold tabular-nums text-[#FAF6EC]">
                                   {formatPeso(grandTotal)}
                                 </span>
@@ -2667,7 +2671,7 @@ export function KitchenDashboard({
                               </td>
 
                               {/* STATUS + ELAPSED */}
-                              <td className="px-2.5 py-3 align-middle">
+                              <td className="pl-2 pr-4 py-3 align-middle">
                                 <KitchenStatusPill
                                   label={statusMeta.label}
                                   tone={statusTone}
@@ -2677,9 +2681,10 @@ export function KitchenDashboard({
                                   className={cn(
                                     "mt-1 flex items-center gap-1 whitespace-nowrap font-mono text-[10px] tabular-nums",
                                     ageMins >= 15 &&
+                                      ageMins < 180 &&
                                       order.status !== "completed" &&
                                       order.status !== "ready"
-                                      ? "font-semibold text-rose-300"
+                                      ? "font-medium text-amber-300/90"
                                       : "text-[#7F9587]",
                                   )}
                                 >
@@ -2690,10 +2695,10 @@ export function KitchenDashboard({
 
                               {/* ACTIONS */}
                               <td
-                                className="px-3 py-3 text-right align-middle"
+                                className="pl-3 pr-4 py-3 text-right align-middle"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <div className="inline-flex items-center justify-end gap-1">
+                                <div className="inline-flex items-center justify-end gap-1.5">
                                   {order.status === "new" && (
                                     <>
                                       <button
