@@ -1,15 +1,14 @@
 import React, { useMemo, useState } from "react";
 import {
+  AlertTriangle,
+  Calendar,
   Check,
-  PauseCircle,
-  PlayCircle,
+  Loader2,
+  Pencil,
   RotateCcw,
   Search,
-  SlidersHorizontal,
   Store,
-  Calendar,
-  AlertTriangle,
-  Loader2,
+  X,
 } from "lucide-react";
 import { MENU_CATEGORIES, MENU_ITEMS } from "@/data/menuData";
 import {
@@ -17,6 +16,12 @@ import {
   DEFAULT_RESERVATIONS_PAUSE_MESSAGE,
   type StoreControlState,
 } from "@/services/storeControlService";
+import {
+  KitchenEmptyState,
+  KitchenSegmentedTabs,
+  KitchenSwitch,
+} from "@/components/ui/kitchen-primitives";
+import { cn } from "@/lib/utils";
 
 type KitchenStoreControlsProps = {
   storeControls: StoreControlState;
@@ -87,6 +92,23 @@ export function KitchenStoreControls({
     });
   }, [dishSearch, categoryFilter, soldOutSet]);
 
+  const categoryOptions = useMemo(
+    () => [
+      { key: "all", label: "All", count: MENU_ITEMS.length },
+      {
+        key: "sold_out",
+        label: "Sold Out",
+        count: soldOutCount,
+        tone: soldOutCount > 0 ? ("danger" as const) : ("default" as const),
+      },
+      ...MENU_CATEGORIES.filter((c) => c.id !== "bestsellers").map((c) => ({
+        key: c.id,
+        label: c.label,
+      })),
+    ],
+    [soldOutCount],
+  );
+
   const handleToggleDish = async (dishId: string, dishName: string) => {
     const next = new Set(soldOutSet);
     const becomingSoldOut = !next.has(dishId);
@@ -107,7 +129,7 @@ export function KitchenStoreControls({
     if (soldOutCount === 0) return;
     await onUpdate(
       { soldOutDishIds: [] },
-      "All 59 PIYO dishes restored to Available for service!",
+      "All 59 PIYO dishes restored to Available for service.",
     );
   };
 
@@ -150,408 +172,460 @@ export function KitchenStoreControls({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header Banner */}
-      <div className="flex flex-col gap-3 rounded-3xl border border-[#DFB96F]/25 bg-[#0D1C11] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#DFB96F]">
-              <SlidersHorizontal className="h-3 w-3" />
-              <span>Live Store Controls</span>
-            </span>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                soldOutCount > 0
-                  ? "bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/35"
-                  : "bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/30"
-              }`}
-            >
-              {soldOutCount} / {MENU_ITEMS.length} Sold Out
-            </span>
-          </div>
-          <h2 className="font-serif text-xl font-semibold text-[#FAF6EC] sm:text-2xl">
-            Rush-Hour Switches &amp; 1-Tap Sold Out Menu
-          </h2>
-          <p className="max-w-2xl text-xs leading-relaxed text-[#9BB0A1]">
-            Updates propagate live across the customer menu, Order Tray, and Reservation Pre-Order
-            in real time — preventing guests from paying for unavailable dishes during Tagaytay weekends.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {saving && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DFB96F]/35 bg-[#061009] px-3 py-1.5 text-[11px] font-semibold text-[#DFB96F]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Syncing…</span>
-            </span>
-          )}
-          {soldOutCount > 0 && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleResetAllAvailable()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset All Available</span>
-            </button>
-          )}
-        </div>
-      </div>
-
+    <div className="space-y-6">
+      {/* Feedback Toasts */}
       {error && (
-        <div className="flex items-center gap-2 rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-xs font-semibold text-rose-200">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs font-medium text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-300" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-950/90 px-4 py-2.5 text-xs font-semibold text-emerald-100">
+        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-100">
           <Check className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>{notice}</span>
         </div>
       )}
 
-      {/* Section A: Rush-Hour Pause Switches */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Card 1: Online Pick-up Orders Switch */}
-        <div
-          className={`rounded-3xl border p-4 sm:p-5 transition ${
-            storeControls.pickupPaused
-              ? "border-amber-400/55 bg-amber-950/35"
-              : "border-white/10 bg-[#0D1C11]"
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <Store
-                  className={`h-4 w-4 shrink-0 ${
-                    storeControls.pickupPaused ? "text-amber-300" : "text-[#DFB96F]"
-                  }`}
-                />
-                <h3 className="font-serif text-lg font-semibold text-[#FAF6EC]">
-                  Online Pick-up Orders
-                </h3>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider ${
-                    storeControls.pickupPaused
-                      ? "bg-amber-400 text-[#1C1408]"
-                      : "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35"
-                  }`}
-                >
-                  {storeControls.pickupPaused ? "Paused" : "Open"}
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-[#A3B8AC]">
-                Temporarily pause new Km. 64 Pick-up orders during peak rush while keeping browsing,
-                Dine-In Table QR, and Foodpanda live.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleTogglePickupPause()}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition disabled:opacity-50 ${
-                storeControls.pickupPaused
-                  ? "bg-emerald-500 text-[#061009] hover:bg-emerald-400"
-                  : "border border-amber-400/45 bg-amber-400/15 text-amber-200 hover:bg-amber-400 hover:text-[#08130B]"
-              }`}
-            >
-              {storeControls.pickupPaused ? (
-                <>
-                  <PlayCircle className="h-4 w-4" />
-                  <span>Resume</span>
-                </>
-              ) : (
-                <>
-                  <PauseCircle className="h-4 w-4" />
-                  <span>Pause Rush</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="mt-3 rounded-2xl border border-white/10 bg-[#061009]/80 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8EA395]">
-                Customer Rush-Hour Notice
-              </span>
-              {editingMsgKind !== "pickup" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickupMsgDraft(storeControls.pickupPauseMessage);
-                    setEditingMsgKind("pickup");
-                  }}
-                  className="text-[10.5px] font-bold text-[#DFB96F] hover:underline"
-                >
-                  Edit Message
-                </button>
-              )}
-            </div>
-            {editingMsgKind === "pickup" ? (
-              <div className="mt-2 space-y-2">
-                <textarea
-                  rows={2}
-                  maxLength={260}
-                  value={pickupMsgDraft}
-                  onChange={(e) => setPickupMsgDraft(e.target.value)}
-                  className="w-full rounded-xl border border-[#DFB96F]/35 bg-[#0B190F] px-3 py-2 text-xs text-[#FAF6EC] focus:border-[#DFB96F] focus:outline-none"
-                />
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingMsgKind(null)}
-                    className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-semibold text-[#B7C7BD] hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleSaveMessage("pickup")}
-                    className="rounded-full bg-[#DFB96F] px-3.5 py-1 text-[11px] font-extrabold text-[#08130B] hover:bg-[#E7C88B]"
-                  >
-                    Save Notice
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-1 text-[11.5px] leading-relaxed text-[#D5E1D9]">
-                {storeControls.pickupPauseMessage}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Card 2: Table Reservations Switch */}
-        <div
-          className={`rounded-3xl border p-4 sm:p-5 transition ${
-            storeControls.reservationsPaused
-              ? "border-amber-400/55 bg-amber-950/35"
-              : "border-white/10 bg-[#0D1C11]"
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <Calendar
-                  className={`h-4 w-4 shrink-0 ${
-                    storeControls.reservationsPaused ? "text-amber-300" : "text-[#DFB96F]"
-                  }`}
-                />
-                <h3 className="font-serif text-lg font-semibold text-[#FAF6EC]">
-                  Table Reservations (50% DP)
-                </h3>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider ${
-                    storeControls.reservationsPaused
-                      ? "bg-amber-400 text-[#1C1408]"
-                      : "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35"
-                  }`}
-                >
-                  {storeControls.reservationsPaused ? "Paused" : "Open"}
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-[#A3B8AC]">
-                Temporarily pause new online table bookings when Tagaytay seating is fully packed
-                (existing guests can still check booking status).
-              </p>
-            </div>
-
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handleToggleReservationsPause()}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition disabled:opacity-50 ${
-                storeControls.reservationsPaused
-                  ? "bg-emerald-500 text-[#061009] hover:bg-emerald-400"
-                  : "border border-amber-400/45 bg-amber-400/15 text-amber-200 hover:bg-amber-400 hover:text-[#08130B]"
-              }`}
-            >
-              {storeControls.reservationsPaused ? (
-                <>
-                  <PlayCircle className="h-4 w-4" />
-                  <span>Resume</span>
-                </>
-              ) : (
-                <>
-                  <PauseCircle className="h-4 w-4" />
-                  <span>Pause Rush</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="mt-3 rounded-2xl border border-white/10 bg-[#061009]/80 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#8EA395]">
-                Customer Rush-Hour Notice
-              </span>
-              {editingMsgKind !== "reservations" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResMsgDraft(storeControls.reservationsPauseMessage);
-                    setEditingMsgKind("reservations");
-                  }}
-                  className="text-[10.5px] font-bold text-[#DFB96F] hover:underline"
-                >
-                  Edit Message
-                </button>
-              )}
-            </div>
-            {editingMsgKind === "reservations" ? (
-              <div className="mt-2 space-y-2">
-                <textarea
-                  rows={2}
-                  maxLength={260}
-                  value={resMsgDraft}
-                  onChange={(e) => setResMsgDraft(e.target.value)}
-                  className="w-full rounded-xl border border-[#DFB96F]/35 bg-[#0B190F] px-3 py-2 text-xs text-[#FAF6EC] focus:border-[#DFB96F] focus:outline-none"
-                />
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingMsgKind(null)}
-                    className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-semibold text-[#B7C7BD] hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleSaveMessage("reservations")}
-                    className="rounded-full bg-[#DFB96F] px-3.5 py-1 text-[11px] font-extrabold text-[#08130B] hover:bg-[#E7C88B]"
-                  >
-                    Save Notice
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-1 text-[11.5px] leading-relaxed text-[#D5E1D9]">
-                {storeControls.reservationsPauseMessage}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Section B: 1-Tap Sold Out / Available Menu Toggle (All 59 Dishes) */}
-      <div className="space-y-3.5 rounded-3xl border border-[#DFB96F]/20 bg-[#0D1C11] p-4 sm:p-5">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      {/* Section 1: Rush-Hour Service Switches */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-serif text-lg font-semibold text-[#FAF6EC] sm:text-xl">
-              1-Tap Dish Availability ({MENU_ITEMS.length} PIYO Dishes)
-            </h3>
-            <p className="text-xs text-[#9BB0A1]">
-              Tap any dish switch to mark it <strong className="text-rose-300">Sold Out</strong> or{" "}
-              <strong className="text-emerald-300">Available</strong> immediately.
+            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8EA395]">
+              Rush-Hour Service Switches
+            </h2>
+            <p className="mt-0.5 text-xs text-[#7F9587]">
+              Temporarily pause new submissions during peak Tagaytay weekends while keeping browsing &amp; Dine-In QR live.
             </p>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#DFB96F]" />
-            <input
-              type="search"
-              value={dishSearch}
-              onChange={(e) => setDishSearch(e.target.value)}
-              placeholder="Search Crispy Pata, Cansi…"
-              className="w-full rounded-full border border-white/15 bg-[#061009] py-2 pl-8.5 pr-3.5 text-xs text-[#FAF6EC] placeholder-[#6E8275] focus:border-[#DFB96F] focus:outline-none"
+          {saving && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DFB96F]/30 bg-[#0A160E] px-2.5 py-1 text-[11px] font-medium text-[#DFB96F]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Syncing live…</span>
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Card 1: Online Pick-up Orders */}
+          <div
+            className={cn(
+              "relative overflow-hidden rounded-2xl border p-5 transition-colors duration-200",
+              storeControls.pickupPaused
+                ? "border-amber-400/45 bg-amber-950/25"
+                : "border-white/[0.08] bg-[#0A160E]/95",
+            )}
+          >
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent to-transparent",
+                storeControls.pickupPaused ? "via-amber-400/55" : "via-[#DFB96F]/35",
+              )}
             />
-          </div>
-        </div>
 
-        {/* Category Filter Strip */}
-        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar lg:flex-wrap">
-          {[
-            { id: "all", label: `All (${MENU_ITEMS.length})` },
-            { id: "sold_out", label: `Sold Out (${soldOutCount})` },
-            ...MENU_CATEGORIES.filter((c) => c.id !== "bestsellers").map((c) => ({
-              id: c.id,
-              label: c.label,
-            })),
-          ].map((cat) => {
-            const active = categoryFilter === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setCategoryFilter(cat.id)}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
-                  active
-                    ? cat.id === "sold_out"
-                      ? "bg-rose-500 text-white"
-                      : "bg-[#DFB96F] text-[#08130B]"
-                    : "border border-white/10 bg-[#061009] text-[#B7C7BD] hover:border-[#DFB96F]/45 hover:text-white"
-                }`}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 59-Dish Instant Availability Grid */}
-        {filteredDishes.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/12 bg-[#061009]/60 px-4 py-8 text-center text-xs text-[#9BB0A1]">
-            {categoryFilter === "sold_out"
-              ? "Every dish on the PIYO menu is currently Available."
-              : `No dishes matched "${dishSearch}".`}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredDishes.map((dish) => {
-              const isSoldOut = soldOutSet.has(dish.id);
-              return (
-                <div
-                  key={dish.id}
-                  className={`flex items-center justify-between gap-3 rounded-2xl border p-2.5 transition ${
-                    isSoldOut
-                      ? "border-rose-400/45 bg-rose-950/35"
-                      : "border-white/10 bg-[#061009]/85 hover:border-[#DFB96F]/30"
-                  }`}
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <span
+                  className={cn(
+                    "grid h-9 w-9 shrink-0 place-items-center rounded-xl border",
+                    storeControls.pickupPaused
+                      ? "border-amber-400/35 bg-amber-400/15 text-amber-300"
+                      : "border-[#DFB96F]/25 bg-[#DFB96F]/10 text-[#DFB96F]",
+                  )}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <img
-                      src={dish.image}
-                      alt={dish.name}
-                      loading="lazy"
-                      className={`h-11 w-11 shrink-0 rounded-xl object-cover ${
-                        isSoldOut ? "grayscale opacity-60" : ""
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[#FAF6EC]">
-                        {dish.name}
-                      </p>
-                      <p className="font-mono text-[11px] font-semibold text-[#DFB96F]">
-                        {formatPeso(dish.price)}
-                      </p>
-                    </div>
+                  <Store className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-serif text-base font-semibold text-[#FAF6EC]">
+                      Online Pick-up Orders
+                    </h3>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                        storeControls.pickupPaused
+                          ? "border-amber-400/40 bg-amber-400/15 text-amber-200"
+                          : "border-emerald-400/25 bg-emerald-500/10 text-emerald-300",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          storeControls.pickupPaused ? "bg-amber-400" : "bg-emerald-400",
+                        )}
+                      />
+                      {storeControls.pickupPaused ? "Paused" : "Open"}
+                    </span>
                   </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#8EA395]">
+                    Pauses new Km. 64 Pick-up checkout; Dine-In QR &amp; Foodpanda stay active.
+                  </p>
+                </div>
+              </div>
 
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <KitchenSwitch
+                  checked={storeControls.pickupPaused}
+                  disabled={saving}
+                  tone="pause"
+                  ariaLabel={
+                    storeControls.pickupPaused
+                      ? "Resume Online Pick-up Orders"
+                      : "Pause Online Pick-up Orders"
+                  }
+                  onToggle={() => void handleTogglePickupPause()}
+                />
+                <span className="text-[10px] font-medium text-[#7F9587]">
+                  {storeControls.pickupPaused ? "Tap to resume" : "Pause rush"}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-white/[0.06] bg-[#061009]/90 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7F9587]">
+                  Customer Rush-Hour Notice
+                </span>
+                {editingMsgKind !== "pickup" && (
                   <button
                     type="button"
-                    disabled={saving}
-                    onClick={() => void handleToggleDish(dish.id, dish.name)}
-                    aria-pressed={isSoldOut}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-[10.5px] font-extrabold uppercase tracking-wider transition disabled:opacity-50 ${
-                      isSoldOut
-                        ? "bg-rose-600 text-white shadow-sm hover:bg-rose-500"
-                        : "border border-emerald-400/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-                    }`}
+                    onClick={() => {
+                      setPickupMsgDraft(storeControls.pickupPauseMessage);
+                      setEditingMsgKind("pickup");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#DFB96F] transition hover:bg-[#DFB96F]/10"
                   >
-                    {isSoldOut ? "Sold Out" : "Available"}
+                    <Pencil className="h-3 w-3" />
+                    <span>Edit</span>
                   </button>
+                )}
+              </div>
+
+              {editingMsgKind === "pickup" ? (
+                <div className="mt-2 space-y-2">
+                  <textarea
+                    rows={2}
+                    maxLength={260}
+                    value={pickupMsgDraft}
+                    onChange={(e) => setPickupMsgDraft(e.target.value)}
+                    className="w-full rounded-lg border border-[#DFB96F]/35 bg-[#0A160E] px-3 py-2 text-xs text-[#FAF6EC] focus:border-[#DFB96F] focus:outline-none"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingMsgKind(null)}
+                      className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#9BB0A1] transition hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveMessage("pickup")}
+                      className="rounded-lg bg-[#DFB96F] px-3 py-1 text-[11px] font-bold text-[#08130B] transition hover:bg-[#E7C88B]"
+                    >
+                      Save Notice
+                    </button>
+                  </div>
                 </div>
-              );
-            })}
+              ) : (
+                <p className="mt-1.5 text-xs leading-relaxed text-[#C8D6CD]">
+                  {storeControls.pickupPauseMessage}
+                </p>
+              )}
+            </div>
           </div>
-        )}
-      </div>
+
+          {/* Card 2: Table Reservations (50% DP) */}
+          <div
+            className={cn(
+              "relative overflow-hidden rounded-2xl border p-5 transition-colors duration-200",
+              storeControls.reservationsPaused
+                ? "border-amber-400/45 bg-amber-950/25"
+                : "border-white/[0.08] bg-[#0A160E]/95",
+            )}
+          >
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent to-transparent",
+                storeControls.reservationsPaused ? "via-amber-400/55" : "via-[#DFB96F]/35",
+              )}
+            />
+
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-3">
+                <span
+                  className={cn(
+                    "grid h-9 w-9 shrink-0 place-items-center rounded-xl border",
+                    storeControls.reservationsPaused
+                      ? "border-amber-400/35 bg-amber-400/15 text-amber-300"
+                      : "border-[#DFB96F]/25 bg-[#DFB96F]/10 text-[#DFB96F]",
+                  )}
+                >
+                  <Calendar className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-serif text-base font-semibold text-[#FAF6EC]">
+                      Table Reservations (50% DP)
+                    </h3>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                        storeControls.reservationsPaused
+                          ? "border-amber-400/40 bg-amber-400/15 text-amber-200"
+                          : "border-emerald-400/25 bg-emerald-500/10 text-emerald-300",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          storeControls.reservationsPaused
+                            ? "bg-amber-400"
+                            : "bg-emerald-400",
+                        )}
+                      />
+                      {storeControls.reservationsPaused ? "Paused" : "Open"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#8EA395]">
+                    Pauses new online table bookings; guests can still check existing booking status.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <KitchenSwitch
+                  checked={storeControls.reservationsPaused}
+                  disabled={saving}
+                  tone="pause"
+                  ariaLabel={
+                    storeControls.reservationsPaused
+                      ? "Resume Table Reservations"
+                      : "Pause Table Reservations"
+                  }
+                  onToggle={() => void handleToggleReservationsPause()}
+                />
+                <span className="text-[10px] font-medium text-[#7F9587]">
+                  {storeControls.reservationsPaused ? "Tap to resume" : "Pause rush"}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-white/[0.06] bg-[#061009]/90 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7F9587]">
+                  Customer Rush-Hour Notice
+                </span>
+                {editingMsgKind !== "reservations" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResMsgDraft(storeControls.reservationsPauseMessage);
+                      setEditingMsgKind("reservations");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#DFB96F] transition hover:bg-[#DFB96F]/10"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>Edit</span>
+                  </button>
+                )}
+              </div>
+
+              {editingMsgKind === "reservations" ? (
+                <div className="mt-2 space-y-2">
+                  <textarea
+                    rows={2}
+                    maxLength={260}
+                    value={resMsgDraft}
+                    onChange={(e) => setResMsgDraft(e.target.value)}
+                    className="w-full rounded-lg border border-[#DFB96F]/35 bg-[#0A160E] px-3 py-2 text-xs text-[#FAF6EC] focus:border-[#DFB96F] focus:outline-none"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingMsgKind(null)}
+                      className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#9BB0A1] transition hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveMessage("reservations")}
+                      className="rounded-lg bg-[#DFB96F] px-3 py-1 text-[11px] font-bold text-[#08130B] transition hover:bg-[#E7C88B]"
+                    >
+                      Save Notice
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-1.5 text-xs leading-relaxed text-[#C8D6CD]">
+                  {storeControls.reservationsPauseMessage}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2: 1-Tap Dish Availability Directory (59 PIYO Dishes) */}
+      <section className="rounded-2xl border border-white/[0.08] bg-[#0A160E]/95 p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-serif text-lg font-semibold text-[#FAF6EC]">
+                  1-Tap Dish Availability
+                </h2>
+                <span
+                  className={cn(
+                    "rounded-md border px-2 py-0.5 text-[10.5px] font-semibold tabular-nums",
+                    soldOutCount > 0
+                      ? "border-rose-400/35 bg-rose-500/15 text-rose-200"
+                      : "border-emerald-400/25 bg-emerald-500/10 text-emerald-300",
+                  )}
+                >
+                  {soldOutCount} / {MENU_ITEMS.length} Sold Out
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[#8EA395]">
+                Flip any dish switch to immediately update the live menu, Order Tray, and Reservation Pre-Order.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {soldOutCount > 0 && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleResetAllAvailable()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/12 px-3 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset All Available</span>
+              </button>
+            )}
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#DFB96F]/80" />
+              <input
+                type="text"
+                value={dishSearch}
+                onChange={(e) => setDishSearch(e.target.value)}
+                placeholder="Search Crispy Pata, Cansi…"
+                className="h-9 w-full rounded-xl border border-white/[0.1] bg-[#061009] pr-8 pl-8.5 text-xs text-[#FAF6EC] placeholder-[#6E8275] transition focus:border-[#DFB96F]/60 focus:outline-none"
+              />
+              {dishSearch && (
+                <button
+                  type="button"
+                  onClick={() => setDishSearch("")}
+                  aria-label="Clear dish search"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-0.5 text-[#8EA395] hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Animated Category Filter Tabs */}
+        <div className="mt-4">
+          <KitchenSegmentedTabs
+            options={categoryOptions}
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            layoutGroupId="kitchen-dish-cat-tab"
+            wrap
+            className="w-full sm:w-auto"
+          />
+        </div>
+
+        {/* 59-Dish Switch Grid */}
+        <div className="mt-4">
+          {filteredDishes.length === 0 ? (
+            <KitchenEmptyState
+              accent="emerald"
+              icon={<Check className="h-5 w-5" />}
+              title={
+                categoryFilter === "sold_out"
+                  ? "All 59 Dishes Are Available"
+                  : "No Matching Dishes"
+              }
+              description={
+                categoryFilter === "sold_out"
+                  ? "Every item on the PIYO menu is currently open for ordering and pre-order."
+                  : `No PIYO dishes matched "${dishSearch}". Clear the search to view the full menu.`
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {filteredDishes.map((dish) => {
+                const isSoldOut = soldOutSet.has(dish.id);
+                return (
+                  <div
+                    key={dish.id}
+                    className={cn(
+                      "group flex items-center justify-between gap-3 rounded-xl border p-2.5 transition-colors duration-150",
+                      isSoldOut
+                        ? "border-rose-400/35 bg-rose-950/25"
+                        : "border-white/[0.07] bg-[#061009]/85 hover:border-[#DFB96F]/25",
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={dish.image}
+                        alt={dish.name}
+                        loading="lazy"
+                        className={cn(
+                          "h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/10 transition",
+                          isSoldOut && "opacity-55 grayscale",
+                        )}
+                      />
+                      <div className="min-w-0">
+                        <p
+                          className={cn(
+                            "truncate text-xs font-semibold",
+                            isSoldOut ? "text-[#C7B4B8] line-through" : "text-[#FAF6EC]",
+                          )}
+                        >
+                          {dish.name}
+                        </p>
+                        <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-[#DFB96F]">
+                          <span>{formatPeso(dish.price)}</span>
+                          <span className="text-white/20">·</span>
+                          <span
+                            className={cn(
+                              "font-sans text-[10px] font-semibold",
+                              isSoldOut ? "text-rose-300" : "text-emerald-400/85",
+                            )}
+                          >
+                            {isSoldOut ? "Sold Out" : "Available"}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <KitchenSwitch
+                      size="sm"
+                      checked={!isSoldOut}
+                      disabled={saving}
+                      tone="available"
+                      ariaLabel={`${dish.name}: ${isSoldOut ? "Sold Out — tap to mark Available" : "Available — tap to mark Sold Out"}`}
+                      onToggle={() => void handleToggleDish(dish.id, dish.name)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
