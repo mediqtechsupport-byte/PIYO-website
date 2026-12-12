@@ -2406,13 +2406,13 @@ export function KitchenDashboard({
                 <table className="w-full min-w-[780px] border-collapse text-left">
                   <thead>
                     <tr className="border-b border-white/[0.07] bg-[#08130B]/60 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#7F9587]">
-                      <th className="whitespace-nowrap px-3 py-2.5 w-[118px]">Order</th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 w-[138px]">Guest / Table</th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5">Items</th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 w-[132px]">Payment</th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 w-[76px] text-right">Total</th>
-                      <th className="whitespace-nowrap px-2.5 py-2.5 w-[104px]">Status</th>
-                      <th className="whitespace-nowrap px-3 py-2.5 w-[190px] text-right">Actions</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 w-[112px]">Order</th>
+                      <th className="whitespace-nowrap px-2 py-2.5 w-[128px]">Guest / Table</th>
+                      <th className="whitespace-nowrap px-2 py-2.5">Items</th>
+                      <th className="whitespace-nowrap px-2 py-2.5 w-[124px]">Payment</th>
+                      <th className="whitespace-nowrap px-2 py-2.5 w-[72px] text-right">Total</th>
+                      <th className="whitespace-nowrap px-2 py-2.5 w-[100px]">Status</th>
+                      <th className="whitespace-nowrap px-3 py-2.5 w-[184px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06] text-xs">

@@ -54,6 +54,20 @@ function formatPeso(amount: number) {
   return `₱${Math.round(amount).toLocaleString("en-US")}`;
 }
 
+function resolveDishImageUrl(imagePath: string) {
+  if (!imagePath) return "";
+  if (/^https?:\/\//i.test(imagePath) || imagePath.startsWith("/")) {
+    return imagePath;
+  }
+  const clean = imagePath.replace(/^\.\//, "");
+  if (typeof window === "undefined") return `./${clean}`;
+  const siteRoot = window.location.pathname
+    .replace(/\/kitchen\/?(?:index\.html)?$/i, "/")
+    .replace(/\/index\.html$/i, "/")
+    .replace(/\/?$/, "/");
+  return `${siteRoot}${clean}`;
+}
+
 export function KitchenStoreControls({
   storeControls,
   saving,
@@ -523,7 +537,7 @@ export function KitchenStoreControls({
                     <td className="px-4 py-2.5 align-middle">
                       <div className="flex items-center gap-3">
                         <img
-                          src={dish.image}
+                          src={resolveDishImageUrl(dish.image)}
                           alt={dish.name}
                           loading="lazy"
                           className={cn(
