@@ -498,7 +498,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
   return (
     <section
       id="visit"
-      className="relative overflow-hidden border-t border-[#DFB96F]/15 bg-[#08130B]/58 py-0 text-[#FAF6EC] lg:flex lg:min-h-[var(--stage-h)] lg:items-center lg:py-8 xl:py-14"
+      className="relative overflow-x-clip border-t border-[#DFB96F]/15 bg-[#08130B]/58 py-8 text-[#FAF6EC] sm:py-10 lg:flex lg:min-h-[var(--stage-h)] lg:items-center lg:py-8 xl:py-14"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
@@ -514,12 +514,12 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
       />
 
       <div data-page-stage="visit" className="relative z-10 mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-14 2xl:px-8">
-        <div className="grid items-stretch gap-0 lg:grid-cols-12 lg:items-center lg:gap-10 xl:gap-12">
-          {/* Left Column (Desktop) / Second Page After Book a Table (Mobile): Unified Premier Location, Hours, Directions & Direct Contacts */}
+        <div className="grid items-stretch gap-8 sm:gap-10 lg:grid-cols-12 lg:items-center lg:gap-10 xl:gap-12">
+          {/* Left Column (Desktop) / Second Block After Book a Table (Mobile): Unified Premier Location, Hours, Directions & Direct Contacts */}
           <div
             ref={infoRef}
             id="visit-info"
-            className="order-2 flex min-h-[var(--stage-h)] flex-col justify-center py-5 sm:py-10 lg:order-1 lg:col-span-5 lg:min-h-0 lg:py-0"
+            className="order-2 flex scroll-mt-4 flex-col justify-center pb-2 pt-1 lg:order-1 lg:col-span-5 lg:min-h-0 lg:py-0"
           >
             <div className="flex flex-col gap-4 sm:gap-5">
               {/* Top Heading Block */}
@@ -727,11 +727,11 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
             </div>
           </div>
 
-          {/* Right Column (Desktop) / First Page (Mobile): Luxury Dark Forest Green "Book a Table" with 50% Pre-Order Downpayment */}
+          {/* Right Column (Desktop) / First Block (Mobile): Luxury Dark Forest Green "Book a Table" with 50% Pre-Order Downpayment */}
           <div
             ref={bookRef}
             id="book-table"
-            className="order-1 flex min-h-[var(--stage-h)] flex-col justify-center py-4 sm:py-8 lg:order-2 lg:col-span-7 lg:min-h-0 lg:py-0"
+            className="order-1 flex scroll-mt-4 flex-col justify-center lg:order-2 lg:col-span-7 lg:min-h-0 lg:py-0"
           >
             <div
               data-revealed={bookRevealed ? 'true' : 'false'}

@@ -14,14 +14,17 @@ import { useLayoutEffect, useRef, useState } from 'react';
 export function useSectionReveal(options = {}) {
   const threshold =
     typeof options === 'number' ? options : (options.threshold ?? 0.08);
-  const once = typeof options === 'number' ? false : (options.once ?? false);
+  const once = typeof options === 'number' ? true : (options.once ?? true);
 
   const ref = useRef(null);
   const [revealed, setRevealed] = useState(() => {
     if (typeof window === 'undefined') return true;
     if (
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.innerWidth < 1024 ||
+      (typeof window.matchMedia === 'function' &&
+        (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          window.matchMedia('(pointer: coarse)').matches ||
+          window.matchMedia('(hover: none)').matches))
     ) {
       return true;
     }
@@ -33,8 +36,11 @@ export function useSectionReveal(options = {}) {
     if (revealed && once) return undefined;
     if (
       typeof window === 'undefined' ||
+      window.innerWidth < 1024 ||
       (typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+        (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          window.matchMedia('(pointer: coarse)').matches ||
+          window.matchMedia('(hover: none)').matches)) ||
       typeof IntersectionObserver !== 'function'
     ) {
       setRevealed(true);
@@ -50,7 +56,7 @@ export function useSectionReveal(options = {}) {
     // Immediate pre-paint check so currently visible pages never flash blank on load/deep-link
     const r = node.getBoundingClientRect();
     const h = window.innerHeight || 800;
-    if (r.top < h * 0.92 && r.bottom > h * 0.08) {
+    if (r.top < h * 1.05 && r.bottom > -40) {
       setRevealed(true);
       if (once) return undefined;
     }
@@ -67,7 +73,7 @@ export function useSectionReveal(options = {}) {
           }
         }
       },
-      { threshold: [0, Math.min(0.14, threshold)], rootMargin: '-4% 0px -6% 0px' }
+      { threshold: [0, Math.min(0.08, threshold)], rootMargin: '60px 0px 40px 0px' }
     );
 
     // Separate offscreen hysteresis observer: only resets once the section is 100% outside the viewport

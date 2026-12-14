@@ -198,7 +198,7 @@ export function HeritageAndReviews({
       <section
         ref={heritageRef}
         id="heritage"
-        className="relative flex min-h-[var(--stage-h)] flex-col justify-center overflow-hidden border-y border-[#DFB96F]/15 bg-[#0A180E]/58 py-12 text-[#FAF6EC] sm:py-16"
+        className="relative flex min-h-[var(--stage-h)] flex-col justify-center overflow-x-clip border-y border-[#DFB96F]/15 bg-[#0A180E]/58 py-12 text-[#FAF6EC] sm:py-16"
       >
         <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
         {/* Warm Radial Hearth Accent */}
@@ -323,14 +323,13 @@ export function HeritageAndReviews({
             </div>
           </div>
         </div>
-        <div aria-hidden="true" className="piyo-snap-end pointer-events-none h-px w-full" />
       </section>
 
       {/* Handcrafted Torn-Parchment Guest Notes & Verified Rating Banner */}
       <section
         ref={reviewsRef}
         id="reviews"
-        className="relative flex min-h-[var(--stage-h)] flex-col justify-center overflow-hidden bg-[#0C1B11]/54 py-12 text-[#FAF6EC] sm:py-16"
+        className="relative flex min-h-[var(--stage-h)] flex-col justify-center overflow-x-clip bg-[#0C1B11]/54 py-12 text-[#FAF6EC] sm:py-16"
       >
         <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
         <div
@@ -517,7 +516,6 @@ export function HeritageAndReviews({
             })}
           </div>
         </div>
-        <div aria-hidden="true" className="piyo-snap-end pointer-events-none h-px w-full" />
       </section>
     </>
   );

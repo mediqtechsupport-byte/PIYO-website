@@ -111,34 +111,24 @@ html {
   scroll-padding-top: var(--nav-h, 69px);
 }
 
-/* Mobile & Touch devices: native 60/120Hz hardware compositor full-page snapping (zero JS touch hijacking) */
+/* Mobile & Touch devices: silky 60/120Hz native momentum scrolling (no mandatory snap traps or hidden opacity-0 blanks across tall forms, reviews, or operating hours) */
 @media (pointer: coarse), (hover: none), (max-width: 1023px) {
   html {
-    scroll-snap-type: y mandatory;
+    scroll-snap-type: none;
   }
 
-  #home,
-  #history,
-  #craft,
-  #menu,
-  #heritage,
-  #reviews,
-  #book-table,
-  #visit-info,
-  footer {
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-  }
-
-  .piyo-snap-end {
-    scroll-snap-align: end;
-    scroll-snap-stop: normal;
-  }
-
-  .dsh-snap-stop {
-    display: block !important;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
+  .piyo-reveal,
+  .piyo-reveal[data-revealed='false'],
+  .piyo-reveal[data-revealed='true'],
+  .piyo-reveal-scale,
+  .piyo-reveal-scale[data-revealed='false'],
+  .piyo-reveal-scale[data-revealed='true'],
+  .piyo-reveal-zoom,
+  .piyo-reveal-zoom[data-revealed='false'],
+  .piyo-reveal-zoom[data-revealed='true'] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
 
