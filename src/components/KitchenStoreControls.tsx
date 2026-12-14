@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   Store,
+  UtensilsCrossed,
   X,
 } from "lucide-react";
 import { MENU_CATEGORIES, MENU_ITEMS } from "@/data/menuData";
@@ -54,18 +55,77 @@ function formatPeso(amount: number) {
   return `₱${Math.round(amount).toLocaleString("en-US")}`;
 }
 
-function resolveDishImageUrl(imagePath: string) {
-  if (!imagePath) return "";
-  if (/^https?:\/\//i.test(imagePath) || imagePath.startsWith("/")) {
-    return imagePath;
+function resolveDishImageCandidates(imagePath: string): string[] {
+  if (!imagePath) return [];
+  if (/^https?:\/\//i.test(imagePath)) return [imagePath];
+
+  const clean = imagePath.replace(/^\.?\//, "");
+  const candidates: string[] = [];
+
+  if (import.meta.env.DEV) {
+    candidates.push(`/${clean}`);
+  } else {
+    try {
+      // Production chunks live in <siteRoot>/assets/*.js, so ../<clean> always resolves to <siteRoot>/images/*
+      candidates.push(new URL(`../${clean}`, import.meta.url).href);
+    } catch {
+      // Fallback below
+    }
   }
-  const clean = imagePath.replace(/^\.\//, "");
-  if (typeof window === "undefined") return `./${clean}`;
-  const siteRoot = window.location.pathname
-    .replace(/\/kitchen\/?(?:index\.html)?$/i, "/")
-    .replace(/\/index\.html$/i, "/")
-    .replace(/\/?$/, "/");
-  return `${siteRoot}${clean}`;
+
+  if (typeof window !== "undefined") {
+    const siteRoot = window.location.pathname
+      .replace(/\/kitchen(?:\/.*)?$/i, "/")
+      .replace(/\/index\.html$/i, "/")
+      .replace(/\/?$/, "/");
+    candidates.push(`${siteRoot}${clean}`);
+  }
+
+  candidates.push(`./${clean}`, `/${clean}`);
+  return Array.from(new Set(candidates));
+}
+
+function DishThumb({
+  image,
+  name,
+  isSoldOut,
+}: {
+  image: string;
+  name: string;
+  isSoldOut: boolean;
+}) {
+  const candidates = useMemo(() => resolveDishImageCandidates(image), [image]);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setAttempt(0);
+  }, [image]);
+
+  const src = candidates[attempt];
+
+  if (!src) {
+    return (
+      <span
+        aria-hidden="true"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/10 bg-[#061009] text-[#DFB96F]/70"
+      >
+        <UtensilsCrossed className="h-4 w-4" />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={name}
+      decoding="async"
+      onError={() => setAttempt((prev) => prev + 1)}
+      className={cn(
+        "h-9 w-9 shrink-0 rounded-lg bg-[#061009] object-cover ring-1 ring-white/10",
+        isSoldOut && "opacity-50 grayscale",
+      )}
+    />
+  );
 }
 
 export function KitchenStoreControls({
@@ -536,14 +596,10 @@ export function KitchenStoreControls({
                   >
                     <td className="px-4 py-2.5 align-middle">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={resolveDishImageUrl(dish.image)}
-                          alt={dish.name}
-                          loading="lazy"
-                          className={cn(
-                            "h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-white/10",
-                            isSoldOut && "opacity-50 grayscale",
-                          )}
+                        <DishThumb
+                          image={dish.image}
+                          name={dish.name}
+                          isSoldOut={isSoldOut}
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">

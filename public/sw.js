@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piyo-grill-v16';
+const CACHE_NAME = 'piyo-grill-v17';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -18,11 +18,17 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isDocument = event.request.mode === 'navigate' || url.pathname.endsWith('.html');
+  const isImage = event.request.destination === 'image';
 
   event.respondWith(
     fetch(event.request, isDocument ? { cache: 'no-store' } : undefined)
       .then((response) => {
-        if (response && response.status === 200) {
+        const contentType = response.headers.get('content-type') || '';
+        const validToCache =
+          response &&
+          response.status === 200 &&
+          (!isImage || contentType.startsWith('image/'));
+        if (validToCache) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
