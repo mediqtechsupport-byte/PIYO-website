@@ -66,8 +66,9 @@ function resolveDishImageCandidates(imagePath: string): string[] {
     candidates.push(`/${clean}`);
   } else {
     try {
-      // Production chunks live in <siteRoot>/assets/*.js, so ../<clean> always resolves to <siteRoot>/images/*
-      candidates.push(new URL(`../${clean}`, import.meta.url).href);
+      // Production chunks live in <siteRoot>/assets/*.js, so ".." resolves cleanly to <siteRoot>/
+      const bundleRoot = new URL(/* @vite-ignore */ "..", import.meta.url).href;
+      candidates.push(`${bundleRoot}${clean}`);
     } catch {
       // Fallback below
     }
