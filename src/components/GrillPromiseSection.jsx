@@ -555,16 +555,17 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
             <div
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '0ms' }}
-              className="piyo-reveal flex items-center gap-2.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#9D752E] sm:gap-3 sm:text-[11px]"
+              className="piyo-reveal flex items-center justify-center gap-2.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#9D752E] sm:gap-3 sm:text-[11px] lg:justify-start"
             >
               <span className="h-px w-6 bg-[#9D752E]/60 sm:w-7" aria-hidden="true" />
               <span>PIYO&apos;s #1 House Favorite</span>
+              <span className="h-px w-6 bg-[#9D752E]/60 sm:w-7 lg:hidden" aria-hidden="true" />
             </div>
 
             <h2
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '55ms' }}
-              className="piyo-reveal mt-2.5 font-serif text-[1.95rem] font-normal leading-[1.06] tracking-[-0.025em] text-[#0D1C11] sm:mt-3.5 sm:text-[2.65rem] lg:leading-[1.04] 2xl:text-[3.25rem]"
+              className="piyo-reveal mt-2.5 text-center font-serif text-[1.95rem] font-normal leading-[1.06] tracking-[-0.025em] text-[#0D1C11] sm:mt-3.5 sm:text-[2.65rem] lg:text-left lg:leading-[1.04] 2xl:text-[3.25rem]"
             >
               Authentic
               <span className="mt-0.5 block italic font-normal text-[#9D752E]">
@@ -577,7 +578,7 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '95ms' }}
               aria-hidden="true"
-              className="piyo-reveal mt-3 h-px w-12 bg-gradient-to-r from-[#C29645]/85 via-[#C29645]/35 to-transparent lg:mt-4 lg:w-14"
+              className="piyo-reveal mx-auto mt-3 h-px w-12 bg-gradient-to-r from-transparent via-[#C29645]/80 to-transparent lg:mx-0 lg:mt-4 lg:w-14 lg:from-[#C29645]/85 lg:via-[#C29645]/35 lg:to-transparent"
             />
 
             <p
