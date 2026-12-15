@@ -88,6 +88,7 @@
   --nav-h: 93px;
   --bottom-nav-h: 72px;
   --stage-h: calc(var(--vh-full) - var(--nav-h, 93px) - var(--bottom-nav-h, 72px));
+  --page-stage-h: calc(var(--dvh-full) - var(--nav-h, 93px) - var(--bottom-nav-h, 72px));
 }
 @supports (height: 100svh) {
   :root {
@@ -104,6 +105,7 @@
     --nav-h: 69px;
     --bottom-nav-h: 0px;
     --stage-h: calc(var(--vh-full) - var(--nav-h, 69px));
+    --page-stage-h: calc(var(--dvh-full) - var(--nav-h, 69px));
   }
 }
 
@@ -111,10 +113,22 @@ html {
   scroll-padding-top: var(--nav-h, 69px);
 }
 
-/* Mobile & Touch devices: silky 60/120Hz native momentum scrolling (no mandatory snap traps or hidden opacity-0 blanks across tall forms, reviews, or operating hours) */
+/* Mobile & Touch devices: gentle proximity snap settles near-boundary stops cleanly flush with zero adjacent-page slivers, while keeping tall forms, Operating Hours (#visit-info), and footer 100% freely scrollable */
 @media (pointer: coarse), (hover: none), (max-width: 1023px) {
   html {
-    scroll-snap-type: none;
+    scroll-snap-type: y proximity;
+  }
+
+  #home,
+  #history,
+  #craft,
+  #spotlight,
+  #menu,
+  #heritage,
+  #reviews,
+  #book-table,
+  #visit-info {
+    scroll-snap-align: start;
   }
 
   .piyo-reveal,

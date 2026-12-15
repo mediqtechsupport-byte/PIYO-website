@@ -60,7 +60,7 @@ export function HeroSection({
     <section
       ref={heroRef}
       id="home"
-      className="relative flex min-h-[var(--stage-h)] flex-col justify-center overflow-hidden bg-[#F5EFE2] text-[#08130B]"
+      className="relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center overflow-hidden bg-[#F5EFE2] text-[#08130B]"
     >
       {/* Atmospheric Overhead Culinary Tabletop Background — Strictly Inside the Warm Cream-Beige Area Only */}
       <div

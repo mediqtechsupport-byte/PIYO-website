@@ -520,7 +520,7 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
       ref={sectionRef}
       id="craft"
       data-cansi-phase={phase}
-      className="cansi-stage-root relative flex min-h-[var(--stage-h)] flex-col justify-center overflow-hidden border-b border-[#0D1C11]/12 bg-[#F5EFE2] pb-14 pt-10 text-[#0D1C11] sm:py-16 lg:py-4 2xl:py-8"
+      className="cansi-stage-root relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center overflow-hidden border-b border-[#0D1C11]/12 bg-[#F5EFE2] pb-14 pt-10 text-[#0D1C11] sm:py-16 lg:py-4 2xl:py-8"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />

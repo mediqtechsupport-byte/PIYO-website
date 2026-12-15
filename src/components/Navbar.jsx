@@ -98,7 +98,13 @@ export function Navbar({
         typeof CSS !== 'undefined' &&
         typeof CSS.supports === 'function' &&
         CSS.supports('height', '100svh');
+      const hasDvh =
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('height', '100dvh');
       const fullH = hasSvh ? '100svh' : `${window.innerHeight}px`;
+      const dynamicH = hasDvh ? '100dvh' : fullH;
+      const safeNav = navH > 0 ? navH : 69;
 
       if (navH > 0) {
         root.style.setProperty('--nav-h', `${navH}px`);
@@ -106,7 +112,11 @@ export function Navbar({
       root.style.setProperty('--bottom-nav-h', `${bottomH}px`);
       root.style.setProperty(
         '--stage-h',
-        `calc(${fullH} - ${navH > 0 ? navH : 69}px - ${bottomH}px)`
+        `calc(${fullH} - ${safeNav}px - ${bottomH}px)`
+      );
+      root.style.setProperty(
+        '--page-stage-h',
+        `calc(${dynamicH} - ${safeNav}px - ${bottomH}px)`
       );
 
       // Only refresh ScrollTrigger when layout width or chrome bar heights actually change
