@@ -623,85 +623,74 @@ export default function App() {
         pineEl.style.transform = `translate3d(0, -${shiftPx}px, 0) scale(1.08)`;
       }
 
-      // 2. Continuous 60/120fps GPU page-to-page depth & horizon transition (desktop only; keep mobile/touch stages at crisp 100% opacity so tall sections & Operating Hours never dim or flash)
+      // 2. Continuous 60/120fps GPU page-to-page depth & champagne-gold horizon seam transitions across both desktop and mobile
       if (!prefersReduced && stagePages.length > 0) {
-        if (isTouchDevice) {
-          for (let i = 0; i < stagePages.length; i += 1) {
-            const { stageEl, seamEl } = stagePages[i];
-            if (stageEl) {
-              stageEl.style.transform = '';
-              stageEl.style.opacity = '1';
+        const enterScaleMin = isTouchDevice ? 0.965 : isMobile ? 0.96 : 0.935;
+        const enterTyMax = isTouchDevice ? 20 : isMobile ? 22 : 38;
+        const enterOpMin = isTouchDevice ? 0.52 : isMobile ? 0.36 : 0.2;
+        const exitScaleDrop = isTouchDevice ? 0.025 : isMobile ? 0.035 : 0.05;
+        const exitTyMax = isTouchDevice ? 10 : isMobile ? 12 : 22;
+        const exitOpDrop = isTouchDevice ? 0.3 : isMobile ? 0.42 : 0.56;
+
+        for (let i = 0; i < stagePages.length; i += 1) {
+          const p = stagePages[i];
+          const { stageEl, seamEl } = p;
+          const visibleStart = p.startY - winH;
+          const visibleEnd = p.endY + 120;
+
+          if (sy < visibleStart || sy > visibleEnd) {
+            if (stageEl && p.id !== 'home') {
+              stageEl.style.transform = `translate3d(0, ${enterTyMax}px, 0) scale3d(${enterScaleMin}, ${enterScaleMin}, 1)`;
+              stageEl.style.opacity = String(enterOpMin);
             }
             if (seamEl) {
-              seamEl.style.transform = 'scaleX(1)';
-              seamEl.style.opacity = '0.55';
+              seamEl.style.transform = 'scaleX(0.15)';
+              seamEl.style.opacity = '0';
+            }
+            continue;
+          }
+
+          let scale = 1;
+          let ty = 0;
+          let op = 1;
+          let seamP = 1;
+
+          if (p.id !== 'home' && sy < p.startY) {
+            const raw = Math.max(0, Math.min(1, (sy + winH - p.startY) / (stageH * 0.72)));
+            const eased = 1 - Math.pow(1 - raw, 3);
+            scale = enterScaleMin + (1 - enterScaleMin) * eased;
+            ty = (1 - eased) * enterTyMax;
+            op = enterOpMin + (1 - enterOpMin) * eased;
+            seamP = eased;
+          } else if (
+            p.id !== 'visit' &&
+            !(isTouchDevice && (p.id === 'menu' || p.id === 'heritage' || p.id === 'reviews'))
+          ) {
+            const exitStart = Math.max(p.startY, p.endY - stageH * 0.52);
+            if (sy > exitStart) {
+              const raw = Math.max(0, Math.min(1, (sy - exitStart) / (stageH * 0.62)));
+              const eased = raw * raw * (3 - 2 * raw);
+              scale = 1 - exitScaleDrop * eased;
+              ty = -exitTyMax * eased;
+              op = 1 - exitOpDrop * eased;
+              seamP = 1 - eased;
             }
           }
-        } else {
-          const enterScaleMin = isMobile ? 0.96 : 0.935;
-          const enterTyMax = isMobile ? 22 : 38;
-          const enterOpMin = isMobile ? 0.36 : 0.2;
-          const exitScaleDrop = isMobile ? 0.035 : 0.05;
-          const exitTyMax = isMobile ? 12 : 22;
-          const exitOpDrop = isMobile ? 0.42 : 0.56;
 
-          for (let i = 0; i < stagePages.length; i += 1) {
-            const p = stagePages[i];
-            const { stageEl, seamEl } = p;
-            const visibleStart = p.startY - winH;
-            const visibleEnd = p.endY + 120;
-
-            if (sy < visibleStart || sy > visibleEnd) {
-              if (stageEl && p.id !== 'home') {
-                stageEl.style.transform = `translate3d(0, ${enterTyMax}px, 0) scale3d(${enterScaleMin}, ${enterScaleMin}, 1)`;
-                stageEl.style.opacity = String(enterOpMin);
-              }
-              if (seamEl) {
-                seamEl.style.transform = 'scaleX(0.15)';
-                seamEl.style.opacity = '0';
-              }
-              continue;
+          if (stageEl) {
+            if (scale > 0.999 && Math.abs(ty) < 0.2 && op > 0.995) {
+              stageEl.style.transform = '';
+              stageEl.style.opacity = '1';
+            } else {
+              stageEl.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
+              stageEl.style.opacity = op.toFixed(3);
             }
+          }
 
-            let scale = 1;
-            let ty = 0;
-            let op = 1;
-            let seamP = 1;
-
-            if (p.id !== 'home' && sy < p.startY) {
-              const raw = Math.max(0, Math.min(1, (sy + winH - p.startY) / (stageH * 0.76)));
-              const eased = 1 - Math.pow(1 - raw, 3);
-              scale = enterScaleMin + (1 - enterScaleMin) * eased;
-              ty = (1 - eased) * enterTyMax;
-              op = enterOpMin + (1 - enterOpMin) * eased;
-              seamP = eased;
-            } else if (p.id !== 'visit') {
-              const exitStart = Math.max(p.startY, p.endY - stageH * 0.52);
-              if (sy > exitStart) {
-                const raw = Math.max(0, Math.min(1, (sy - exitStart) / (stageH * 0.62)));
-                const eased = raw * raw * (3 - 2 * raw);
-                scale = 1 - exitScaleDrop * eased;
-                ty = -exitTyMax * eased;
-                op = 1 - exitOpDrop * eased;
-                seamP = 1 - eased;
-              }
-            }
-
-            if (stageEl) {
-              if (scale > 0.999 && Math.abs(ty) < 0.2 && op > 0.995) {
-                stageEl.style.transform = '';
-                stageEl.style.opacity = '1';
-              } else {
-                stageEl.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
-                stageEl.style.opacity = op.toFixed(3);
-              }
-            }
-
-            if (seamEl) {
-              const sx = 0.15 + 0.85 * seamP;
-              seamEl.style.transform = `scaleX(${sx.toFixed(3)})`;
-              seamEl.style.opacity = (seamP * 0.9).toFixed(3);
-            }
+          if (seamEl) {
+            const sx = 0.15 + 0.85 * seamP;
+            seamEl.style.transform = `scaleX(${sx.toFixed(3)})`;
+            seamEl.style.opacity = (seamP * 0.9).toFixed(3);
           }
         }
       }

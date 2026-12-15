@@ -52,13 +52,17 @@
     color: #1d231e;
   }
 
-  /* Normalize native iOS Safari date & select controls so they match Android Chrome */
+  /* Normalize native iOS Safari & Chromium date & select controls so custom icons never double-up */
   input[type='date'],
   select {
     -webkit-appearance: none;
     appearance: none;
     min-width: 0;
     max-width: 100%;
+  }
+
+  select::picker-icon {
+    display: none;
   }
 
   /* Prevent iOS Safari from auto-zooming the viewport when tapping form inputs */
@@ -113,7 +117,7 @@ html {
   scroll-padding-top: var(--nav-h, 69px);
 }
 
-/* Mobile & Touch devices: gentle proximity snap settles near-boundary stops cleanly flush with zero adjacent-page slivers, while keeping tall forms, Operating Hours (#visit-info), and footer 100% freely scrollable */
+/* Mobile & Touch devices: gentle proximity snap settles near-boundary stops cleanly flush with zero adjacent-page slivers, while keeping smooth GPU reveal animations and freely scrollable tall sections */
 @media (pointer: coarse), (hover: none), (max-width: 1023px) {
   html {
     scroll-snap-type: y proximity;
@@ -129,20 +133,6 @@ html {
   #book-table,
   #visit-info {
     scroll-snap-align: start;
-  }
-
-  .piyo-reveal,
-  .piyo-reveal[data-revealed='false'],
-  .piyo-reveal[data-revealed='true'],
-  .piyo-reveal-scale,
-  .piyo-reveal-scale[data-revealed='false'],
-  .piyo-reveal-scale[data-revealed='true'],
-  .piyo-reveal-zoom,
-  .piyo-reveal-zoom[data-revealed='false'],
-  .piyo-reveal-zoom[data-revealed='true'] {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
   }
 }
 

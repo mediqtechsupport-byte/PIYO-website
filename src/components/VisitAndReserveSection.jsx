@@ -498,7 +498,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
   return (
     <section
       id="visit"
-      className="relative overflow-x-clip border-t border-[#DFB96F]/15 bg-[#08130B]/58 py-8 text-[#FAF6EC] sm:py-10 lg:flex lg:min-h-[var(--stage-h)] lg:items-center lg:py-8 xl:py-14"
+      className="relative overflow-x-clip border-t border-[#DFB96F]/15 bg-[#08130B]/58 py-0 text-[#FAF6EC] lg:flex lg:min-h-[var(--page-stage-h,var(--stage-h))] lg:items-center lg:py-8 xl:py-14"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
@@ -513,13 +513,13 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
         }}
       />
 
-      <div data-page-stage="visit" className="relative z-10 mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-14 2xl:px-8">
-        <div className="grid items-stretch gap-8 sm:gap-10 lg:grid-cols-12 lg:items-center lg:gap-10 xl:gap-12">
-          {/* Left Column (Desktop) / Second Block After Book a Table (Mobile): Unified Premier Location, Hours, Directions & Direct Contacts */}
+      <div data-page-stage="visit" className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-8 xl:px-14 2xl:px-8">
+        <div className="grid items-stretch gap-0 lg:grid-cols-12 lg:items-center lg:gap-10 xl:gap-12">
+          {/* Left Column (Desktop) / Second Own Full-Screen Page (Mobile): Unified Premier Location, Hours, Directions & Direct Contacts */}
           <div
             ref={infoRef}
             id="visit-info"
-            className="order-2 flex scroll-mt-4 flex-col justify-center pb-2 pt-1 lg:order-1 lg:col-span-5 lg:min-h-0 lg:py-0"
+            className="order-2 flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center py-5 sm:py-8 lg:order-1 lg:col-span-5 lg:min-h-0 lg:py-0"
           >
             <div className="flex flex-col gap-4 sm:gap-5">
               {/* Top Heading Block */}
@@ -727,16 +727,16 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
             </div>
           </div>
 
-          {/* Right Column (Desktop) / First Block (Mobile): Luxury Dark Forest Green "Book a Table" with 50% Pre-Order Downpayment */}
+          {/* Right Column (Desktop) / First Dedicated Single-Screen Page (Mobile): Luxury Dark Forest Green "Book a Table" with 50% Pre-Order Downpayment */}
           <div
             ref={bookRef}
             id="book-table"
-            className="order-1 flex scroll-mt-4 flex-col justify-center lg:order-2 lg:col-span-7 lg:min-h-0 lg:py-0"
+            className="order-1 flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center py-3 sm:py-5 lg:order-2 lg:col-span-7 lg:min-h-0 lg:py-0"
           >
             <div
               data-revealed={bookRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '70ms' }}
-              className="piyo-reveal-scale relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4.5 shadow-[0_28px_72px_-24px_rgba(0,0,0,0.72)] sm:p-6.5 lg:p-7"
+              className="piyo-reveal-scale relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4 shadow-[0_28px_72px_-24px_rgba(0,0,0,0.72)] sm:p-6.5 lg:h-full lg:p-7"
             >
               <div
                 aria-hidden="true"
@@ -816,13 +816,13 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                   from your final dine-in bill.
                 </p>
 
-                {/* Clean 3-Step Guided Progress Bar */}
+                {/* Clean Single-Row 3-Step Guided Progress Bar */}
                 {!lookupOpen && !activeReservation && !reservationsPaused && (
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <div className="mt-2.5 flex items-center gap-1 sm:mt-3 sm:gap-2">
                     {[
-                      { step: 1, label: '1. Details' },
-                      { step: 2, label: '2. Pre-Order' },
-                      { step: 3, label: '3. 50% Deposit' },
+                      { step: 1, shortLabel: '1. Details', label: '1. Details' },
+                      { step: 2, shortLabel: '2. Pre-Order', label: '2. Pre-Order' },
+                      { step: 3, shortLabel: '3. Deposit', label: '3. 50% Deposit' },
                     ].map((item, idx) => {
                       const isCurrent = bookingStep === item.step;
                       const isCompleted = bookingStep > item.step;
@@ -830,7 +830,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                         <React.Fragment key={item.step}>
                           {idx > 0 && (
                             <span
-                              className={`h-px w-3 sm:w-4 ${
+                              className={`h-px w-2 shrink-0 sm:w-4 ${
                                 bookingStep >= item.step ? 'bg-[#DFB96F]/60' : 'bg-white/12'
                               }`}
                               aria-hidden="true"
@@ -845,7 +845,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                                 setFormError('');
                               }
                             }}
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.13em] transition sm:px-3 ${
+                            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[9.5px] font-bold uppercase tracking-[0.1em] transition sm:px-3 sm:text-[10px] sm:tracking-[0.13em] ${
                               isCurrent
                                 ? 'bg-[#DFB96F] text-[#08130B]'
                                 : isCompleted
@@ -854,7 +854,8 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                             }`}
                           >
                             {isCompleted && <Check className="h-2.5 w-2.5 shrink-0" />}
-                            <span>{item.label}</span>
+                            <span className="sm:hidden">{item.shortLabel}</span>
+                            <span className="hidden sm:inline">{item.label}</span>
                           </button>
                         </React.Fragment>
                       );
@@ -863,7 +864,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                 )}
 
                 <div
-                  className="my-3.5 h-px w-full bg-[#FAF6EC]/10 sm:my-4"
+                  className="my-2.5 h-px w-full bg-[#FAF6EC]/10 sm:my-4"
                   aria-hidden="true"
                 />
 
@@ -1177,10 +1178,10 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                     </div>
                   </div>
                 ) : bookingStep === 1 ? (
-                  /* Step 1: Compact Guest & Table Details (fits cleanly in one viewport alongside PIYO Tagaytay info) */
-                  <form onSubmit={handleProceedToPreorder} className="space-y-3 sm:space-y-3.5">
+                  /* Step 1: Compact Guest & Table Details (fits cleanly in one single mobile screen AND alongside PIYO Tagaytay info on desktop) */
+                  <form onSubmit={handleProceedToPreorder} className="space-y-2.5 sm:space-y-3.5">
                     {/* Guest Name & Mobile Number Row */}
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-name"
@@ -1197,7 +1198,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                             if (formError) setFormError('');
                           }}
                           placeholder="Enter your full name"
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3 py-1.5 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:px-3.5 sm:py-2 sm:text-sm"
                         />
                       </div>
 
@@ -1218,13 +1219,13 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                             if (formError) setFormError('');
                           }}
                           placeholder="09XX XXX XXXX"
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3 py-1.5 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:px-3.5 sm:py-2 sm:text-sm"
                         />
                       </div>
                     </div>
 
                     {/* Date & Time Row */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-date"
@@ -1242,7 +1243,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                             if (formError) setFormError('');
                           }}
                           style={{ colorScheme: 'dark' }}
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-2 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:px-3.5 sm:text-sm"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-1.5 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:px-3.5 sm:py-2 sm:text-sm"
                         />
                       </div>
 
@@ -1258,7 +1259,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                             id="reserve-time"
                             value={timeSlot}
                             onChange={(e) => setTimeSlot(e.target.value)}
-                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:pl-3.5 sm:pr-9 sm:text-sm"
+                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-1.5 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:py-2 sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">Fri–Sun Breakfast (7:30 AM)</option>
                             <option className="bg-[#0B190F]">Early Lunch (11:00 AM)</option>
@@ -1276,7 +1277,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                     </div>
 
                     {/* Party Size & Occasion Row */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-party"
@@ -1289,7 +1290,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                             id="reserve-party"
                             value={partySize}
                             onChange={(e) => setPartySize(e.target.value)}
-                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:pl-3.5 sm:pr-9 sm:text-sm"
+                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-1.5 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:py-2 sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">1–2 Guests</option>
                             <option className="bg-[#0B190F]">3–5 Guests</option>
@@ -1316,7 +1317,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                             id="reserve-occasion"
                             value={occasion}
                             onChange={(e) => setOccasion(e.target.value)}
-                            className="min-h-[40px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-2 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:pl-3.5 sm:pr-9 sm:text-sm"
+                            className="min-h-[38px] w-full appearance-none truncate rounded-xl border border-[#FAF6EC]/12 bg-[#061009] py-1.5 pl-2.5 pr-7 text-xs text-[#FAF6EC] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:py-2 sm:pl-3.5 sm:pr-9 sm:text-sm"
                           >
                             <option className="bg-[#0B190F]">General Dining</option>
                             <option className="bg-[#0B190F]">Family Dine-In</option>
@@ -1332,12 +1333,12 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                       </div>
                     </div>
 
-                    {/* Email & Special Request Row */}
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
+                    {/* Email & Special Request Row (paired 2-col on mobile too so full card fits comfortably on 1 screen) */}
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3.5">
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-email"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block truncate text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
                           Email (Optional)
                         </label>
@@ -1346,15 +1347,15 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                           type="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="For email confirmation"
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
+                          placeholder="For confirmation"
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-1.5 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:px-3.5 sm:py-2 sm:text-sm"
                         />
                       </div>
 
                       <div className="min-w-0">
                         <label
                           htmlFor="reserve-notes"
-                          className="mb-1 block text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
+                          className="mb-1 block truncate text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#9BB0A3] sm:text-[10px] sm:tracking-[0.2em]"
                         >
                           Seating &amp; Notes
                         </label>
@@ -1363,8 +1364,8 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                           type="text"
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
-                          placeholder="e.g. Veranda seat, baby chair..."
-                          className="min-h-[40px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-3.5 py-2 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:text-sm"
+                          placeholder="Veranda, baby chair..."
+                          className="min-h-[38px] w-full rounded-xl border border-[#FAF6EC]/12 bg-[#061009] px-2.5 py-1.5 text-xs text-[#FAF6EC] placeholder-[#6B8275] transition focus:border-[#DFB96F]/65 focus:outline-none focus:ring-2 focus:ring-[#DFB96F]/25 sm:min-h-[43px] sm:px-3.5 sm:py-2 sm:text-sm"
                         />
                       </div>
                     </div>

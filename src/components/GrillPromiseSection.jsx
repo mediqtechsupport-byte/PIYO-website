@@ -548,55 +548,50 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
       />
 
       <div data-page-stage="craft" className="relative mx-auto w-full max-w-7xl px-5 sm:px-8">
-        <div className="grid items-center gap-7 sm:gap-10 lg:grid-cols-12 lg:gap-10">
-          {/* Editorial Column — Below Steaming Bowl on Mobile, Left on Desktop */}
-          <div ref={editorialRef} className="relative z-20 order-2 pb-2 lg:order-1 lg:col-span-6 lg:pb-0">
-            <h2
+        <div className="grid items-center gap-3 sm:gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Editorial Column — Below Steaming Bowl on Mobile, Left on Desktop (Unified Left Editorial Margin) */}
+          <div ref={editorialRef} className="relative z-20 order-2 pb-2 text-left lg:order-1 lg:col-span-6 lg:pb-0">
+            {/* Refined Architectural Kicker matching Our Story */}
+            <div
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '0ms' }}
-              className="piyo-reveal text-center font-serif text-[1.6rem] font-semibold leading-[1.16] tracking-[-0.02em] text-[#0D1C11] sm:text-[2.45rem] sm:leading-[1.12] lg:text-left lg:text-[2.15rem] lg:leading-[1.08] 2xl:text-[2.85rem]"
+              className="piyo-reveal flex items-center gap-2.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#9D752E] sm:gap-3 sm:text-[11px]"
             >
-              PIYO&apos;s{' '}
-              <span className="relative inline-block whitespace-nowrap">
-                <span className="relative z-10">#1 House Favorite</span>
-                <svg
-                  viewBox="0 0 320 20"
-                  fill="none"
-                  aria-hidden="true"
-                  preserveAspectRatio="none"
-                  className="pointer-events-none absolute -bottom-1 left-0 h-3 w-full sm:h-4"
-                >
-                  <path
-                    d="M4 11.5C82 4 218 4 316 10.5"
-                    stroke="#C29645"
-                    strokeWidth="6.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M14 15.5C96 10 220 9.5 304 13"
-                    stroke="#0D1C11"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    opacity="0.35"
-                  />
-                </svg>
+              <span className="h-px w-6 bg-[#9D752E]/60 sm:w-7" aria-hidden="true" />
+              <span>PIYO&apos;s #1 House Favorite</span>
+            </div>
+
+            <h2
+              data-revealed={editorialRevealed ? 'true' : 'false'}
+              style={{ transitionDelay: '55ms' }}
+              className="piyo-reveal mt-2.5 font-serif text-[1.95rem] font-normal leading-[1.06] tracking-[-0.025em] text-[#0D1C11] sm:mt-3.5 sm:text-[2.65rem] lg:leading-[1.04] 2xl:text-[3.25rem]"
+            >
+              Authentic
+              <span className="mt-0.5 block italic font-normal text-[#9D752E]">
+                Bacolod Cansi.
               </span>
-              <span className="mt-1 block">Authentic Bacolod Cansi</span>
             </h2>
+
+            {/* Delicate Burnished-Gold Breath Rule */}
+            <div
+              data-revealed={editorialRevealed ? 'true' : 'false'}
+              style={{ transitionDelay: '95ms' }}
+              aria-hidden="true"
+              className="piyo-reveal mt-3 h-px w-12 bg-gradient-to-r from-[#C29645]/85 via-[#C29645]/35 to-transparent lg:mt-4 lg:w-14"
+            />
 
             <p
               data-revealed={editorialRevealed ? 'true' : 'false'}
-              style={{ transitionDelay: '70ms' }}
-              className="piyo-reveal mx-auto mt-4 max-w-xl text-center text-sm leading-relaxed text-[#425246] sm:mt-5 sm:text-[15px] sm:leading-7 lg:mx-0 lg:mt-2.5 lg:text-left lg:text-[13px] lg:leading-[1.55] 2xl:mt-5 2xl:text-[15px] 2xl:leading-7"
+              style={{ transitionDelay: '125ms' }}
+              className="piyo-reveal mt-3 max-w-none text-pretty text-[13.5px] font-normal leading-[1.62] text-[#425246] sm:mt-3.5 sm:max-w-[52ch] sm:text-[14.5px] lg:max-w-[46ch] lg:text-[13.5px] lg:leading-[1.65] 2xl:mt-4 2xl:text-[15px] 2xl:leading-[1.7]"
             >
-              Loved by Tagaytay families and repeat visitors for our real
-              batwan-soured beef shank &amp; bone marrow broth simmered with
-              young langka, knotted tanglad, atsuete, and curly scallions —
-              served piping hot in a black stoneware pot.
+              Batwan-soured beef shank and bone marrow simmered with young
+              langka, knotted tanglad, atsuete, and scallions, served hot in
+              stoneware.
             </p>
 
             {/* 3 Tinted Line-Icon Highlights */}
-            <div className="mt-6 space-y-3.5 sm:space-y-4 lg:mt-3.5 lg:space-y-2.5 2xl:mt-6 2xl:space-y-4">
+            <div className="mt-5 space-y-3.5 sm:mt-6 sm:space-y-4 lg:mt-3.5 lg:space-y-2.5 2xl:mt-6 2xl:space-y-4">
               {HIGHLIGHTS.map((item, idx) => {
                 const Icon = item.icon;
                 return (
@@ -627,7 +622,7 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
             <div
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '330ms' }}
-              className="piyo-reveal mx-auto mt-6 grid w-full max-w-[330px] grid-cols-2 gap-2.5 sm:mt-7 sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:items-center sm:gap-3 lg:mx-0 lg:mt-4 2xl:mt-7"
+              className="piyo-reveal mt-5 grid w-full grid-cols-2 gap-2.5 sm:mt-7 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3 lg:mt-4 2xl:mt-7"
             >
               <button
                 type="button"
@@ -654,7 +649,7 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
             <div
               onPointerMove={handleStageMove}
               onPointerLeave={handleStageLeave}
-              className="group relative flex h-[340px] w-full items-center justify-center pb-5 pt-1 sm:h-[480px] sm:py-2 lg:h-[clamp(370px,calc(var(--stage-h)-36px),600px)] 2xl:h-[clamp(440px,calc(var(--stage-h)-48px),665px)]"
+              className="group relative flex h-[310px] w-full items-center justify-center pb-3 pt-1 sm:h-[460px] sm:py-2 lg:h-[clamp(370px,calc(var(--stage-h)-36px),600px)] 2xl:h-[clamp(440px,calc(var(--stage-h)-48px),665px)]"
             >
               <div
                 role="button"
