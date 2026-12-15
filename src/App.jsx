@@ -38,6 +38,7 @@ import { SignatureOrbitSection } from './components/SignatureOrbitSection';
 import { MenuSection } from './components/MenuSection';
 import { HeritageAndReviews } from './components/HeritageAndReviews';
 import { VisitAndReserveSection } from './components/VisitAndReserveSection';
+import { SectionScrollRail } from './components/SectionScrollRail';
 import { useSectionReveal } from './hooks/useSectionReveal';
 
 // Code-split heavy overlays & staff KDS so initial customer page load parses <40% of the JS bundle
@@ -1079,42 +1080,11 @@ export default function App() {
         }}
       />
 
-      {/* Subtle Desktop Page-by-Page Dot Indicator Rail (Right Edge) */}
-      <nav
-        aria-label="Page section indicator"
-        className="fixed right-3.5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-[#DFB96F]/18 bg-[#08130B]/55 px-1.5 py-2.5 shadow-lg xl:flex"
-      >
-        {[
-          { id: 'home', label: 'Home' },
-          { id: 'history', label: 'Our Story' },
-          { id: 'craft', label: 'House Cansi' },
-          { id: 'spotlight', label: 'Signature Dishes' },
-          { id: 'menu', label: 'Menu' },
-          { id: 'heritage', label: 'Heritage' },
-          { id: 'reviews', label: 'Reviews' },
-          { id: 'visit', label: 'Visit' },
-        ].map((item) => {
-          const active = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => scrollToSection(item.id)}
-              aria-label={`Jump to ${item.label}`}
-              title={item.label}
-              className="group flex h-4 w-4 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#DFB96F]"
-            >
-              <span
-                className={`block rounded-full transition-all duration-300 ${
-                  active
-                    ? 'h-4 w-1.5 bg-[#DFB96F] shadow-[0_0_8px_rgba(223,185,111,0.7)]'
-                    : 'h-1.5 w-1.5 bg-[#FAF6EC]/35 group-hover:bg-[#DFB96F]/80'
-                }`}
-              />
-            </button>
-          );
-        })}
-      </nav>
+      {/* Editorial Desktop Section Compass Rail (Right Edge) */}
+      <SectionScrollRail
+        activeSection={activeSection}
+        onNavigate={scrollToSection}
+      />
 
       <Navbar
         activeSection={activeSection}
