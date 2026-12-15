@@ -176,7 +176,7 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
             style={{ transitionDelay: '110ms' }}
             className="piyo-reveal-zoom relative hidden lg:col-span-7 lg:flex lg:items-center lg:justify-center"
           >
-            <div className="relative w-full max-w-[780px] lg:w-[108%] lg:-mr-6 xl:w-[114%] xl:-mr-12 2xl:max-w-[860px]">
+            <div className="relative w-full max-w-[780px] lg:w-full lg:pr-4 xl:w-[104%] xl:pr-2 2xl:max-w-[860px]">
               {/* Soft grounded forest shadow directly beneath the house foundation */}
               <div
                 aria-hidden="true"
