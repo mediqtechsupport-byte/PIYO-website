@@ -27,7 +27,7 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
     <section
       ref={revealRef}
       id="history"
-      className="relative flex min-h-[var(--stage-h)] flex-col justify-end overflow-hidden border-y border-[#DFB96F]/15 bg-[#08130B] pb-7 pt-[clamp(240px,38svh,335px)] text-[#FAF6EC] sm:pb-12 sm:pt-[clamp(305px,46svh,440px)] lg:justify-center lg:py-12 2xl:py-16"
+      className="relative flex min-h-[var(--stage-h)] flex-col justify-between overflow-hidden border-y border-[#DFB96F]/15 bg-[#08130B] text-[#FAF6EC]"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
@@ -44,7 +44,7 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
             alt=""
             loading="lazy"
             decoding="async"
-            className="h-full w-full select-none object-cover object-[center_26%]"
+            className="h-full w-full select-none object-cover object-[center_24%]"
           />
         </picture>
       </div>
@@ -61,18 +61,18 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
             alt="PIYO Grill & Restaurant in Tagaytay City glowing warmly beneath misty Benguet pines at twilight"
             loading="lazy"
             decoding="async"
-            className="h-full w-full select-none object-cover object-[68%_center] xl:object-center"
+            className="h-full w-full select-none object-cover object-[74%_center] xl:object-[66%_center] 2xl:object-center"
           />
         </picture>
       </div>
 
-      {/* Atmospheric Contrast Scrim — Keeps Editorial Copy Razor-Crisp While Letting the Real PIYO Building Shine */}
+      {/* Atmospheric Contrast Scrim — Soft Twilight Vignette That Lets Typography Breathe Without Dimming the PIYO Facade */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 lg:hidden"
         style={{
           background:
-            'linear-gradient(180deg, rgba(8,19,11,0.28) 0%, rgba(8,19,11,0.06) 18%, rgba(8,19,11,0.04) 44%, rgba(8,19,11,0.68) 62%, rgba(8,19,11,0.92) 82%, rgba(8,19,11,0.97) 100%)',
+            'linear-gradient(180deg, rgba(6,15,9,0.25) 0%, rgba(6,15,9,0.04) 16%, rgba(6,15,9,0.02) 42%, rgba(6,15,9,0.72) 58%, rgba(6,15,9,0.94) 76%, rgba(5,12,7,0.98) 100%)',
         }}
       />
       <div
@@ -80,96 +80,79 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
         className="pointer-events-none absolute inset-0 hidden lg:block"
         style={{
           background:
-            'linear-gradient(90deg, rgba(6,15,9,0.92) 0%, rgba(7,17,10,0.82) 30%, rgba(8,19,11,0.44) 48%, rgba(8,19,11,0.08) 64%, rgba(8,19,11,0.16) 100%), linear-gradient(180deg, rgba(8,19,11,0.42) 0%, transparent 18%, transparent 82%, rgba(8,19,11,0.58) 100%)',
+            'linear-gradient(102deg, rgba(5,13,8,0.94) 0%, rgba(6,15,9,0.82) 24%, rgba(7,17,10,0.42) 42%, rgba(8,19,11,0.04) 58%, rgba(8,19,11,0.14) 100%), linear-gradient(180deg, rgba(5,13,8,0.45) 0%, transparent 18%, transparent 74%, rgba(4,10,6,0.92) 100%)',
         }}
       />
 
-      {/* Editorial Story Content Floating Cleanly Over the Full-Bleed Twilight PIYO Background */}
+      {/* Main Editorial Spread Container */}
       <div
         data-page-stage="history"
-        className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-8"
+        className="relative z-10 flex flex-1 flex-col justify-end lg:justify-between"
       >
-        <div className="grid grid-cols-1 items-center lg:grid-cols-12">
-          {/* Left Column (Desktop) / Lower Stack (Mobile): Story Copy, 3 Pillars & CTAs */}
-          <div className="mx-auto flex max-w-3xl flex-col items-center text-center lg:col-span-5 lg:mx-0 lg:max-w-none lg:items-start lg:text-left">
-            {/* Eyebrow */}
+        {/* Upper / Left Editorial Masthead — Cradled Cleanly in the Misty Pine Negative Space (Zero Collision with PIYO Roofline) */}
+        <div className="mx-auto w-full max-w-[1440px] px-5 pb-4 pt-[clamp(235px,36svh,325px)] sm:px-8 sm:pt-[clamp(300px,44svh,420px)] lg:flex lg:flex-1 lg:items-center lg:px-12 lg:py-10 xl:px-16 2xl:px-20">
+          <div className="mx-auto flex max-w-xl flex-col items-center text-center lg:mx-0 lg:max-w-[31rem] lg:items-start lg:text-left xl:max-w-[34rem]">
+            {/* Refined Architectural Eyebrow */}
             <div
               data-revealed={revealed ? 'true' : 'false'}
               style={{ transitionDelay: '0ms' }}
-              className="piyo-reveal flex items-center justify-center gap-2.5 text-[10px] font-medium uppercase tracking-[0.24em] text-[#DFB96F] sm:gap-3 sm:text-[11px] sm:tracking-[0.26em] lg:justify-start"
+              className="piyo-reveal flex items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.28em] text-[#DFB96F] sm:text-[11px] lg:justify-start"
             >
               <span
-                className="h-px w-6 bg-[#DFB96F]/60 sm:w-8"
+                className="h-px w-7 bg-[#DFB96F]/65"
                 aria-hidden="true"
               />
               <span>Our Story · {RESTAURANT_INFO.established}</span>
               <span
-                className="h-px w-6 bg-[#DFB96F]/50 sm:w-8 lg:hidden"
+                className="h-px w-7 bg-[#DFB96F]/55 lg:hidden"
                 aria-hidden="true"
               />
             </div>
 
-            {/* Serene Display Serif Headline */}
+            {/* Magazine-Scale Display Serif Headline */}
             <h2
               data-revealed={revealed ? 'true' : 'false'}
-              style={{ transitionDelay: '70ms' }}
-              className="piyo-reveal mt-2 font-serif text-[1.8rem] font-normal leading-[1.08] tracking-[-0.02em] text-[#FAF6EC] drop-shadow-[0_4px_24px_rgba(4,10,6,0.92)] sm:mt-3.5 sm:text-4xl lg:mt-3.5 lg:text-[2.55rem] lg:leading-[1.06] xl:text-[2.95rem]"
+              style={{ transitionDelay: '75ms' }}
+              className="piyo-reveal mt-3 font-serif text-[2rem] font-normal leading-[1.04] tracking-[-0.025em] text-[#FAF6EC] drop-shadow-[0_6px_28px_rgba(3,9,5,0.9)] sm:mt-4 sm:text-[2.65rem] lg:text-[3.1rem] lg:leading-[1.02] xl:text-[3.55rem]"
             >
-              From Negros Hearth{' '}
-              <span className="italic font-medium text-[#E0B96B] lg:block">
+              From Negros Hearth
+              <span className="mt-0.5 block italic font-normal text-[#E5C178]">
                 to Tagaytay&rsquo;s Ridge.
               </span>
             </h2>
 
-            {/* Single Poetic Breathing Sentence */}
+            {/* Delicate Gold Hairline Breath */}
+            <div
+              data-revealed={revealed ? 'true' : 'false'}
+              style={{ transitionDelay: '120ms' }}
+              aria-hidden="true"
+              className="piyo-reveal mt-4 hidden h-px w-14 bg-gradient-to-r from-[#DFB96F]/80 via-[#DFB96F]/30 to-transparent lg:block"
+            />
+
+            {/* Understated Editorial Copy */}
             <p
               data-revealed={revealed ? 'true' : 'false'}
-              style={{ transitionDelay: '130ms' }}
-              className="piyo-reveal mt-2.5 max-w-xl text-[13px] leading-[1.52] text-[#E6F0E9] drop-shadow-[0_2px_14px_rgba(4,10,6,0.85)] sm:mt-3.5 sm:text-[15px] sm:leading-7 lg:mt-4 lg:max-w-[44ch] lg:text-[14.5px] lg:leading-7"
+              style={{ transitionDelay: '150ms' }}
+              className="piyo-reveal mt-3 max-w-[38ch] text-[13px] font-normal leading-[1.65] text-[#D7E4DB] drop-shadow-[0_2px_14px_rgba(4,10,6,0.9)] sm:mt-4 sm:text-[14.5px] lg:mt-4 lg:max-w-[37ch] lg:text-[15px] lg:leading-[1.72]"
             >
               Honest batwan-soured cansi and live outdoor charcoal sinugba —
               served in a quiet, smoke-free sanctuary along Km.&nbsp;64.
             </p>
 
-            {/* Clean 3-Column Minimalist Pillar Strip Over Twilight Backdrop */}
-            <dl
-              data-revealed={revealed ? 'true' : 'false'}
-              style={{ transitionDelay: '190ms' }}
-              className="piyo-reveal-scale mt-5 grid w-full max-w-2xl grid-cols-3 divide-x divide-[#FAF6EC]/12 rounded-2xl border border-[#DFB96F]/22 bg-[#08130B]/74 backdrop-blur-md sm:mt-7 lg:mt-6 lg:max-w-none"
-            >
-              {PILLARS.map((item) => (
-                <div
-                  key={item.num}
-                  className="px-2 py-2.5 sm:px-4 sm:py-4 lg:px-3.5 lg:py-3.5"
-                >
-                  <dt className="font-serif text-[11px] italic text-[#DFB96F] sm:text-xs">
-                    {item.num}
-                  </dt>
-                  <dd className="mt-0.5 font-serif text-[13px] font-medium leading-tight tracking-wide text-[#FAF6EC] sm:text-[15px]">
-                    {item.title}
-                  </dd>
-                  <p className="mt-1 text-[10.5px] leading-snug text-[#C4D6CB] sm:text-[11.5px]">
-                    {item.note}
-                  </p>
-                </div>
-              ))}
-            </dl>
-
-            {/* Minimalist Actions */}
+            {/* Quiet Luxury Actions — One Luminous Gold Primary Pill + One Understated Editorial Link */}
             <div
               data-revealed={revealed ? 'true' : 'false'}
-              style={{ transitionDelay: '260ms' }}
-              className="piyo-reveal mt-5 grid w-full max-w-[330px] grid-cols-2 gap-2.5 sm:mt-7 sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-3.5 lg:mt-6 lg:justify-start"
+              style={{ transitionDelay: '220ms' }}
+              className="piyo-reveal mt-5 flex flex-wrap items-center justify-center gap-3 sm:mt-7 sm:gap-5 lg:mt-7 lg:justify-start"
             >
               <button
                 type="button"
                 onClick={onExploreCraft}
-                className="group inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#DFB96F] px-3 text-[11.5px] font-bold tracking-wide text-[#08130B] shadow-lg transition hover:bg-[#E7C88B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:h-auto sm:min-h-[44px] sm:w-auto sm:gap-2.5 sm:px-6 sm:py-2.5 sm:text-sm"
+                className="group inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#DFB96F] px-5 py-2.5 text-xs font-bold tracking-[0.04em] text-[#08130B] shadow-[0_14px_30px_-10px_rgba(223,185,111,0.45)] transition duration-300 hover:bg-[#E9CC8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:min-h-[44px] sm:px-6 sm:text-[13px]"
               >
-                <span className="sm:hidden">#1 House Cansi</span>
-                <span className="hidden sm:inline">See #1 House Cansi</span>
+                <span>See #1 House Cansi</span>
                 <ArrowRight
-                  className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 sm:h-4 sm:w-4"
+                  className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:translate-x-1 sm:h-4 sm:w-4"
                   aria-hidden="true"
                 />
               </button>
@@ -177,7 +160,7 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
               <button
                 type="button"
                 onClick={onVisitPlace}
-                className="group inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#FAF6EC]/32 bg-[#08130B]/72 px-3 text-[11.5px] font-medium tracking-wide text-[#FAF6EC] backdrop-blur-sm transition hover:border-[#DFB96F]/70 hover:text-[#DFB96F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:h-auto sm:min-h-[44px] sm:w-auto sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm"
+                className="group inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap border-b border-[#FAF6EC]/30 px-1 py-2 text-xs font-medium tracking-[0.06em] text-[#FAF6EC]/90 transition duration-300 hover:border-[#DFB96F] hover:text-[#DFB96F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:text-[13px]"
               >
                 <MapPin
                   className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]"
@@ -187,9 +170,58 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
               </button>
             </div>
           </div>
+        </div>
 
-          {/* Right Column stays completely open so the illuminated PIYO Grill & Restaurant building glows unobstructed */}
-          <div className="hidden lg:col-span-7 lg:block" aria-hidden="true" />
+        {/* Grounded Bottom Architectural Heritage Ledger — Anchored Along the Dark Stone Courtyard Floor (Zero Floating Card Box!) */}
+        <div
+          data-revealed={revealed ? 'true' : 'false'}
+          style={{ transitionDelay: '260ms' }}
+          className="piyo-reveal relative z-10 border-t border-[#FAF6EC]/12 bg-gradient-to-t from-[#050D08]/95 via-[#07130B]/82 to-[#07130B]/45 backdrop-blur-[3px]"
+        >
+          <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-5 py-4 sm:px-8 sm:py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-12 lg:py-5 xl:px-16 2xl:px-20">
+            <dl className="grid flex-1 grid-cols-3 divide-x divide-[#FAF6EC]/12 lg:max-w-3xl">
+              {PILLARS.map((item, idx) => (
+                <div
+                  key={item.num}
+                  className={`${
+                    idx === 0
+                      ? 'pr-2.5 sm:pr-5 lg:pr-7'
+                      : idx === 1
+                      ? 'px-2.5 sm:px-5 lg:px-7'
+                      : 'pl-2.5 sm:pl-5 lg:pl-7'
+                  }`}
+                >
+                  <div className="flex items-baseline gap-2">
+                    <dt className="font-serif text-[11px] italic text-[#DFB96F] sm:text-xs">
+                      {item.num}
+                    </dt>
+                    <dd className="font-serif text-[12.5px] font-medium leading-tight tracking-wide text-[#FAF6EC] sm:text-[15px]">
+                      {item.title}
+                    </dd>
+                  </div>
+                  <p className="mt-1 text-[10px] leading-snug text-[#B8C9BE] sm:text-[11.5px] lg:pl-[22px]">
+                    {item.note}
+                  </p>
+                </div>
+              ))}
+            </dl>
+
+            {/* Subtle Architectural Location Signature on Desktop Right */}
+            <div className="hidden shrink-0 items-center gap-3 text-right lg:flex">
+              <span
+                aria-hidden="true"
+                className="h-7 w-px bg-gradient-to-b from-transparent via-[#DFB96F]/45 to-transparent"
+              />
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#DFB96F]">
+                  Authentic Ilonggo Kitchen
+                </p>
+                <p className="mt-0.5 text-[11px] tracking-[0.06em] text-[#B8C9BE]">
+                  Km. 64 Tagaytay–Nasugbu Hwy · Cavite
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

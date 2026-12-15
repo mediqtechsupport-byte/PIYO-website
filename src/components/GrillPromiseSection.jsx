@@ -118,13 +118,13 @@ const LAYER_CHOREOGRAPHY = {
     idleDur: '6.0s',
     idleDelay: '0.4s',
   },
-  'calamansi-top': {
+  'tanglad-knot': {
     sx: '-425px',
     sy: '-165px',
-    srot: '-65deg',
+    srot: '-52deg',
     bx: '-74px',
-    by: '-78px',
-    brot: '-22deg',
+    by: '-76px',
+    brot: '-18deg',
     sscale: 0.92,
     delay: '780ms',
     dur: '1700ms',
@@ -169,20 +169,20 @@ const LAYER_CHOREOGRAPHY = {
     idleDur: '5.5s',
     idleDelay: '1.1s',
   },
-  'calamansi-low': {
+  'langka-cooked': {
     sx: '-315px',
     sy: '320px',
-    srot: '55deg',
+    srot: '45deg',
     bx: '-78px',
     by: '42px',
-    brot: '22deg',
+    brot: '18deg',
     sscale: 0.92,
     delay: '1020ms',
     dur: '1750ms',
     depth: 1.28,
     idleY: '-9px',
     idleX: '-3px',
-    idleRot: '3deg',
+    idleRot: '2.6deg',
     idleDur: '4.9s',
     idleDelay: '0.6s',
   },
@@ -220,12 +220,12 @@ const LAYER_CHOREOGRAPHY = {
     idleDur: '4.6s',
     idleDelay: '1.0s',
   },
-  garlic: {
-    sx: '-125px',
-    sy: '-150px',
+  atsuete: {
+    sx: '165px',
+    sy: '-135px',
     srot: '24deg',
-    bx: '-6px',
-    by: '-48px',
+    bx: '44px',
+    by: '-54px',
     brot: '12deg',
     sscale: 0.94,
     delay: '1260ms',
@@ -233,17 +233,17 @@ const LAYER_CHOREOGRAPHY = {
     depth: 1.5,
     idleY: '-13px',
     idleX: '2px',
-    idleRot: '1.6deg',
+    idleRot: '1.8deg',
     idleDur: '5.0s',
     idleDelay: '0.2s',
   },
   scallions: {
-    sx: '165px',
-    sy: '-135px',
-    srot: '-28deg',
-    bx: '44px',
-    by: '-54px',
-    brot: '-14deg',
+    sx: '-110px',
+    sy: '-155px',
+    srot: '-22deg',
+    bx: '-6px',
+    by: '-52px',
+    brot: '-10deg',
     sscale: 0.94,
     delay: '1340ms',
     dur: '1580ms',
@@ -536,6 +536,17 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
         }}
       />
 
+      {/* Bottom-Right Mirrored Open Flame Accent for diagonal editorial balance */}
+      <img
+        src="./images/flame-corner.jpg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-2 -right-2 hidden h-40 w-52 rotate-180 object-cover object-left-top opacity-90 mix-blend-multiply lg:block lg:h-52 lg:w-68"
+        onError={(e) => {
+          e.currentTarget.style.display = 'none';
+        }}
+      />
+
       <div data-page-stage="craft" className="relative mx-auto w-full max-w-7xl px-5 sm:px-8">
         <div className="grid items-center gap-7 sm:gap-10 lg:grid-cols-12 lg:gap-10">
           {/* Editorial Column — Below Steaming Bowl on Mobile, Left on Desktop */}
@@ -579,8 +590,9 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
               className="piyo-reveal mx-auto mt-4 max-w-xl text-center text-sm leading-relaxed text-[#425246] sm:mt-5 sm:text-[15px] sm:leading-7 lg:mx-0 lg:mt-2.5 lg:text-left lg:text-[13px] lg:leading-[1.55] 2xl:mt-5 2xl:text-[15px] 2xl:leading-7"
             >
               Loved by Tagaytay families and repeat visitors for our real
-              batwan-soured beef shank &amp; bone marrow broth — served piping
-              hot on banana leaf alongside outdoor charcoal-grilled favorites.
+              batwan-soured beef shank &amp; bone marrow broth simmered with
+              young langka, knotted tanglad, atsuete, and curly scallions —
+              served piping hot in a black stoneware pot.
             </p>
 
             {/* 3 Tinted Line-Icon Highlights */}
