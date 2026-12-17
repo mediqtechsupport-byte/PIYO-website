@@ -23,11 +23,12 @@ const PILLARS = [
 
 export function HistorySection({ onExploreCraft, onVisitPlace }) {
   const [revealRef, revealed] = useSectionReveal(0.08);
+
   return (
     <section
       ref={revealRef}
       id="history"
-      className="relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-between overflow-hidden border-y border-[#DFB96F]/15 bg-[#07120B] text-[#FAF6EC]"
+      className="relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-between overflow-hidden border-y border-[#DFB96F]/12 bg-[#07120B] text-[#FAF6EC]"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
@@ -49,17 +50,27 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
         </picture>
       </div>
 
-      {/* Desktop Atmospheric Contrast Scrim — Lets Left Editorial Typography Breathe Without Dimming the PIYO Facade */}
+      {/* Seamless Atmospheric Twilight Mist — Keeps the Misty Pines Alive While Merging Text & Building Into One Scene */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden lg:block"
         style={{
           background:
-            'linear-gradient(102deg, rgba(5,13,8,0.94) 0%, rgba(6,15,9,0.82) 24%, rgba(7,17,10,0.42) 42%, rgba(8,19,11,0.04) 58%, rgba(8,19,11,0.14) 100%), linear-gradient(180deg, rgba(5,13,8,0.45) 0%, transparent 18%, transparent 74%, rgba(4,10,6,0.92) 100%)',
+            'radial-gradient(ellipse 46% 64% at 22% 42%, rgba(6,16,11,0.52) 0%, rgba(7,18,12,0.22) 55%, transparent 100%), radial-gradient(ellipse 36% 42% at 46% 52%, rgba(229,188,116,0.075) 0%, transparent 72%), linear-gradient(180deg, rgba(6,15,10,0.42) 0%, transparent 20%, transparent 66%, rgba(5,12,8,0.68) 86%, rgba(4,10,6,0.92) 100%)',
         }}
       />
 
-      {/* Main Editorial Spread Container */}
+      {/* Subtle Soft Pine Fog Band Along the Upper Left Horizon so Typography Sits Inside the Tagaytay Mist */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden opacity-70 mix-blend-screen lg:block"
+        style={{
+          background:
+            'radial-gradient(ellipse 48% 36% at 18% 28%, rgba(36,68,62,0.22) 0%, transparent 72%)',
+        }}
+      />
+
+      {/* Main Unified Atmospheric Spread */}
       <div
         data-page-stage="history"
         className="relative z-10 flex flex-1 flex-col justify-between"
@@ -89,66 +100,70 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
           />
         </div>
 
-        {/* Editorial Masthead — Below the Facade on Mobile, Cradled in the Left Pine Negative Space on Desktop */}
-        <div className="relative z-10 mx-auto -mt-2 flex w-full max-w-[1440px] flex-1 items-center px-5 pb-6 pt-3 sm:px-8 sm:pb-8 sm:pt-4 lg:mt-0 lg:px-12 lg:py-10 xl:px-16 2xl:px-20">
-          <div className="mx-auto flex w-full max-w-xl flex-col items-center text-center lg:mx-0 lg:max-w-[31rem] lg:items-start lg:text-left xl:max-w-[34rem]">
-            {/* Refined Architectural Eyebrow */}
+        {/* Atmospherically Integrated Editorial Typography — Melted Directly Into the Twilight Mist & Eaves Light */}
+        <div className="relative z-10 mx-auto -mt-2 flex w-full max-w-[1440px] flex-1 items-center px-5 pb-6 pt-3 sm:px-8 sm:pb-8 sm:pt-4 lg:mt-0 lg:items-start lg:px-14 lg:pb-10 lg:pt-[clamp(4.25rem,11vh,7.5rem)] xl:px-20 2xl:px-24">
+          <div className="mx-auto flex w-full max-w-xl flex-col items-center text-center lg:mx-0 lg:max-w-[33rem] lg:items-start lg:text-left xl:max-w-[36rem]">
+            {/* Whisper-Light Mist Eyebrow */}
             <div
               data-revealed={revealed ? 'true' : 'false'}
               style={{ transitionDelay: '0ms' }}
-              className="piyo-reveal flex items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.28em] text-[#DFB96F] sm:text-[11px] lg:justify-start"
+              className="piyo-reveal flex items-center justify-center gap-3 text-[10px] font-medium uppercase tracking-[0.3em] text-[#DFB96F]/85 sm:text-[11px] lg:justify-start"
             >
               <span
-                className="h-px w-6 bg-[#DFB96F]/60 sm:w-7"
+                className="h-px w-6 bg-gradient-to-r from-transparent via-[#DFB96F]/65 to-[#DFB96F]/70 sm:w-8 lg:from-[#DFB96F]/70 lg:to-transparent"
                 aria-hidden="true"
               />
-              <span>Our Story · {RESTAURANT_INFO.established}</span>
+              <span className="[text-shadow:0_0_18px_rgba(223,185,111,0.35)]">
+                Our Story · {RESTAURANT_INFO.established}
+              </span>
               <span
-                className="h-px w-6 bg-[#DFB96F]/60 sm:w-7 lg:hidden"
+                className="h-px w-6 bg-gradient-to-l from-transparent via-[#DFB96F]/65 to-[#DFB96F]/70 sm:w-8 lg:hidden"
                 aria-hidden="true"
               />
             </div>
 
-            {/* Magazine-Scale Display Serif Headline */}
+            {/* Backlit Twilight Display Serif — Soft Warm Halation Matching the Illuminated PIYO Sign */}
             <h2
               data-revealed={revealed ? 'true' : 'false'}
               style={{ transitionDelay: '75ms' }}
-              className="piyo-reveal mt-3 font-serif text-[2rem] font-normal leading-[1.06] tracking-[-0.025em] text-[#FAF6EC] drop-shadow-[0_6px_28px_rgba(3,9,5,0.9)] sm:mt-4 sm:text-[2.65rem] lg:text-[3.1rem] lg:leading-[1.02] xl:text-[3.55rem]"
+              className="piyo-reveal mt-3 font-serif text-[2rem] font-normal leading-[1.08] tracking-[-0.025em] sm:mt-4 sm:text-[2.65rem] lg:mt-4 lg:text-[3.05rem] lg:leading-[1.06] xl:text-[3.55rem]"
             >
-              From Negros Hearth
-              <span className="mt-0.5 block italic font-normal text-[#E5C178]">
+              <span className="block bg-gradient-to-b from-[#FFFBF2] via-[#EFE7D5] to-[#CFC5B0]/85 bg-clip-text pb-0.5 text-transparent [filter:drop-shadow(0_0_24px_rgba(255,244,214,0.2))_drop-shadow(0_8px_22px_rgba(3,9,5,0.85))] lg:whitespace-nowrap">
+                From Negros Hearth
+              </span>
+              <span className="-mt-0.5 block bg-gradient-to-r from-[#F3D797] via-[#DFB76C] to-[#BA8D44] bg-clip-text pb-2 pr-2 italic font-normal text-transparent [filter:drop-shadow(0_0_26px_rgba(229,188,116,0.28))_drop-shadow(0_8px_22px_rgba(3,9,5,0.85))] lg:whitespace-nowrap">
                 to Tagaytay&rsquo;s Ridge.
               </span>
             </h2>
 
-            {/* Delicate Gold Hairline Breath */}
+            {/* Softly Fading Mist Breath Rule */}
             <div
               data-revealed={revealed ? 'true' : 'false'}
               style={{ transitionDelay: '120ms' }}
               aria-hidden="true"
-              className="piyo-reveal mt-3.5 h-px w-12 bg-gradient-to-r from-transparent via-[#DFB96F]/65 to-transparent lg:mt-4 lg:w-14 lg:from-[#DFB96F]/80 lg:via-[#DFB96F]/30 lg:to-transparent"
+              className="piyo-reveal mt-3.5 h-px w-12 bg-gradient-to-r from-transparent via-[#DFB96F]/55 to-transparent lg:mt-5 lg:w-20 lg:from-[#DFB96F]/60 lg:via-[#DFB96F]/25 lg:to-transparent"
             />
 
-            {/* Understated Editorial Copy */}
+            {/* Soft Mist-Tinted Editorial Copy */}
             <p
               data-revealed={revealed ? 'true' : 'false'}
-              style={{ transitionDelay: '150ms' }}
-              className="piyo-reveal mt-3.5 max-w-[36ch] text-[13px] font-normal leading-[1.68] text-[#D2E0D6] sm:mt-4 sm:text-[14.5px] lg:max-w-[37ch] lg:text-[15px] lg:leading-[1.72] lg:drop-shadow-[0_2px_14px_rgba(4,10,6,0.9)]"
+              style={{ transitionDelay: '155ms' }}
+              className="piyo-reveal mt-3.5 max-w-[36ch] text-[13px] font-normal leading-[1.68] text-[#C9D8CE]/90 [text-shadow:0_2px_16px_rgba(3,9,5,0.9)] sm:mt-4 sm:text-[14.5px] lg:mt-4 lg:max-w-[38ch] lg:text-[14.5px] lg:leading-[1.78] lg:text-[#C5D5CA]/85"
             >
               Honest batwan-soured cansi and live outdoor charcoal sinugba —
               served in a quiet, smoke-free sanctuary along Km.&nbsp;64.
             </p>
 
-            {/* Quiet Luxury Actions — Balanced Pair on Mobile, Luminous Pill + Hairline Link on Desktop */}
+            {/* Lantern-Lit Translucent Actions — Blended Into the Evening Atmosphere Instead of Flat Pasted Stickers */}
             <div
               data-revealed={revealed ? 'true' : 'false'}
               style={{ transitionDelay: '220ms' }}
-              className="piyo-reveal mt-5 flex flex-wrap items-center justify-center gap-2 sm:mt-6 sm:gap-4 lg:mt-7 lg:justify-start lg:gap-5"
+              className="piyo-reveal mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:mt-6 sm:gap-4 lg:mt-7 lg:justify-start lg:gap-5"
             >
               <button
                 type="button"
                 onClick={onExploreCraft}
-                className="group inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#DFB96F] px-4 py-2.5 text-[11.5px] font-bold tracking-[0.025em] text-[#08130B] shadow-[0_14px_30px_-10px_rgba(223,185,111,0.45)] transition duration-300 hover:bg-[#E9CC8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:min-h-[44px] sm:gap-2 sm:px-6 sm:text-[13px] sm:tracking-[0.04em]"
+                className="group inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#DFB96F] px-4.5 py-2.5 text-[11.5px] font-bold tracking-[0.03em] text-[#08130B] shadow-[0_14px_30px_-10px_rgba(223,185,111,0.4)] transition duration-300 hover:bg-[#E9CC8E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:min-h-[44px] sm:px-5.5 sm:text-[13px] lg:border lg:border-[#E5C178]/50 lg:bg-[#E5C178]/[0.13] lg:font-semibold lg:tracking-[0.05em] lg:text-[#F8E7BF] lg:shadow-[0_0_32px_-8px_rgba(229,193,120,0.35),inset_0_1px_0_rgba(255,244,214,0.22)] lg:backdrop-blur-[6px] lg:hover:border-[#E5C178] lg:hover:bg-[#DFB96F] lg:hover:text-[#08130B]"
               >
                 <span>See #1 House Cansi</span>
                 <ArrowRight
@@ -160,26 +175,36 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
               <button
                 type="button"
                 onClick={onVisitPlace}
-                className="group inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#FAF6EC]/18 bg-[#FAF6EC]/[0.04] px-3.5 py-2.5 text-[11.5px] font-medium tracking-[0.03em] text-[#FAF6EC]/90 transition duration-300 hover:border-[#DFB96F]/60 hover:text-[#DFB96F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:min-h-[44px] sm:px-4 sm:text-[13px] lg:rounded-none lg:border-0 lg:border-b lg:border-[#FAF6EC]/30 lg:bg-transparent lg:px-1 lg:py-2 lg:tracking-[0.06em] lg:hover:border-[#DFB96F]"
+                className="group inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#FAF6EC]/18 bg-[#FAF6EC]/[0.04] px-3.5 py-2.5 text-[11.5px] font-medium tracking-[0.03em] text-[#FAF6EC]/88 transition duration-300 hover:border-[#DFB96F]/60 hover:text-[#DFB96F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:min-h-[44px] sm:px-4 sm:text-[13px] lg:border-transparent lg:bg-transparent lg:px-2 lg:text-[#D5E2D9]/82 lg:hover:border-transparent lg:hover:text-[#E9C881]"
               >
                 <MapPin
-                  className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]/85 transition-transform duration-300 group-hover:scale-110"
                   aria-hidden="true"
                 />
-                <span>Directions · Km. 64</span>
+                <span className="lg:border-b lg:border-[#FAF6EC]/22 lg:pb-0.5 lg:transition-colors lg:group-hover:border-[#E9C881]/70">
+                  Directions · Km. 64
+                </span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Grounded Bottom Architectural Heritage Ledger — Clean Aligned 3-Column Rhythm on Mobile & Desktop */}
+        {/* Courtyard-Dissolved Heritage Whisper Strip — No Hard Cutting Bar, Blended Directly Into the Twilight Forecourt */}
         <div
           data-revealed={revealed ? 'true' : 'false'}
           style={{ transitionDelay: '260ms' }}
-          className="piyo-reveal relative z-10 border-t border-[#FAF6EC]/12 bg-gradient-to-t from-[#050D08]/95 via-[#07130B]/88 to-[#07130B]/65 backdrop-blur-[3px]"
+          className="piyo-reveal relative z-10 border-t border-[#FAF6EC]/10 bg-gradient-to-t from-[#050D08]/95 via-[#07130B]/88 to-[#07130B]/65 lg:border-t-0 lg:bg-gradient-to-t lg:from-[#040B06]/88 lg:via-[#050E08]/45 lg:to-transparent"
         >
-          <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-4 sm:px-8 sm:py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-12 lg:py-5 xl:px-16 2xl:px-20">
-            <dl className="grid flex-1 grid-cols-3 divide-x divide-[#FAF6EC]/12 lg:max-w-3xl">
+          {/* Whisper-Thin Fading Gold Horizon Thread on Desktop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none mx-auto hidden h-px max-w-[1440px] px-14 lg:block xl:px-20 2xl:px-24"
+          >
+            <div className="h-full w-full bg-gradient-to-r from-[#DFB96F]/25 via-[#FAF6EC]/12 to-transparent" />
+          </div>
+
+          <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-4 sm:px-8 sm:py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-14 lg:py-6 xl:px-20 2xl:px-24">
+            <dl className="grid flex-1 grid-cols-3 divide-x divide-[#FAF6EC]/12 lg:max-w-3xl lg:divide-[#FAF6EC]/10">
               {PILLARS.map((item, idx) => (
                 <div
                   key={item.num}
@@ -192,14 +217,14 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
                   }`}
                 >
                   <div className="flex flex-col items-center gap-0.5 lg:flex-row lg:items-baseline lg:gap-2">
-                    <dt className="font-serif text-[10.5px] italic text-[#DFB96F] sm:text-xs">
+                    <dt className="font-serif text-[10.5px] italic text-[#DFB96F]/85 sm:text-xs">
                       {item.num}
                     </dt>
-                    <dd className="whitespace-nowrap font-serif text-[11.5px] font-medium leading-tight tracking-wide text-[#FAF6EC] sm:text-[14px] lg:text-[15px]">
+                    <dd className="whitespace-nowrap font-serif text-[11.5px] font-medium leading-tight tracking-wide text-[#FAF6EC]/92 sm:text-[14px] lg:text-[14.5px]">
                       {item.title}
                     </dd>
                   </div>
-                  <p className="mt-1 max-w-[15ch] text-[10px] leading-[1.35] text-[#B8C9BE] sm:max-w-none sm:text-[11.5px] lg:pl-[22px]">
+                  <p className="mt-1 max-w-[15ch] text-[10px] leading-[1.35] text-[#B8C9BE]/82 sm:max-w-none sm:text-[11.5px] lg:pl-[22px]">
                     {item.note}
                   </p>
                 </div>
@@ -210,13 +235,13 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
             <div className="hidden shrink-0 items-center gap-3 text-right lg:flex">
               <span
                 aria-hidden="true"
-                className="h-7 w-px bg-gradient-to-b from-transparent via-[#DFB96F]/45 to-transparent"
+                className="h-7 w-px bg-gradient-to-b from-transparent via-[#DFB96F]/35 to-transparent"
               />
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#DFB96F]">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#DFB96F]/85">
                   Authentic Ilonggo Kitchen
                 </p>
-                <p className="mt-0.5 text-[11px] tracking-[0.06em] text-[#B8C9BE]">
+                <p className="mt-0.5 text-[11px] tracking-[0.06em] text-[#B8C9BE]/78">
                   Km. 64 Tagaytay–Nasugbu Hwy · Cavite
                 </p>
               </div>
