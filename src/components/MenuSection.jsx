@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Search,
@@ -106,33 +106,157 @@ function getDishBuildOptions(dish) {
   return merged.slice(0, 3);
 }
 
-function getRecommendedPairings(dish) {
+function getRecommendedPairings(dish, buildAddons = []) {
   const byCategory = {
-    soups: ['garlic-rice-side', 'atchara-side', 'mango-dragon-swirl'],
-    grill: ['bacolod-cansi', 'garlic-rice-side', 'guyabano-breeze'],
-    'pasta-pizza': ['piyo-savory-wings', 'cheesy-beef-lumpia', 'avocado-chill'],
-    appetizers: ['bacolod-chicken-inasal', 'garlic-rice-side', 'cucumber-lemonade'],
+    soups: ['bacolod-chicken-inasal', 'mango-dragon-swirl', 'cheesy-beef-lumpia'],
+    grill: ['bacolod-cansi', 'guyabano-breeze', 'cheesy-beef-lumpia'],
+    'pasta-pizza': ['piyo-savory-wings', 'avocado-chill', 'cheesy-beef-lumpia'],
+    appetizers: ['bacolod-chicken-inasal', 'cucumber-lemonade', 'bacolod-cansi'],
     desserts: ['coffee-spanish-latte', 'coffee-americano', 'mango-dragon-swirl'],
     drinks: ['bacolod-cansi', 'bacolod-chicken-inasal', 'cheesy-beef-lumpia'],
     coffee: ['biscoff-cheesecake', 'triple-chocolate-cheesecake', 'truffle-mushroom-pasta'],
     sides: ['bacolod-cansi', 'bacolod-chicken-inasal', 'mango-dragon-swirl'],
   };
+
+  // Never duplicate items already offered in "Pair With Your Dish"
+  const excludedAddonIds = new Set(buildAddons.map((a) => a.id));
+  const excludedNames = new Set(
+    buildAddons.map((a) => (a.shortLabel || a.label || '').trim().toLowerCase())
+  );
+  const isAlreadyInAddons = (item) => {
+    if (!item) return true;
+    const mappedAddon = SIDE_SELF_ADDON_MAP[item.id];
+    if (mappedAddon && excludedAddonIds.has(mappedAddon)) return true;
+    if (excludedAddonIds.has(item.id)) return true;
+    if (excludedNames.has(item.name.trim().toLowerCase())) return true;
+    return false;
+  };
+
   const preferredIds = byCategory[dish?.category] || [
-    'garlic-rice-side',
+    'bacolod-chicken-inasal',
     'mango-dragon-swirl',
     'cheesy-beef-lumpia',
   ];
   const picks = preferredIds
     .map((id) => MENU_ITEMS.find((m) => m.id === id))
-    .filter((m) => m && m.id !== dish?.id);
+    .filter((m) => m && m.id !== dish?.id && !isAlreadyInAddons(m));
 
   for (const candidate of MENU_ITEMS) {
-    if (picks.length >= 3) break;
-    if (candidate.id !== dish?.id && !picks.some((p) => p.id === candidate.id)) {
+    if (picks.length >= 2) break;
+    if (
+      candidate.id !== dish?.id &&
+      !isAlreadyInAddons(candidate) &&
+      !picks.some((p) => p.id === candidate.id)
+    ) {
       picks.push(candidate);
     }
   }
-  return picks.slice(0, 3);
+  return picks.slice(0, 2);
+}
+
+function ScrollableEditorialRail({
+  children,
+  fadeFrom = '#FAF5EA',
+  activeKey,
+  className = '',
+}) {
+  const scrollerRef = useRef(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const syncScrollState = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return undefined;
+    syncScrollState();
+    const ro = new ResizeObserver(syncScrollState);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncScrollState, activeKey, children]);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const activeEl = el.querySelector('[data-active="true"]');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'nearest',
+        block: 'nearest',
+      });
+    }
+    const timer = window.setTimeout(syncScrollState, 260);
+    return () => window.clearTimeout(timer);
+  }, [activeKey, syncScrollState]);
+
+  const nudge = (dir) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 180, behavior: 'smooth' });
+  };
+
+  return (
+    <div className={`relative min-w-0 flex-1 ${className}`}>
+      <div
+        ref={scrollerRef}
+        onScroll={syncScrollState}
+        onWheel={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollWidth <= el.clientWidth) return;
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            el.scrollLeft += e.deltaY;
+          }
+        }}
+        className={`overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          canLeft ? 'pl-7' : ''
+        } ${canRight ? 'pr-7' : ''}`}
+      >
+        {children}
+      </div>
+
+      {canLeft && (
+        <div
+          className="pointer-events-none absolute inset-y-0 left-0 flex items-center pr-3"
+          style={{
+            background: `linear-gradient(to right, ${fadeFrom} 58%, transparent 100%)`,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => nudge(-1)}
+            aria-label="Scroll left"
+            className="pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full border border-[#0D1C11]/15 bg-[#FFFDF8]/90 text-[#3F5246] shadow-xs transition hover:border-[#9D752E] hover:text-[#0D1C11]"
+          >
+            <ChevronLeft className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {canRight && (
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 flex items-center pl-3"
+          style={{
+            background: `linear-gradient(to left, ${fadeFrom} 58%, transparent 100%)`,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => nudge(1)}
+            aria-label="Scroll right"
+            className="pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full border border-[#0D1C11]/15 bg-[#FFFDF8]/90 text-[#3F5246] shadow-xs transition hover:border-[#9D752E] hover:text-[#0D1C11]"
+          >
+            <ChevronRight className="h-3 w-3" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function MenuSection({
@@ -204,6 +328,7 @@ export function MenuSection({
   const [quantity, setQuantity] = useState(1);
   const [showOrderLedger, setShowOrderLedger] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [quickAddedId, setQuickAddedId] = useState('');
 
   const [localPromoCode, setLocalPromoCode] = useState('');
   const [promoInput, setPromoInput] = useState('');
@@ -268,8 +393,8 @@ export function MenuSection({
     [featuredDish]
   );
   const recommendedPairings = useMemo(
-    () => getRecommendedPairings(featuredDish),
-    [featuredDish]
+    () => getRecommendedPairings(featuredDish, buildAddons),
+    [featuredDish, buildAddons]
   );
 
   const selectedAddonsTotal = buildAddons
@@ -560,59 +685,45 @@ export function MenuSection({
               {/* Sticky Minimal Parchment Header: Categories · Search · Order Ledger Toggle */}
               <div className="sticky top-0 z-20 shrink-0 border-b border-[#0D1C11]/10 bg-[#FAF5EA]/94 backdrop-blur-md">
                 {/* Row 1: Categories + Search + Order Folio Toggle */}
-                <div className="flex items-center justify-between gap-3 px-5 py-2.5 sm:px-8 lg:px-10">
-                  <div className="relative min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-3 px-5 py-2 sm:px-7 lg:px-9">
+                  <ScrollableEditorialRail fadeFrom="#FAF5EA" activeKey={activeCategory}>
                     <div
-                      onWheel={(e) => {
-                        const el = e.currentTarget;
-                        if (el.scrollWidth <= el.clientWidth) return;
-                        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                          el.scrollLeft += e.deltaY;
-                        }
-                      }}
-                      className="overflow-x-auto pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      className="flex w-max items-center gap-4 sm:gap-5"
+                      role="tablist"
+                      aria-label="Menu categories"
                     >
-                      <div
-                        className="flex w-max items-center gap-5"
-                        role="tablist"
-                        aria-label="Menu categories"
-                      >
-                        {TOP_CATEGORY_TABS.map((tab) => {
-                          const isActive = activeCategory === tab.id;
-                          return (
-                            <button
-                              key={tab.id}
-                              type="button"
-                              role="tab"
-                              aria-selected={isActive}
-                              onClick={() => {
-                                setActiveCategory(tab.id);
-                                setActiveFilter('all');
-                                setShowOrderLedger(false);
-                              }}
-                              className={`relative shrink-0 whitespace-nowrap py-2 text-[11.5px] tracking-[0.03em] transition-colors focus-visible:outline-none sm:text-[12px] ${
-                                isActive
-                                  ? 'font-semibold text-[#0D1C11]'
-                                  : 'font-medium text-[#5D6F63] hover:text-[#0D1C11]'
+                      {TOP_CATEGORY_TABS.map((tab) => {
+                        const isActive = activeCategory === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            data-active={isActive ? 'true' : undefined}
+                            onClick={() => {
+                              setActiveCategory(tab.id);
+                              setActiveFilter('all');
+                              setShowOrderLedger(false);
+                            }}
+                            className={`relative shrink-0 whitespace-nowrap py-2 text-[11.5px] tracking-[0.025em] transition-colors focus-visible:outline-none sm:text-[12px] ${
+                              isActive
+                                ? 'font-semibold text-[#0D1C11]'
+                                : 'font-medium text-[#5D6F63] hover:text-[#0D1C11]'
+                            }`}
+                          >
+                            <span>{tab.label}</span>
+                            <span
+                              aria-hidden="true"
+                              className={`absolute inset-x-0 bottom-0 h-[1.5px] rounded-full bg-[#9D752E] transition-all duration-300 ${
+                                isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
                               }`}
-                            >
-                              <span>{tab.label}</span>
-                              <span
-                                aria-hidden="true"
-                                className={`absolute inset-x-0 bottom-0 h-[1.5px] rounded-full bg-[#9D752E] transition-all duration-300 ${
-                                  isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
-                                }`}
-                              />
-                            </button>
-                          );
-                        })}
-                      </div>
+                            />
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 right-0 w-9 bg-gradient-to-l from-[#FAF5EA] to-transparent"
-                    />
-                  </div>
+                  </ScrollableEditorialRail>
 
                   {/* Right Actions: Search + Order Ledger Toggle */}
                   <div className="flex shrink-0 items-center gap-2">
@@ -680,16 +791,9 @@ export function MenuSection({
 
                 {/* Row 2: Clean Dish Name Index Rail (Hidden while reading Order Ledger) */}
                 {!showOrderLedger && (
-                  <div className="flex items-center justify-between gap-3 border-t border-[#0D1C11]/7 bg-[#F5EFE2]/70 px-5 py-1.5 sm:px-8 lg:px-10">
-                    <div className="relative min-w-0 flex-1">
-                      <div
-                        onWheel={(e) => {
-                          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                            e.currentTarget.scrollLeft += e.deltaY;
-                          }
-                        }}
-                        className="flex items-center gap-4 overflow-x-auto pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                      >
+                  <div className="flex items-center justify-between gap-3 border-t border-[#0D1C11]/7 bg-[#F5EFE2]/80 px-5 py-1.5 sm:px-7 lg:px-9">
+                    <ScrollableEditorialRail fadeFrom="#F5EFE2" activeKey={featuredDish?.id}>
+                      <div className="flex w-max items-center gap-4">
                         {filteredItems.length > 0 ? (
                           filteredItems.map((item) => {
                             const isSelected = featuredDish?.id === item.id;
@@ -698,6 +802,7 @@ export function MenuSection({
                               <button
                                 key={item.id}
                                 type="button"
+                                data-active={isSelected ? 'true' : undefined}
                                 onClick={() => setFeaturedDishId(item.id)}
                                 className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-1 text-[11.5px] transition-colors ${
                                   isSelected
@@ -718,7 +823,7 @@ export function MenuSection({
                             );
                           })
                         ) : (
-                          <div className="flex w-full items-center justify-between py-1 text-xs text-[#4C5E52]">
+                          <div className="flex w-full items-center gap-3 py-1 text-xs text-[#4C5E52]">
                             <span>No dishes match &ldquo;{searchQuery}&rdquo;.</span>
                             <button
                               type="button"
@@ -734,21 +839,17 @@ export function MenuSection({
                           </div>
                         )}
                       </div>
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 right-0 w-9 bg-gradient-to-l from-[#F6F0E4] to-transparent"
-                      />
-                    </div>
+                    </ScrollableEditorialRail>
 
                     <button
                       type="button"
                       onClick={() => setShowFilterRow((prev) => !prev)}
                       aria-label="Toggle quick tag filters"
                       aria-expanded={showFilterRow}
-                      className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-medium transition ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                         showFilterRow || activeFilter !== 'all'
-                          ? 'text-[#9D752E]'
-                          : 'text-[#607166] hover:text-[#0D1C11]'
+                          ? 'bg-[#9D752E]/12 text-[#8C6520]'
+                          : 'text-[#607166] hover:bg-[#0D1C11]/5 hover:text-[#0D1C11]'
                       }`}
                     >
                       <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
@@ -781,7 +882,7 @@ export function MenuSection({
               </div>
 
               {/* Main Sunlit Parchment Editorial Content */}
-              <div className="mx-auto flex w-full max-w-[660px] flex-1 flex-col justify-between px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
+              <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-between px-5 py-5 sm:px-7 sm:py-6 lg:px-9">
                 {showOrderLedger ? (
                   /* PRINTED FINE-DINING ORDER FOLIO VIEW (On Demand — Zero Wasted Empty Cart Space) */
                   <div className="piyo-page-fade flex flex-1 flex-col justify-between">
@@ -1018,33 +1119,33 @@ export function MenuSection({
                         </div>
 
                         {/* Hero Serif Title + Italic Gold Price */}
-                        <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                          <h3 className="font-serif text-[2.15rem] font-normal leading-[1.05] tracking-[-0.025em] text-[#0D1C11] sm:text-[2.65rem] xl:text-[2.95rem]">
+                        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                          <h3 className="font-serif text-[2rem] font-normal leading-[1.06] tracking-[-0.025em] text-[#0D1C11] sm:text-[2.4rem] xl:text-[2.65rem]">
                             {featuredDish.name}
                           </h3>
-                          <span className="font-serif text-2xl font-normal italic tabular-nums text-[#9D752E] sm:text-[1.85rem]">
+                          <span className="font-serif text-2xl font-normal italic tabular-nums text-[#9D752E] sm:text-[1.75rem]">
                             {formatPeso(featuredDish.price)}
                           </span>
                         </div>
 
                         {/* Tasting Note */}
-                        <p className="mt-3 text-[13.5px] leading-relaxed text-[#425548] sm:text-[14.5px]">
+                        <p className="mt-2 text-[13px] leading-[1.6] text-[#425548] sm:text-[13.5px]">
                           {featuredDish.fullDesc || featuredDish.shortDesc}
                         </p>
 
                         {/* Delicate Architectural Gold Hairline */}
                         <div
                           aria-hidden="true"
-                          className="my-5 h-px w-full bg-gradient-to-r from-[#9D752E]/35 via-[#0D1C11]/10 to-transparent"
+                          className="my-4 h-px w-full bg-gradient-to-r from-[#9D752E]/35 via-[#0D1C11]/10 to-transparent"
                         />
 
-                        {/* Serving — Inline Editorial Detail or Selector */}
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        {/* Serving — Inline Editorial Detail or Refined Selector */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7D6642]">
                             Serving
                           </span>
                           {variants.length > 1 ? (
-                            <div className="flex flex-wrap items-center gap-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               {variants.map((variant, idx) => {
                                 const active = idx === selectedVariantIdx;
                                 return (
@@ -1052,63 +1153,84 @@ export function MenuSection({
                                     key={variant.label}
                                     type="button"
                                     onClick={() => setSelectedVariantIdx(idx)}
-                                    className={`border-b pb-0.5 text-xs transition ${
+                                    className={`rounded-full px-3 py-1 text-[11.5px] transition ${
                                       active
-                                        ? 'border-[#9D752E] font-semibold text-[#0D1C11]'
-                                        : 'border-transparent font-medium text-[#607166] hover:text-[#0D1C11]'
+                                        ? 'bg-[#0D1C11] font-semibold text-[#FAF6EC] shadow-xs'
+                                        : 'border border-[#0D1C11]/15 bg-[#FFFDF8]/70 font-medium text-[#47594D] hover:border-[#0D1C11]/40 hover:text-[#0D1C11]'
                                     }`}
                                   >
                                     {variant.label}
                                     {variant.priceDelta > 0
-                                      ? ` (+${formatPeso(variant.priceDelta)})`
+                                      ? ` +${formatPeso(variant.priceDelta)}`
                                       : ''}
                                   </button>
                                 );
                               })}
                             </div>
                           ) : (
-                            <span className="text-xs font-medium text-[#2A3D31]">
+                            <span className="rounded-full border border-[#0D1C11]/10 bg-[#FFFDF8]/65 px-3 py-0.5 text-[11.5px] font-medium text-[#2A3D31]">
                               {activeVariant.label}
                             </span>
                           )}
                         </div>
 
                         {/* Accompaniments — Fine-Dining Editorial Checklist */}
-                        <div className="mt-5">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7D6642]">
-                            Pair With Your Dish
-                          </p>
-                          <div className="mt-2 divide-y divide-[#0D1C11]/10 border-y border-[#0D1C11]/10">
+                        <div className="mt-4">
+                          <div className="flex items-baseline justify-between">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7D6642]">
+                              Pair With Your Dish
+                            </p>
+                            {selectedAddonIds.length > 0 && (
+                              <span className="text-[10.5px] font-medium text-[#8F6A27]">
+                                {selectedAddonIds.length} selected
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-2 divide-y divide-[#0D1C11]/8 overflow-hidden rounded-2xl border border-[#0D1C11]/10 bg-[#FFFDF8]/55">
                             {buildAddons.map((addon) => {
                               const checked = selectedAddonIds.includes(addon.id);
                               const addonImgSrc = getAddonImage(addon.id);
                               const is3dCutout = addonImgSrc.includes('-3d.');
+                              const thumbSrc = is3dCutout
+                                ? addonImgSrc
+                                : getCustomizeCutoutSrc(addonImgSrc);
                               return (
                                 <button
                                   key={addon.id}
                                   type="button"
                                   onClick={() => toggleAddon(addon.id)}
                                   aria-pressed={checked}
-                                  className="group flex w-full items-center justify-between gap-3 py-2.5 text-left transition-colors hover:bg-[#0D1C11]/[0.025]"
+                                  className={`group flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors ${
+                                    checked
+                                      ? 'bg-[#9D752E]/[0.07]'
+                                      : 'hover:bg-[#0D1C11]/[0.025]'
+                                  }`}
                                 >
                                   <div className="flex min-w-0 items-center gap-3">
                                     <div
-                                      className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-[#0D1C11]/14 ${
-                                        is3dCutout ? 'bg-[#FFFDF8] p-0.5' : 'bg-[#0D1C11]'
-                                      }`}
+                                      className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 transition-all ${
+                                        checked
+                                          ? 'bg-[#EFE6D4] ring-[#9D752E]/45'
+                                          : 'bg-[#F2EADD] ring-[#0D1C11]/10'
+                                      } p-1`}
                                     >
                                       <img
-                                        src={addonImgSrc}
+                                        src={thumbSrc}
                                         alt={addon.shortLabel}
+                                        onError={(e) => {
+                                          if (e.currentTarget.dataset.fallbackApplied) return;
+                                          e.currentTarget.dataset.fallbackApplied = '1';
+                                          e.currentTarget.src = addonImgSrc;
+                                        }}
                                         className={
                                           is3dCutout
-                                            ? 'h-8 w-8 object-contain mix-blend-multiply'
-                                            : 'h-full w-full object-cover'
+                                            ? 'h-full w-full object-contain mix-blend-multiply'
+                                            : 'h-full w-full object-contain drop-shadow-[0_2px_4px_rgba(13,28,17,0.22)]'
                                         }
                                       />
                                     </div>
                                     <span
-                                      className={`truncate text-[13.5px] transition-colors ${
+                                      className={`truncate text-[13px] transition-colors ${
                                         checked
                                           ? 'font-semibold text-[#0D1C11]'
                                           : 'font-medium text-[#3F5246] group-hover:text-[#0D1C11]'
@@ -1129,7 +1251,7 @@ export function MenuSection({
                                       className={`flex h-5 w-5 items-center justify-center rounded-full border transition-all ${
                                         checked
                                           ? 'border-[#0D1C11] bg-[#0D1C11] text-[#FAF6EC]'
-                                          : 'border-[#0D1C11]/25 bg-transparent text-[#55675B] group-hover:border-[#0D1C11] group-hover:text-[#0D1C11]'
+                                          : 'border-[#0D1C11]/22 bg-[#FFFDF8] text-[#55675B] group-hover:border-[#0D1C11] group-hover:text-[#0D1C11]'
                                       }`}
                                     >
                                       {checked ? (
@@ -1146,14 +1268,14 @@ export function MenuSection({
                         </div>
 
                         {/* Quantity + Deep Pine Primary CTA */}
-                        <div className="mt-6 flex flex-wrap items-center gap-3">
+                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
                           {soldOutSet.has(featuredDish.id) ? (
                             <div className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-rose-700/25 bg-rose-100/70 px-5 py-2 text-xs font-semibold uppercase tracking-wider text-rose-900">
                               Currently Sold Out Today at Km. 64 Kitchen
                             </div>
                           ) : (
                             <>
-                              <div className="inline-flex h-[46px] items-center gap-2 rounded-full border border-[#0D1C11]/18 bg-[#FFFDF8]/75 px-2">
+                              <div className="inline-flex h-[44px] items-center gap-2 rounded-full border border-[#0D1C11]/16 bg-[#FFFDF8]/85 px-2">
                                 <button
                                   type="button"
                                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -1178,7 +1300,7 @@ export function MenuSection({
                               <button
                                 type="button"
                                 onClick={handleAddFeaturedToOrder}
-                                className="inline-flex h-[46px] flex-1 items-center justify-center gap-3 rounded-full bg-[#0D1C11] px-6 text-xs font-semibold tracking-[0.04em] text-[#FAF6EC] shadow-[0_14px_30px_-12px_rgba(13,28,17,0.55)] transition hover:-translate-y-px hover:bg-[#172C1D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11] active:scale-[0.99] sm:text-[13px]"
+                                className="inline-flex h-[44px] flex-1 items-center justify-center gap-3 rounded-full bg-[#0D1C11] px-6 text-xs font-semibold tracking-[0.04em] text-[#FAF6EC] shadow-[0_14px_30px_-12px_rgba(13,28,17,0.55)] transition hover:-translate-y-px hover:bg-[#172C1D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11] active:scale-[0.99] sm:text-[13px]"
                               >
                                 {justAdded ? (
                                   <>
@@ -1203,7 +1325,7 @@ export function MenuSection({
                                 <button
                                   type="button"
                                   onClick={() => setShowOrderLedger(true)}
-                                  className="inline-flex h-[46px] items-center gap-1.5 rounded-full border border-[#0D1C11]/20 px-4 text-xs font-semibold text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-[#0D1C11]/5"
+                                  className="inline-flex h-[44px] items-center gap-1.5 rounded-full border border-[#0D1C11]/20 px-4 text-xs font-semibold text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-[#0D1C11]/5"
                                 >
                                   <span>Checkout</span>
                                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1214,62 +1336,83 @@ export function MenuSection({
                         </div>
                       </div>
 
-                      {/* Bottom Editorial "Also Pairs Beautifully" Strip + Quiet Utility Links */}
-                      <div className="mt-7 border-t border-[#0D1C11]/10 pt-4">
+                      {/* Bottom Editorial "Also Pairs Beautifully" Strip (Zero Duplicates, Zero Truncation) */}
+                      <div className="mt-5 border-t border-[#0D1C11]/10 pt-3.5">
                         <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7D6642]">
                           Also Pairs Beautifully
                         </p>
-                        <div className="mt-2.5 grid grid-cols-1 divide-y divide-[#0D1C11]/8 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                          {recommendedPairings.map((pairing, idx) => (
-                            <div
-                              key={pairing.id}
-                              className={`group flex items-center gap-2.5 py-2 sm:py-0.5 ${
-                                idx === 0
-                                  ? 'sm:pr-3.5'
-                                  : idx === 1
-                                  ? 'sm:px-3.5'
-                                  : 'sm:pl-3.5'
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => handleCustomizeDish(pairing)}
-                                className="h-9 w-9 shrink-0 overflow-hidden rounded-full ring-1 ring-[#0D1C11]/14"
-                                aria-label={`Inspect ${pairing.name}`}
+                        <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          {recommendedPairings.map((pairing) => {
+                            const pairingSoldOut = soldOutSet.has(pairing.id);
+                            const wasQuickAdded = quickAddedId === pairing.id;
+                            return (
+                              <div
+                                key={pairing.id}
+                                className="group flex items-center gap-3 rounded-2xl border border-[#0D1C11]/10 bg-[#FFFDF8]/65 px-3 py-2 transition hover:border-[#9D752E]/40 hover:bg-[#FFFDF8]"
                               >
-                                <img
-                                  src={pairing.image}
-                                  alt={pairing.name}
-                                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                />
-                              </button>
-                              <div className="min-w-0 flex-1 pr-1">
                                 <button
                                   type="button"
                                   onClick={() => handleCustomizeDish(pairing)}
-                                  className="block max-w-full truncate text-left text-[11px] font-semibold text-[#0D1C11] transition hover:text-[#9D752E]"
+                                  className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EFE6D4]/85 p-1 ring-1 ring-[#0D1C11]/10"
+                                  aria-label={`Inspect ${pairing.name}`}
                                 >
-                                  {pairing.name}
+                                  <img
+                                    src={getCustomizeCutoutSrc(pairing.image)}
+                                    alt={pairing.name}
+                                    onError={(e) => {
+                                      if (e.currentTarget.dataset.fallbackApplied) return;
+                                      e.currentTarget.dataset.fallbackApplied = '1';
+                                      e.currentTarget.src = pairing.image;
+                                    }}
+                                    className="h-full w-full object-contain drop-shadow-[0_2px_4px_rgba(13,28,17,0.22)] transition-transform duration-300 group-hover:scale-105"
+                                  />
                                 </button>
-                                <p className="text-[10.5px] font-semibold tabular-nums text-[#8F6A27]">
-                                  {formatPeso(pairing.price)}
-                                </p>
+                                <div className="min-w-0 flex-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCustomizeDish(pairing)}
+                                    className="block w-full truncate text-left text-[12px] font-semibold leading-snug text-[#0D1C11] transition hover:text-[#9D752E]"
+                                  >
+                                    {pairing.name}
+                                  </button>
+                                  <p className="text-[11px] font-semibold tabular-nums text-[#8F6A27]">
+                                    {formatPeso(pairing.price)}
+                                  </p>
+                                </div>
+                                {!pairingSoldOut && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (onQuickAdd) onQuickAdd(pairing);
+                                      setQuickAddedId(pairing.id);
+                                      window.setTimeout(
+                                        () =>
+                                          setQuickAddedId((curr) =>
+                                            curr === pairing.id ? '' : curr
+                                          ),
+                                        1400
+                                      );
+                                    }}
+                                    aria-label={`Quick add ${pairing.name} to order`}
+                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${
+                                      wasQuickAdded
+                                        ? 'border-[#0D1C11] bg-[#0D1C11] text-[#DFB96F]'
+                                        : 'border-[#0D1C11]/18 bg-[#FFFDF8] text-[#0D1C11] hover:border-[#0D1C11] hover:bg-[#0D1C11] hover:text-[#FAF6EC]'
+                                    }`}
+                                  >
+                                    {wasQuickAdded ? (
+                                      <Check className="h-3.5 w-3.5 stroke-[2.8]" aria-hidden="true" />
+                                    ) : (
+                                      <Plus className="h-3.5 w-3.5 stroke-[2.2]" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                )}
                               </div>
-                              {!soldOutSet.has(pairing.id) && (
-                                <button
-                                  type="button"
-                                  onClick={() => onQuickAdd && onQuickAdd(pairing)}
-                                  aria-label={`Quick add ${pairing.name} to order`}
-                                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#0D1C11]/20 text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-[#0D1C11] hover:text-[#FAF6EC]"
-                                >
-                                  <Plus className="h-3 w-3 stroke-[2.2]" aria-hidden="true" />
-                                </button>
-                              )}
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
 
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#0D1C11]/8 pt-3 text-[11px] text-[#5B6D61]">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#0D1C11]/8 pt-2.5 text-[11px] text-[#5B6D61]">
                           <a
                             href={RESTAURANT_INFO.foodpandaUrl}
                             target="_blank"
