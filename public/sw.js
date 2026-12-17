@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piyo-grill-v32';
+const CACHE_NAME = 'piyo-grill-v33';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
