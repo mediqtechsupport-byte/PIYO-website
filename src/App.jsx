@@ -30,6 +30,7 @@ import {
   getSavedCustomerReservationId,
   subscribeToReservationUpdates,
 } from '@/services/reservationService';
+import { initAnalytics, trackEvent } from '@/services/analyticsService';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { HistorySection } from './components/HistorySection';
@@ -379,6 +380,13 @@ export default function App() {
       window.removeEventListener('popstate', syncRoute);
     };
   }, []);
+
+  // Initialize privacy-first Cloudflare Web Analytics / GA4 on public customer routes only (never /kitchen/)
+  useEffect(() => {
+    if (!isStaffView) {
+      initAnalytics();
+    }
+  }, [isStaffView]);
 
   // Mark <html> when inside Staff views (/kitchen/) so landing-page scroll-snap never interferes
   useEffect(() => {
@@ -952,6 +960,14 @@ export default function App() {
     });
 
     showToast(`Added ${quantity}× ${dish.name} to your tray`);
+    trackEvent('add_to_cart', {
+      currency: 'PHP',
+      value: unitPrice * quantity,
+      item_id: dish.id,
+      item_name: dish.name,
+      item_category: dish.category,
+      quantity,
+    });
   };
 
   const quickAddDish = (dish) => {
@@ -1243,6 +1259,7 @@ export default function App() {
                 href={RESTAURANT_INFO.foodpandaUrl}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => trackEvent('click_foodpanda', { location: 'footer' })}
                 className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E21B70]/45 bg-[#E21B70]/18 px-3.5 text-[11.5px] font-semibold text-[#FFD5E6] transition hover:bg-[#E21B70]/30 sm:h-auto sm:py-2 sm:text-xs"
               >
                 <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#FF6DA8]" />
@@ -1305,6 +1322,13 @@ export default function App() {
               setTrackedOrders((prev) => prev.filter((o) => o.id !== orderId));
             }}
             onOrderCreated={(created) => {
+              trackEvent('purchase', {
+                transaction_id: created.id,
+                currency: 'PHP',
+                value: created.total || 0,
+                order_type: created.orderType,
+                items_count: created.items?.length || 0,
+              });
               lastStatusMapRef.current[created.id] = created.status;
               const nextIds = addSavedCustomerOrderId(created.id);
               setTrackedOrderIds(nextIds);

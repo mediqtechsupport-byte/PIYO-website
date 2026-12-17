@@ -53,6 +53,7 @@ import {
   saveCustomerReservationId,
   subscribeToReservationUpdates,
 } from '@/services/reservationService';
+import { trackEvent } from '@/services/analyticsService';
 
 const SOLIHIYA_GOLD_BG =
   "url(\"data:image/svg+xml,%3Csvg width='52' height='52' viewBox='0 0 52 52' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23DFB96F' stroke-width='0.8'%3E%3Cpath d='M0 26H52M26 0V52M0 0L52 52M52 0L0 52' opacity='0.35'/%3E%3Crect x='13' y='13' width='26' height='26' rx='3'/%3E%3C/g%3E%3C/svg%3E\")";
@@ -452,6 +453,13 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
         formFillMs: Date.now() - formStartedAtRef.current,
       });
       setActiveReservation(created);
+      trackEvent('reserve_table', {
+        currency: 'PHP',
+        value: created.preorderTotal || 0,
+        downpayment: created.downpaymentAmount || 0,
+        party_size: partySize,
+        occasion,
+      });
       setLookupOpen(false);
       setBookingStep(1);
       setPaymentRef('');
@@ -658,6 +666,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                       href={RESTAURANT_INFO.googleMapsUrl}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={() => trackEvent('click_directions', { provider: 'google_maps' })}
                       className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-[#08130B] shadow-[0_10px_24px_-8px_rgba(223,185,111,0.45)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[42px] sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[11px] sm:tracking-[0.14em]"
                     >
                       <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -667,6 +676,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                       href={RESTAURANT_INFO.wazeUrl}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={() => trackEvent('click_directions', { provider: 'waze' })}
                       className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#FAF6EC]/16 bg-[#061009] px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-[#F5EFE2] transition hover:border-[#DFB96F]/55 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:h-[42px] sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[11px] sm:tracking-[0.14em]"
                     >
                       <Compass className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" aria-hidden="true" />
@@ -684,6 +694,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
               >
                 <a
                   href={`tel:${RESTAURANT_INFO.mobileTel}`}
+                  onClick={() => trackEvent('click_call', { line: 'mobile' })}
                   className="group relative flex items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-[#DFB96F]/20 bg-gradient-to-b from-[#112013]/95 to-[#0A170E]/95 px-3.5 py-3 transition hover:border-[#DFB96F]/50 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:gap-2 sm:px-4 sm:py-3.5"
                 >
                   <div
@@ -705,6 +716,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
 
                 <a
                   href={`tel:${RESTAURANT_INFO.landlineTel}`}
+                  onClick={() => trackEvent('click_call', { line: 'landline' })}
                   className="group relative flex items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-[#DFB96F]/20 bg-gradient-to-b from-[#112013]/95 to-[#0A170E]/95 px-3.5 py-3 transition hover:border-[#DFB96F]/50 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:gap-2 sm:px-4 sm:py-3.5"
                 >
                   <div
