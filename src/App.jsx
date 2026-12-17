@@ -38,6 +38,7 @@ import { SignatureOrbitSection } from './components/SignatureOrbitSection';
 import { MenuSection } from './components/MenuSection';
 import { HeritageAndReviews } from './components/HeritageAndReviews';
 import { VisitAndReserveSection } from './components/VisitAndReserveSection';
+import { QuickAnswersFaq } from './components/QuickAnswersFaq';
 import { SectionScrollRail } from './components/SectionScrollRail';
 import { useSectionReveal } from './hooks/useSectionReveal';
 
@@ -519,7 +520,16 @@ export default function App() {
         }
       }
 
-      // Include footer bottom if footer extends meaningfully past #visit
+      // Include Quick Answers FAQ & footer bottom cleanly past #visit
+      const faqEl = document.getElementById('faq');
+      if (faqEl) {
+        const faqRect = faqEl.getBoundingClientRect();
+        const faqY = Math.max(0, Math.min(maxScroll, Math.round(faqRect.top + y - stickyOffset)));
+        const prevStop = pageStops[pageStops.length - 1];
+        if (!prevStop || faqY - prevStop.y > 90) {
+          pageStops.push({ id: 'faq', sub: 0, y: faqY });
+        }
+      }
       const lastStop = pageStops[pageStops.length - 1];
       if (!lastStop || maxScroll - lastStop.y > 90) {
         pageStops.push({ id: 'footer', sub: 0, y: maxScroll });
@@ -821,7 +831,7 @@ export default function App() {
     window.dispatchEvent(new CustomEvent('piyo:close-menu-portals'));
 
     const normalizedActive =
-      id === 'book-table' || id === 'visit-info' ? 'visit' : id;
+      id === 'book-table' || id === 'visit-info' || id === 'faq' ? 'visit' : id;
     setActiveSection(normalizedActive);
 
     const runGlide = () => {
@@ -892,6 +902,7 @@ export default function App() {
       'visit',
       'book-table',
       'visit-info',
+      'faq',
     ]);
     if (!rawHash || !validHashes.has(rawHash)) {
       if (window.location.href.endsWith('#')) {
@@ -1166,12 +1177,14 @@ export default function App() {
           trayItems={trayItems}
           storeControls={storeControls}
         />
+
+        <QuickAnswersFaq />
       </main>
 
       {/* Heritage Forest Green Footer */}
       <footer
         ref={footerRef}
-        className={`relative z-10 border-t border-[#D8B36A]/25 bg-[#08130B]/82 pt-10 text-[#FAF6EC] ${
+        className={`relative z-10 border-t border-[#D8B36A]/25 bg-[#08130B]/92 pt-10 text-[#FAF6EC] ${
           trayCount > 0 && !isTrayOpen
             ? 'pb-40 md:pb-24'
             : 'pb-28 md:pb-10'
@@ -1179,52 +1192,80 @@ export default function App() {
       >
         <div
           data-revealed={footerRevealed ? 'true' : 'false'}
-          className="piyo-reveal mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-5 text-center sm:flex-row sm:px-8 sm:text-left"
+          className="piyo-reveal mx-auto max-w-7xl px-5 sm:px-8"
         >
-          <div className="flex items-center gap-3.5">
-            <img
-              src="./logo.svg"
-              alt="PIYO Grill & Restaurant"
-              className="h-12 w-12 rounded-full ring-1 ring-[#D8B36A]/45"
-            />
-            <div>
-              <p className="font-serif text-xl font-semibold tracking-wide">
-                PIYO Grill &amp; Restaurant
-              </p>
-              <p className="text-xs text-[#CDD9D0]">
-                {RESTAURANT_INFO.tagline} · Tagaytay City, Cavite
-              </p>
+          <div className="flex flex-col items-center justify-between gap-6 text-center sm:flex-row sm:text-left">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="./logo.svg"
+                alt="PIYO Grill & Restaurant"
+                className="h-12 w-12 rounded-full ring-1 ring-[#D8B36A]/45"
+              />
+              <div>
+                <p className="font-serif text-xl font-semibold tracking-wide">
+                  PIYO Grill &amp; Restaurant
+                </p>
+                <p className="text-xs text-[#CDD9D0]">
+                  {RESTAURANT_INFO.tagline} · Tagaytay City, Cavite
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+              <a
+                href={RESTAURANT_INFO.facebook}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
+              >
+                <Facebook className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
+                <span>Facebook</span>
+              </a>
+              <a
+                href={RESTAURANT_INFO.instagram}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
+              >
+                <Instagram className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
+                <span>Instagram</span>
+              </a>
+              <a
+                href={RESTAURANT_INFO.tiktok}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
+              >
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
+                <span>TikTok</span>
+              </a>
+              <a
+                href={RESTAURANT_INFO.foodpandaUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E21B70]/45 bg-[#E21B70]/18 px-3.5 text-[11.5px] font-semibold text-[#FFD5E6] transition hover:bg-[#E21B70]/30 sm:h-auto sm:py-2 sm:text-xs"
+              >
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#FF6DA8]" />
+                <span>Foodpanda Delivery</span>
+              </a>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-            <a
-              href={RESTAURANT_INFO.facebook}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
-            >
-              <Facebook className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
-              <span>Facebook</span>
-            </a>
-            <a
-              href={RESTAURANT_INFO.instagram}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
-            >
-              <Instagram className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
-              <span>Instagram</span>
-            </a>
-            <a
-              href={RESTAURANT_INFO.foodpandaUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E21B70]/45 bg-[#E21B70]/18 px-3.5 text-[11.5px] font-semibold text-[#FFD5E6] transition hover:bg-[#E21B70]/30 sm:h-auto sm:py-2 sm:text-xs"
-            >
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#FF6DA8]" />
-              <span>Foodpanda Delivery</span>
-            </a>
+          <div className="mt-7 flex flex-col items-center justify-between gap-2.5 border-t border-[#FAF6EC]/10 pt-5 text-[11px] text-[#90A698] sm:flex-row">
+            <p>
+              © 2025–2026 {RESTAURANT_INFO.name} · Km. 64 Tagaytay–Nasugbu Hwy, Cavite
+            </p>
+            <nav aria-label="Legal and site discovery" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+              <a href="./privacy.html" className="transition hover:text-[#DFB96F]">
+                Privacy Policy
+              </a>
+              <a href="./terms.html" className="transition hover:text-[#DFB96F]">
+                Terms of Service
+              </a>
+              <a href="./llms.txt" className="transition hover:text-[#DFB96F]">
+                AI Guide (llms.txt)
+              </a>
+            </nav>
           </div>
         </div>
       </footer>

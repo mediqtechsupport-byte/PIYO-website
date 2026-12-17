@@ -12,9 +12,11 @@ export const RESTAURANT_INFO = {
   landline: '(046) 889 5133',
   landlineTel: '+63468895133',
   email: 'piyoresto.tagaytay@gmail.com',
-  website: 'https://www.piyogrill.com/',
+  website: 'https://mediqtechsupport-byte.github.io/PIYO-website/',
   facebook: 'https://www.facebook.com/p/Piyo-Grill-Restaurant-61571825014712/',
   instagram: 'https://www.instagram.com/piyogrillandrestaurant',
+  tiktok: 'https://www.tiktok.com/@piyogrillandrestaurant',
+  coordinates: { lat: 14.088086, lng: 120.906166 },
   googleMapsUrl:
     'https://www.google.com/maps/search/?api=1&query=Piyo+Grill+and+Restaurant+Km+64+Tagaytay+Nasugbu+Highway+Bagong+Tubig+Tagaytay+City',
   wazeUrl:

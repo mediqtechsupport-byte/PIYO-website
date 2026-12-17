@@ -975,7 +975,7 @@ export function SushiConveyorMenu({
               {!broken && (
                 <img
                   src={item.image}
-                  alt=""
+                  alt={`${item.name} — PIYO Grill & Restaurant Tagaytay`}
                   draggable={false}
                   onError={() => setFailed((old) => (old[item.id] ? old : { ...old, [item.id]: true }))}
                   className="pointer-events-none absolute inset-[5%] size-[90%] select-none rounded-[50%] object-cover ring-1 ring-[#0D1C11]/25"
