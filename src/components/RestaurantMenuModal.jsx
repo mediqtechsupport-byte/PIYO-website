@@ -66,60 +66,6 @@ const BESTSELLER_LEGEND = {
   5: '₱953+',
 };
 
-function PalmFrondSvg({ className }) {
-  return (
-    <svg
-      viewBox="0 0 220 150"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <path
-        d="M214 6C166 28 118 60 64 114"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        opacity="0.34"
-      />
-      <path
-        d="M204 12C176 4 148 5 120 16C150 20 176 22 204 12Z"
-        fill="currentColor"
-        opacity="0.16"
-      />
-      <path
-        d="M188 22C154 14 118 20 86 38C122 39 156 36 188 22Z"
-        fill="currentColor"
-        opacity="0.2"
-      />
-      <path
-        d="M168 38C130 34 94 46 60 72C99 68 134 58 168 38Z"
-        fill="currentColor"
-        opacity="0.18"
-      />
-      <path
-        d="M144 58C108 60 74 78 44 108C82 99 116 84 144 58Z"
-        fill="currentColor"
-        opacity="0.15"
-      />
-      <path
-        d="M196 22C206 54 202 86 184 116C180 86 182 54 196 22Z"
-        fill="currentColor"
-        opacity="0.16"
-      />
-      <path
-        d="M174 40C178 74 166 108 140 136C144 104 154 72 174 40Z"
-        fill="currentColor"
-        opacity="0.19"
-      />
-      <path
-        d="M148 62C146 94 130 122 104 144C112 115 126 88 148 62Z"
-        fill="currentColor"
-        opacity="0.14"
-      />
-    </svg>
-  );
-}
-
 export function RestaurantMenuBoard({
   selectedCat = 'bestsellers',
   onSelectCat,
@@ -687,49 +633,21 @@ export function RestaurantMenuBoard({
 
   return (
     <>
-      {/* Inline Whole-Page Menu Landing ("Best Sellers" Highlight Conveyor — allows scrolling freely to other sections) */}
+      {/* Inline Whole-Page Menu Landing ("Best Sellers" Highlight Conveyor — unified atmospheric dark pine & antique gold) */}
       <div
         ref={boardRevealRef}
-        className="flex min-h-[var(--stage-h)] w-full flex-col justify-between bg-transparent text-[#0D1C11]"
+        className="relative flex min-h-[var(--page-stage-h,var(--stage-h))] w-full flex-col justify-between border-b border-[#DFB96F]/14 bg-[#08130B]/52 text-[#FAF6EC]"
+        style={{
+          backgroundImage: `radial-gradient(ellipse 56% 42% at 68% 52%, rgba(223,185,111,0.08) 0%, transparent 72%), ${SOLIHIYA_BG}`,
+          backgroundSize: '100% 100%, 64px 64px',
+        }}
       >
-        {/* Full-Bleed Warm Sunlit Beige Editorial Title Banner with Tropical Palm Frond Shadows */}
-        <div className="relative z-10 shrink-0 overflow-hidden bg-gradient-to-b from-[#F7F2E6] via-[#F5EFE2] to-[#F1E8D5] pb-2.5 pt-2.5 lg:pb-3 lg:pt-3">
-          <PalmFrondSvg className="pointer-events-none absolute -right-4 -top-3 h-36 w-52 text-[#0D1C11] sm:h-40 sm:w-60" />
-          <PalmFrondSvg className="pointer-events-none absolute -left-8 -top-2 h-32 w-48 -scale-x-100 text-[#0D1C11] opacity-75 sm:h-36 sm:w-52" />
-
-          <div
-            data-revealed={boardRevealed ? 'true' : 'false'}
-            style={{ transitionDelay: '0ms' }}
-            className="piyo-reveal relative z-10 mx-auto w-full max-w-7xl px-5 text-center sm:px-8"
-          >
-            <p className="font-script text-[38px] leading-[1.02] text-[#7E5A30] sm:text-[48px]">
-              Hapag ng PIYO
-            </p>
-            <div className="mt-0.5 flex items-center justify-center gap-3">
-              <span
-                aria-hidden="true"
-                className="h-[1px] w-12 bg-gradient-to-r from-transparent to-[#0D1C11]/45 sm:w-16"
-              />
-              <h2 className="font-serif text-lg font-bold uppercase tracking-[0.28em] text-[#0D1C11] sm:text-2xl">
-                Filipino Menu
-              </h2>
-              <span
-                aria-hidden="true"
-                className="h-[1px] w-12 bg-gradient-to-l from-transparent to-[#0D1C11]/45 sm:w-16"
-              />
-            </div>
-            <p className="mx-auto mt-1 max-w-xl text-xs leading-relaxed text-[#384D40] sm:text-[13px]">
-              Hindi lamang pagkain — kundi hapag para sa kwento, lutong Negros, at init ng pamilya.
-            </p>
-          </div>
-        </div>
-
-        {/* Sticky Category Navigation + Woven Banig Strip */}
-        <div className="sticky top-[var(--nav-h,64px)] z-30 w-full shrink-0 shadow-[0_12px_28px_-14px_rgba(5,13,7,0.68)]">
-          <div className="hidden bg-[#EFE6D2]/96 py-2.5 md:block">
-            <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-5 sm:px-8">
+        {/* Sticky Minimal Smoked-Pine Editorial Category Bar (Unified across Mobile & Desktop) */}
+        <div className="sticky top-[var(--nav-h,64px)] z-30 w-full shrink-0 border-b border-[#DFB96F]/16 bg-[#08130B]/84 backdrop-blur-md">
+          <div className="mx-auto w-full max-w-7xl px-3 sm:px-8">
+            <div className="overflow-x-auto no-scrollbar touch-pan-x">
               <div
-                className="flex min-w-0 flex-wrap items-center justify-center gap-1.5 py-0.5"
+                className="mx-auto flex w-max items-center gap-5 px-1 lg:gap-7"
                 role="tablist"
                 aria-label="Filipino menu categories"
               >
@@ -742,92 +660,88 @@ export function RestaurantMenuBoard({
                       role="tab"
                       aria-selected={active}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`min-h-[34px] shrink-0 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide transition ${
+                      className={`relative shrink-0 whitespace-nowrap py-3 text-[11.5px] tracking-[0.04em] transition-colors focus-visible:outline-none focus-visible:text-[#FAF6EC] sm:py-3.5 sm:text-[12px] ${
                         active
-                          ? 'bg-[#0D1C11] text-[#F5EFE2] shadow-sm'
-                          : 'border border-[#0D1C11]/20 bg-[#FAF6EC]/90 text-[#1A2D1D] hover:border-[#0D1C11]/50 hover:bg-[#E6DAC2]'
+                          ? 'font-semibold text-[#FAF6EC]'
+                          : 'font-medium text-[#9CB0A2] hover:text-[#FAF6EC]'
                       }`}
                     >
-                      {cat.label}
+                      <span>{cat.label}</span>
+                      <span
+                        aria-hidden="true"
+                        className={`absolute inset-x-0 bottom-0 h-[1.5px] rounded-full bg-gradient-to-r from-[#DFB96F]/70 via-[#F0D18D] to-[#DFB96F]/70 transition-all duration-300 ${
+                          active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+                        }`}
+                      />
                     </button>
                   );
                 })}
               </div>
             </div>
           </div>
-
-          <div
-            aria-hidden="true"
-            className="h-[9px] w-full border-y border-[#0D1C11]/25 bg-[#E6D9BE] sm:h-[11px]"
-            style={{
-              backgroundImage: BANIG_STRIP_BG,
-              backgroundRepeat: 'repeat-x',
-              backgroundPosition: 'center',
-            }}
-          />
         </div>
 
-        {/* Full-Bleed Deep Forest Green Solihiya-Woven Best Sellers Conveyor Over Tagaytay Pine Forest */}
-        <div
-          className="relative z-10 flex flex-1 items-center bg-[#0B190F]/54"
-          style={{
-            backgroundImage: SOLIHIYA_BG,
-            backgroundSize: '64px 64px',
-          }}
-        >
+        {/* Full-Bleed Deep Pine Solihiya Best Sellers Conveyor */}
+        <div className="relative z-10 flex flex-1 items-center">
           <div data-page-stage="menu" className="w-full">
             <div
               data-revealed={boardRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '60ms' }}
               className="piyo-reveal-scale w-full"
             >
-          <SushiConveyorMenu
-            items={conveyorItems}
-            legend={[]}
-            eyebrow="House Highlights · Best Sellers"
-            heading="PIYO Favorites, From Hearth to Table."
-            caption="Hover or tap any plate to inspect, swipe to browse PIYO favorites, or select a dish to order or customize."
-            autoplay={false}
-            speed={28}
-            onAdd={handleConveyorAdd}
-            onCustomize={handleConveyorCustomize}
-            labels={{
-              add: 'Add to order',
-              customize: 'Customize',
-              close: 'Close',
-              previous: 'Previous bestseller',
-              next: 'Next bestseller',
-              pause: 'Pause dish showcase',
-            }}
-            action={
-              <button
-                type="button"
-                onClick={() => handleSelectCategory('soups')}
-                className="inline-flex h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#DFD0B2]/60 bg-[#F5EFE2] px-5 text-[11.5px] font-bold tracking-wide text-[#0D1C11] shadow-md transition hover:-translate-y-px hover:bg-[#EAE0CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:h-auto sm:min-h-[46px] sm:gap-2.5 sm:px-7 sm:py-3 sm:text-sm"
-              >
-                <span>Browse Soups &amp; Full Categories</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
-              </button>
-            }
-          />
+              <SushiConveyorMenu
+                items={conveyorItems}
+                legend={[]}
+                eyebrow="Hapag ng PIYO · Best Sellers"
+                heading="PIYO Favorites, From Hearth to Table."
+                caption="Hover or tap any plate to inspect, swipe to browse PIYO favorites, or select a dish to order or customize."
+                autoplay={false}
+                speed={28}
+                onAdd={handleConveyorAdd}
+                onCustomize={handleConveyorCustomize}
+                labels={{
+                  add: 'Add to order',
+                  customize: 'Customize',
+                  close: 'Close',
+                  previous: 'Previous bestseller',
+                  next: 'Next bestseller',
+                  pause: 'Pause dish showcase',
+                }}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCategory('soups')}
+                    className="group inline-flex h-[42px] items-center justify-center gap-2.5 whitespace-nowrap rounded-full border border-[#DFB96F]/45 bg-[#0A160E]/55 px-5 text-xs font-semibold tracking-[0.03em] text-[#FAF6EC] shadow-[0_8px_28px_-12px_rgba(223,185,111,0.32)] backdrop-blur-md transition-all duration-300 hover:-translate-y-px hover:border-[#DFB96F]/85 hover:bg-[#DFB96F]/16 hover:text-[#FFF8EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:h-[44px] sm:px-6 sm:text-[13px]"
+                  >
+                    <span>Browse Full Menu</span>
+                    <span className="text-[11px] font-normal text-[#DFB96F]/85">
+                      · {MENU_ITEMS.length} Dishes
+                    </span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 shrink-0 text-[#DFB96F] transition-transform duration-300 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </button>
+                }
+              />
             </div>
           </div>
         </div>
 
-        {/* Full-Bleed Bottom Warm Beige Filipino Heritage Banner Strip */}
+        {/* Dissolved Editorial Whisper Footer (Matches Our Story Bottom Anchor) */}
         <div
-          aria-hidden="true"
-          className="relative z-10 w-full shrink-0 border-t border-[#0D1C11]/20 bg-[#ECE2CC]"
+          data-revealed={boardRevealed ? 'true' : 'false'}
+          style={{ transitionDelay: '140ms' }}
+          className="piyo-reveal relative z-10 hidden w-full shrink-0 border-t border-[#DFB96F]/12 bg-gradient-to-t from-[#060E08]/70 to-transparent lg:block"
         >
-          <div
-            className="h-[11px] w-full border-b border-[#0D1C11]/20 bg-[#E6D9BE]"
-            style={{
-              backgroundImage: BANIG_STRIP_BG,
-              backgroundRepeat: 'repeat-x',
-              backgroundPosition: 'center',
-            }}
-          />
-          <div className="h-6 w-full bg-[#ECE2CC]" />
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-6 px-8 py-4">
+            <p className="font-serif text-[13px] italic tracking-[0.01em] text-[#D7CEB7]/78">
+              &ldquo;Hindi lamang pagkain &mdash; kundi hapag para sa kwento, lutong Negros, at init ng pamilya.&rdquo;
+            </p>
+            <p className="shrink-0 text-[10px] font-medium uppercase tracking-[0.24em] text-[#DFB96F]/68">
+              Hover or click any plate &middot; 8 Categories
+            </p>
+          </div>
         </div>
       </div>
 
@@ -841,43 +755,63 @@ export function RestaurantMenuBoard({
             aria-modal="true"
             aria-label={`PIYO Filipino Menu — ${activeCategoryMeta.label}`}
           >
-            {/* Pinned Slim Warm Sunlit Beige App Nav Header + Single-Row Scrollable Category Bar */}
-            <div className="relative z-20 shrink-0 overflow-hidden bg-gradient-to-b from-[#F7F2E6] via-[#F5EFE2] to-[#ECE2CC] pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pb-3.5 sm:pt-4">
-              <PalmFrondSvg className="pointer-events-none absolute -right-4 -top-4 h-24 w-36 text-[#0D1C11] opacity-80 sm:-top-3 sm:h-44 sm:w-64 sm:opacity-100" />
-              <PalmFrondSvg className="pointer-events-none absolute -left-8 -top-3 h-20 w-32 -scale-x-100 text-[#0D1C11] opacity-65 sm:-top-2 sm:h-40 sm:w-60 sm:opacity-75" />
-
-              <div className="relative z-10 mx-auto w-full max-w-7xl px-3 sm:px-8">
-                {/* Mobile: Ultra-Slim 1-Row App Header ([←] | Hapag ng PIYO · Category | [Bag]) · Desktop: Full Back & Cart Pills */}
-                <div className="relative flex items-center justify-between gap-2 sm:flex-wrap">
+            {/* Sleek 2-Tier Editorial Warm Parchment Portal Header (Inline Back · Title · Search/Cart + Underlined Category Tabs) */}
+            <div className="relative z-20 shrink-0 bg-gradient-to-b from-[#F8F3E8] via-[#F5EFE2] to-[#EFE6D4] pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-0">
+              {/* Tier 1: Unified Single-Row Top Bar */}
+              <div className="mx-auto grid w-full max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-3 px-3.5 py-2.5 sm:px-8 sm:py-3.5 lg:grid-cols-[1fr_auto_1fr]">
+                {/* Left: Clean Back Control */}
+                <div className="flex items-center justify-start">
                   <button
                     type="button"
                     onClick={() => handleSelectCategory('bestsellers')}
                     aria-label="Back to Best Sellers"
                     title="Back to Best Sellers"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0D1C11]/25 bg-[#FAF6EC]/95 text-[#0D1C11] shadow-xs transition hover:border-[#0D1C11] hover:bg-[#0D1C11] hover:text-[#F5EFE2] sm:h-auto sm:min-h-[34px] sm:w-auto sm:gap-1.5 sm:px-3.5 sm:py-1 sm:text-xs sm:font-bold"
+                    className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0D1C11]/16 bg-[#FAF6EC]/90 text-[#0D1C11] transition hover:border-[#0D1C11]/45 hover:bg-[#0D1C11] hover:text-[#F5EFE2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11] sm:h-9 sm:w-auto sm:gap-2 sm:border-[#0D1C11]/14 sm:bg-transparent sm:px-3.5 sm:text-xs sm:font-semibold sm:hover:border-[#0D1C11] sm:hover:bg-[#0D1C11] sm:hover:text-[#F5EFE2]"
                   >
-                    <ArrowLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                    <ArrowLeft
+                      className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5 sm:h-3.5 sm:w-3.5"
+                      aria-hidden="true"
+                    />
                     <span className="hidden sm:inline">Best Sellers</span>
                   </button>
+                </div>
 
-                  {/* Mobile Compact Centered Title Inline Between Back & Cart Icons */}
-                  <div className="min-w-0 flex-1 text-center sm:hidden">
-                    <p className="font-script text-[22px] leading-none text-[#7E5A30]">
-                      Hapag ng PIYO
-                    </p>
-                    <div className="mt-0.5 flex items-center justify-center gap-1.5">
-                      <span
-                        aria-hidden="true"
-                        className="h-[1px] w-5 bg-gradient-to-r from-transparent to-[#0D1C11]/45"
-                      />
-                      <h2 className="truncate font-serif text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#0D1C11]">
-                        {activeCategoryMeta.label}
-                      </h2>
-                      <span
-                        aria-hidden="true"
-                        className="h-[1px] w-5 bg-gradient-to-l from-transparent to-[#0D1C11]/45"
-                      />
-                    </div>
+                {/* Center: Refined Editorial Serif Title (Cohesive Across Mobile & Desktop) */}
+                <div className="min-w-0 text-center">
+                  <p className="text-[8.5px] font-semibold uppercase tracking-[0.26em] text-[#9D752E] sm:text-[9.5px] sm:tracking-[0.3em]">
+                    Hapag ng PIYO
+                  </p>
+                  <h2 className="mt-0.5 truncate pb-0.5 font-serif text-[1.15rem] font-normal leading-[1.22] tracking-[-0.015em] text-[#0D1C11] sm:text-[1.55rem]">
+                    {activeCategoryMeta.label}
+                  </h2>
+                </div>
+
+                {/* Right: Inline Minimal Search (Desktop) + Sleek Cart Pill */}
+                <div className="flex items-center justify-end gap-2.5">
+                  <div className="relative hidden w-48 lg:block xl:w-60">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C6834]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      ref={portalSearchRef}
+                      type="search"
+                      value={portalSearch}
+                      onChange={(e) => setPortalSearch(e.target.value)}
+                      placeholder={`Search ${MENU_ITEMS.length} dishes…`}
+                      aria-label="Search PIYO online menu"
+                      className="h-9 w-full rounded-full border border-[#0D1C11]/14 bg-[#FAF6EC]/85 pl-8.5 pr-7 text-xs text-[#0D1C11] placeholder-[#6A7B6F] transition focus:border-[#9D752E] focus:bg-[#FAF6EC] focus:outline-none"
+                    />
+                    {portalSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setPortalSearch('')}
+                        aria-label="Clear search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#5E7063] hover:bg-[#0D1C11]/10 hover:text-[#0D1C11]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   <button
@@ -889,10 +823,10 @@ export function RestaurantMenuBoard({
                         : 'Open order cart'
                     }
                     title="Open order cart"
-                    className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-sm transition sm:h-auto sm:min-h-[34px] sm:w-auto sm:gap-2 sm:px-4 sm:py-1.5 sm:text-xs sm:font-bold ${
+                    className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-xs transition sm:h-9 sm:w-auto sm:gap-2 sm:px-4 sm:text-xs sm:font-semibold ${
                       trayCount > 0
-                        ? 'bg-[#DFB96F] text-[#08130B] ring-1 ring-[#0D1C11]/20 hover:bg-[#E7C88B]'
-                        : 'bg-[#0D1C11] text-[#F5EFE2] hover:bg-[#162719]'
+                        ? 'bg-[#DFB96F] text-[#08130B] ring-1 ring-[#0D1C11]/15 hover:bg-[#E7C88B]'
+                        : 'bg-[#0D1C11] text-[#F5EFE2] hover:bg-[#172B1C]'
                     }`}
                   >
                     <ShoppingBag className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
@@ -901,130 +835,139 @@ export function RestaurantMenuBoard({
                         {trayCount}
                       </span>
                     )}
-                    <span className="hidden sm:inline">
+                    <span className="hidden whitespace-nowrap sm:inline">
                       {trayCount > 0
                         ? `Cart (${trayCount}) · ${formatPeso(trayTotal)}`
                         : 'Cart'}
                     </span>
                   </button>
                 </div>
+              </div>
 
-                {/* Desktop / Tablet Editorial Title Below Top Row */}
-                <div className="mt-0.5 hidden text-center sm:block">
-                  <p className="font-script text-[46px] leading-[1.02] text-[#7E5A30]">
-                    Hapag ng PIYO
-                  </p>
-                  <div className="mt-0.5 flex items-center justify-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="h-[1px] w-14 bg-gradient-to-r from-transparent to-[#0D1C11]/45"
-                    />
-                    <h2 className="font-serif text-xl font-bold uppercase tracking-[0.26em] text-[#0D1C11]">
-                      {activeCategoryMeta.label}
-                    </h2>
-                    <span
-                      aria-hidden="true"
-                      className="h-[1px] w-14 bg-gradient-to-l from-transparent to-[#0D1C11]/45"
-                    />
-                  </div>
-                </div>
+              {/* Tier 2: Minimal Hairline Editorial Category Tabs (Auto-Centered When Fitting, Smooth Scroll + Chevrons When Narrow) */}
+              <div className="border-t border-[#0D1C11]/10 bg-[#F3ECDC]/80">
+                <div className="mx-auto flex w-full max-w-7xl items-center gap-1 px-2 sm:px-8">
+                  {(canScrollLeft || canScrollRight) && (
+                    <button
+                      type="button"
+                      onClick={() => scrollCatRailBy(-170)}
+                      disabled={!canScrollLeft}
+                      aria-label="Scroll categories left"
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#0D1C11] transition ${
+                        canScrollLeft
+                          ? 'opacity-80 hover:bg-[#0D1C11]/10 hover:opacity-100'
+                          : 'pointer-events-none opacity-20'
+                      }`}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
 
-                {/* Slim Single-Row Category Pill Rail with ‹ › Scroll Buttons (Mobile) & Centered Row (Desktop) */}
-                <div className="mt-1.5 flex items-center gap-1 sm:mt-3 sm:justify-center">
-                  <button
-                    type="button"
-                    onClick={() => scrollCatRailBy(-170)}
-                    disabled={!canScrollLeft}
-                    aria-label="Scroll categories left"
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#0D1C11]/20 bg-[#FAF6EC]/95 text-[#0D1C11] shadow-xs transition lg:hidden ${
-                      canScrollLeft
-                        ? 'opacity-100 hover:bg-[#0D1C11] hover:text-[#F5EFE2]'
-                        : 'pointer-events-none opacity-30'
-                    }`}
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-
-                  <div
-                    ref={catRailRef}
-                    onScroll={syncCatRailArrows}
-                    onWheel={(e) => {
-                      const el = catRailRef.current;
-                      if (!el || el.scrollWidth <= el.clientWidth) return;
-                      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                        el.scrollLeft += e.deltaY;
-                        syncCatRailArrows();
-                      }
-                    }}
-                    className="flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto no-scrollbar py-0.5 touch-pan-x lg:flex-initial lg:justify-center"
-                    role="tablist"
-                    aria-label="Filipino menu categories"
-                  >
-                    {MENU_CATEGORIES.filter((cat) => cat.id !== 'bestsellers').map(
-                      (cat) => {
-                        const active = selectedCat === cat.id;
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => handleSelectCategory(cat.id)}
-                            className={`min-h-[28px] shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide sm:min-h-[34px] sm:px-3.5 sm:py-1 sm:text-xs ${
-                              active
-                                ? 'bg-[#0D1C11] text-[#F5EFE2] shadow-sm'
-                                : 'border border-[#0D1C11]/20 bg-[#FAF6EC]/90 text-[#1A2D1D] hover:border-[#0D1C11]/50 hover:bg-[#E6DAC2]'
-                            }`}
-                          >
-                            {cat.label}
-                          </button>
-                        );
-                      }
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollCatRailBy(170)}
-                    disabled={!canScrollRight}
-                    aria-label="Scroll categories right"
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#0D1C11]/20 bg-[#FAF6EC]/95 text-[#0D1C11] shadow-xs transition lg:hidden ${
-                      canScrollRight
-                        ? 'opacity-100 hover:bg-[#0D1C11] hover:text-[#F5EFE2]'
-                        : 'pointer-events-none opacity-30'
-                    }`}
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-
-                {/* Clean Menu Search Input Inside Full-Screen Category Portal */}
-                <div className="mx-auto mt-2 max-w-xl sm:mt-2.5">
-                  <div className="relative">
-                    <Search
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7E5A30]"
-                      aria-hidden="true"
-                    />
-                    <input
-                      ref={portalSearchRef}
-                      type="search"
-                      value={portalSearch}
-                      onChange={(e) => setPortalSearch(e.target.value)}
-                      placeholder={`Search all ${MENU_ITEMS.length} dishes (Cansi, Molo, BBQ, Cheesecake...)`}
-                      aria-label="Search PIYO online menu"
-                      className="h-8 w-full rounded-full border border-[#0D1C11]/20 bg-[#FAF6EC]/95 pl-8 pr-8 text-xs text-[#0D1C11] placeholder-[#6A7B6F] shadow-xs focus:border-[#0D1C11] focus:outline-none sm:h-9"
-                    />
-                    {portalSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setPortalSearch('')}
-                        aria-label="Clear search"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#5E7063] hover:bg-[#0D1C11]/10 hover:text-[#0D1C11]"
+                  <div className="relative min-w-0 flex-1">
+                    <div
+                      ref={catRailRef}
+                      onScroll={syncCatRailArrows}
+                      onWheel={(e) => {
+                        const el = catRailRef.current;
+                        if (!el || el.scrollWidth <= el.clientWidth) return;
+                        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                          el.scrollLeft += e.deltaY;
+                          syncCatRailArrows();
+                        }
+                      }}
+                      className="overflow-x-auto no-scrollbar touch-pan-x"
+                    >
+                      <div
+                        className="mx-auto flex w-max items-center gap-4 px-1 sm:gap-5 xl:gap-7"
+                        role="tablist"
+                        aria-label="Filipino menu categories"
                       >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                        {MENU_CATEGORIES.filter((cat) => cat.id !== 'bestsellers').map(
+                          (cat) => {
+                            const active = selectedCat === cat.id;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => handleSelectCategory(cat.id)}
+                                className={`relative shrink-0 whitespace-nowrap py-2.5 text-[11.5px] tracking-[0.025em] transition-colors focus-visible:outline-none focus-visible:text-[#0D1C11] sm:py-3 sm:text-[12px] ${
+                                  active
+                                    ? 'font-semibold text-[#0D1C11]'
+                                    : 'font-medium text-[#56685C] hover:text-[#0D1C11]'
+                                }`}
+                              >
+                                <span>{cat.label}</span>
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#B08334] transition-all duration-300 ${
+                                    active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+                                  }`}
+                                />
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                    </div>
+                    {canScrollLeft && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[#F3ECDC] to-transparent"
+                      />
+                    )}
+                    {canScrollRight && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#F3ECDC] to-transparent"
+                      />
                     )}
                   </div>
+
+                  {(canScrollLeft || canScrollRight) && (
+                    <button
+                      type="button"
+                      onClick={() => scrollCatRailBy(170)}
+                      disabled={!canScrollRight}
+                      aria-label="Scroll categories right"
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#0D1C11] transition ${
+                        canScrollRight
+                          ? 'opacity-80 hover:bg-[#0D1C11]/10 hover:opacity-100'
+                          : 'pointer-events-none opacity-20'
+                      }`}
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Mobile & Tablet Slim Search Bar (Hidden on Desktop where Search sits Inline in Tier 1) */}
+              <div className="border-t border-[#0D1C11]/8 bg-[#F5EFE2]/90 px-3.5 py-2 sm:px-8 lg:hidden">
+                <div className="relative mx-auto max-w-lg">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C6834]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={portalSearch}
+                    onChange={(e) => setPortalSearch(e.target.value)}
+                    placeholder={`Search all ${MENU_ITEMS.length} dishes (Cansi, Molo, BBQ, Cheesecake...)`}
+                    aria-label="Search PIYO online menu"
+                    className="h-8 w-full rounded-full border border-[#0D1C11]/14 bg-[#FAF6EC]/90 pl-8.5 pr-8 text-xs text-[#0D1C11] placeholder-[#6A7B6F] focus:border-[#9D752E] focus:bg-[#FAF6EC] focus:outline-none"
+                  />
+                  {portalSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setPortalSearch('')}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#5E7063] hover:bg-[#0D1C11]/10 hover:text-[#0D1C11]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1032,7 +975,7 @@ export function RestaurantMenuBoard({
             {/* Pinned Woven Banig Strip */}
             <div
               aria-hidden="true"
-              className="h-[7px] w-full shrink-0 border-y border-[#0D1C11]/25 bg-[#E6D9BE] sm:h-[11px]"
+              className="h-[7px] w-full shrink-0 border-y border-[#0D1C11]/20 bg-[#E6D9BE] sm:h-[9px]"
               style={{
                 backgroundImage: BANIG_STRIP_BG,
                 backgroundRepeat: 'repeat-x',
@@ -1124,21 +1067,16 @@ export function RestaurantMenuBoard({
               </div>
             </div>
 
-            {/* Pinned Bottom Warm Beige Heritage Banner Strip */}
+            {/* Delicate Bottom Woven Banig Finish */}
             <div
               aria-hidden="true"
-              className="relative z-10 w-full shrink-0 border-t border-[#0D1C11]/20 bg-[#ECE2CC]"
-            >
-              <div
-                className="h-[11px] w-full border-b border-[#0D1C11]/20 bg-[#E6D9BE]"
-                style={{
-                  backgroundImage: BANIG_STRIP_BG,
-                  backgroundRepeat: 'repeat-x',
-                  backgroundPosition: 'center',
-                }}
-              />
-              <div className="h-6 w-full bg-[#ECE2CC]" />
-            </div>
+              className="relative z-10 h-[7px] w-full shrink-0 border-t border-[#0D1C11]/20 bg-[#E6D9BE] sm:h-[8px]"
+              style={{
+                backgroundImage: BANIG_STRIP_BG,
+                backgroundRepeat: 'repeat-x',
+                backgroundPosition: 'center',
+              }}
+            />
           </div>,
           document.body
         )}

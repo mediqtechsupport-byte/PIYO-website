@@ -93,9 +93,9 @@ const TIERS = [
   { ring: "border-chart-5", dot: "bg-chart-5" },
 ] as const;
 
-// PIYO Dark Forest Green & Warm Beige Conveyor Belt Material Tokens
+// PIYO Dark Pinewood & Burnished Champagne-Gold Conveyor Material Tokens
 const THEME =
-  "[--belt:#152517] [--belt-side:#060F08] [--rail:#DFD0B2] [--island:#F5EFE2] [--island-low:#E4D7BC] [--island-wall:#9E8C6B]";
+  "[--belt:#0F1F15] [--belt-side:#050B07] [--rail:#C9A65C] [--island:#13261A] [--island-low:#08130B] [--island-wall:#040A06]";
 
 type Geo = {
   width: number; height: number; d: number; r: number; s: number; l: number; pitch: number; n: number;
@@ -771,36 +771,59 @@ export function SushiConveyorMenu({
     }
   }, [openIndex, items, close]);
 
-  const paths = React.useMemo(() => (geo ? { outer: edgePath(geo, geo.band / 2), inner: edgePath(geo, -geo.band / 2), island: edgePath(geo, -geo.band / 2 - geo.d * 0.035) } : null), [geo]);
+  const paths = React.useMemo(() => {
+    if (!geo) return null;
+    const innerR = geo.r - geo.band / 2 - geo.d * 0.035;
+    const inlayOffset = -geo.band / 2 - geo.d * 0.095;
+    const yBack = project(geo, 0, -Math.max(2, innerR)).y;
+    const yFront = project(geo, 0, Math.max(2, innerR)).y;
+    const xRight = project(geo, geo.s / 2 + Math.max(2, innerR), 0).x;
+    const islandCy = (yBack + yFront) / 2 - geo.side * 0.6;
+    const islandH = Math.max(0, yFront - yBack);
+    const islandW = Math.max(0, (xRight - geo.cx) * 2);
+    return {
+      outer: edgePath(geo, geo.band / 2),
+      inner: edgePath(geo, -geo.band / 2),
+      island: edgePath(geo, -geo.band / 2 - geo.d * 0.035),
+      islandInlay: geo.r + inlayOffset > 6 ? edgePath(geo, inlayOffset) : null,
+      islandCy,
+      islandH,
+      islandW,
+    };
+  }, [geo]);
   const current = items[active ?? center] ?? null;
+  const currentNum = active ?? center;
   const roving = active ?? center;
   const tiers = legendEntries(items, legend);
   const g = geo;
-  const control = "inline-flex size-9 items-center justify-center rounded-full border border-[#DFD0B2]/45 bg-[#F5EFE2] text-[#0D1C11] shadow-md outline-none transition-colors hover:bg-[#E7DBC3] focus-visible:ring-2 focus-visible:ring-[#DFB96F] motion-reduce:transition-none";
+  const control = "inline-flex size-9 items-center justify-center rounded-full border border-[#DFB96F]/28 bg-[#0A160E]/55 text-[#EAE0C8] backdrop-blur-md outline-none transition-colors duration-200 hover:border-[#DFB96F]/75 hover:bg-[#DFB96F]/14 hover:text-[#FFF8EA] focus-visible:ring-2 focus-visible:ring-[#DFB96F] motion-reduce:transition-none";
 
   const header = (eyebrow || heading || tiers.length > 0) && (
-    <div className={wide ? "flex w-full flex-col items-start gap-3.5 text-left" : "flex flex-col items-center gap-1 px-2 text-center sm:gap-2"}>
+    <div className={wide ? "flex w-full flex-col items-start gap-3 text-left" : "flex flex-col items-center gap-1 px-2 text-center sm:gap-2"}>
       {eyebrow && (
-        <p className={`inline-flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#DFB96F] sm:text-xs sm:tracking-[0.24em] ${wide ? "" : "justify-center"}`}>
-          {wide && <span className="h-px w-7 bg-[#DFB96F]/55" aria-hidden="true" />}
+        <p className={`inline-flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.26em] text-[#DFB96F]/90 sm:text-[11px] ${wide ? "" : "justify-center"}`}>
+          <span className="h-px w-6 bg-gradient-to-r from-transparent to-[#DFB96F]/65 sm:w-8" aria-hidden="true" />
           <span>{eyebrow}</span>
+          {!wide && <span className="h-px w-6 bg-gradient-to-l from-transparent to-[#DFB96F]/65 sm:w-8" aria-hidden="true" />}
         </p>
       )}
       {heading && (
         <h3
-          className={`font-serif font-medium tracking-[-0.02em] text-[#FAF6EC] ${
-            wide ? "w-full text-[2.5rem] leading-[1.08] lg:text-[2.85rem] xl:text-[3.25rem]" : "max-w-[18ch] text-balance text-[1.4rem] leading-[1.12] sm:text-2xl md:text-[1.9rem]"
+          className={`font-serif font-normal tracking-[-0.02em] ${
+            wide ? "w-full text-[2.45rem] leading-[1.06] lg:text-[2.85rem] xl:text-[3.3rem]" : "max-w-[18ch] text-balance text-[1.45rem] leading-[1.1] sm:text-2xl md:text-[1.95rem]"
           }`}
         >
           {heading.includes(",") ? (
             <>
-              <span className="block">{heading.slice(0, heading.indexOf(",") + 1)}</span>
-              <span className="block italic font-normal text-[#DFB96F]">
+              <span className="block bg-gradient-to-b from-[#FFFDF7] via-[#FAF6EC] to-[#DFD3B8] bg-clip-text text-transparent">
+                {heading.slice(0, heading.indexOf(",") + 1)}
+              </span>
+              <span className="block bg-gradient-to-r from-[#F3D797] via-[#DFB96F] to-[#C89B4B] bg-clip-text pb-1.5 pr-1 italic font-normal text-transparent">
                 {heading.slice(heading.indexOf(",") + 1).trim()}
               </span>
             </>
           ) : (
-            heading
+            <span className="text-[#FAF6EC]">{heading}</span>
           )}
         </h3>
       )}
@@ -830,22 +853,25 @@ export function SushiConveyorMenu({
       data-caption
       className={
         wide
-          ? "min-h-[5.25rem] w-full max-w-[440px] border-l-2 border-[#DFB96F]/55 pl-4"
+          ? "min-h-[5.5rem] w-full max-w-[440px] border-l border-[#DFB96F]/45 pl-4"
           : `mx-auto mt-1.5 max-w-md px-2 text-center ${narrow ? "min-h-[3rem]" : "min-h-[2.75rem]"}`
       }
     >
-      <p className={current ? "font-serif text-[18px] font-medium leading-snug text-[#FAF6EC] sm:text-[21px]" : "text-[14px] leading-relaxed text-[#CBD9CF] sm:text-[15px]"}>
+      <p className={current ? "flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-serif text-[18px] font-normal leading-snug text-[#FAF6EC] sm:text-[21px]" + (wide ? "" : " justify-center") : "text-[14px] leading-relaxed text-[#CBD9CF] sm:text-[15px]"}>
         {current ? (
           <>
-            {current.name}{' '}
-            <span className="font-sans text-sm font-bold tabular-nums text-[#DFB96F] sm:text-base">· {current.price}</span>
+            <span className="font-serif text-[11px] italic tracking-[0.12em] tabular-nums text-[#DFB96F]/75">
+              {pad(currentNum + 1)} / {pad(count)}
+            </span>
+            <span>{current.name}</span>
+            <span className="font-sans text-sm font-semibold tabular-nums text-[#DFB96F] sm:text-[15px]">· {current.price}</span>
           </>
         ) : (
           caption
         )}
       </p>
       {current?.description && (
-        <p className="mt-1 line-clamp-2 text-xs leading-snug text-[#BFCFC4] sm:mt-1.5 sm:line-clamp-none sm:text-sm sm:leading-relaxed">
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#C2D0C6]/88 sm:mt-1.5 sm:line-clamp-none sm:text-[13.5px]">
           {current.description}
         </p>
       )}
@@ -853,17 +879,17 @@ export function SushiConveyorMenu({
   );
 
   const controls = count > 1 && (
-    <div className="relative z-10 mt-2 flex items-center justify-center gap-2">
+    <div className="relative z-10 flex items-center justify-center gap-1.5">
       <button type="button" data-control="previous" aria-label={labels.previous} onClick={() => go((live.current.active ?? sim.current.center) - 1, false)} className={control}>
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
       </button>
       <button type="button" data-control="pause" aria-label={labels.pause ?? DEFAULT_LABELS.pause} aria-pressed={paused} onClick={togglePause} className={control}>
         {paused
           ? <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor"><path d="M5 3.4v9.2a.6.6 0 0 0 .9.5l7.4-4.6a.6.6 0 0 0 0-1L5.9 2.9a.6.6 0 0 0-.9.5Z" /></svg>
-          : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor"><rect x="4" y="3" width="2.6" height="10" rx="0.8" /><rect x="9.4" y="3" width="2.6" height="10" rx="0.8" /></svg>}
+          : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor"><rect x="4.5" y="3.5" width="2.2" height="9" rx="0.7" /><rect x="9.3" y="3.5" width="2.2" height="9" rx="0.7" /></svg>}
       </button>
       <button type="button" data-control="next" aria-label={labels.next} onClick={() => go((live.current.active ?? sim.current.center) + 1, false)} className={control}>
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
       </button>
     </div>
   );
@@ -920,18 +946,69 @@ export function SushiConveyorMenu({
             </svg>
             {/* Lightweight Animated Slats Layer (no SVG blur filter -> locked 60/120fps) */}
             <svg className="absolute left-0 top-0 overflow-visible" width={g.width} height={g.height} viewBox={`0 0 ${g.width} ${g.height}`} focusable="false">
-              <path ref={seamRef} fill="none" stroke="black" strokeOpacity={0.48} strokeWidth={Math.max(1, g.d * 0.013)} strokeLinecap="round" />
-              <path ref={glintRef} fill="none" stroke="#F5EFE2" strokeOpacity={0.18} strokeWidth={Math.max(0.8, g.d * 0.009)} strokeLinecap="round" />
+              <path ref={seamRef} fill="none" stroke="black" strokeOpacity={0.55} strokeWidth={Math.max(1, g.d * 0.012)} strokeLinecap="round" />
+              <path ref={glintRef} fill="none" stroke="#DFB96F" strokeOpacity={0.13} strokeWidth={Math.max(0.8, g.d * 0.008)} strokeLinecap="round" />
             </svg>
-            {/* Static Top Rails + Center Island */}
+            {/* Static Top Brass Rails + Sculpted Dark Pinewood Center Island with Engraved PIYO Monogram */}
             <svg className="absolute left-0 top-0 overflow-visible" width={g.width} height={g.height} viewBox={`0 0 ${g.width} ${g.height}`} focusable="false">
-              <path d={paths.outer} fill="none" style={{ stroke: "var(--rail)" }} strokeWidth={Math.max(2, g.d * 0.026)} />
-              <path d={paths.outer} fill="none" stroke="white" strokeOpacity={0.55} strokeWidth={Math.max(0.8, g.d * 0.008)} transform="translate(0 -0.8)" />
-              <path d={paths.inner} fill="none" style={{ stroke: "var(--rail)" }} strokeWidth={Math.max(1.6, g.d * 0.02)} />
-              <path d={paths.inner} fill="none" stroke="white" strokeOpacity={0.42} strokeWidth={Math.max(0.8, g.d * 0.008)} transform="translate(0 -0.7)" />
+              <path d={paths.outer} fill="none" style={{ stroke: "var(--rail)" }} strokeOpacity={0.78} strokeWidth={Math.max(1.5, g.d * 0.018)} />
+              <path d={paths.outer} fill="none" stroke="#FFF7E6" strokeOpacity={0.22} strokeWidth={Math.max(0.7, g.d * 0.006)} transform="translate(0 -0.7)" />
+              <path d={paths.inner} fill="none" style={{ stroke: "var(--rail)" }} strokeOpacity={0.68} strokeWidth={Math.max(1.2, g.d * 0.014)} />
+              <path d={paths.inner} fill="none" stroke="#FFF7E6" strokeOpacity={0.18} strokeWidth={Math.max(0.6, g.d * 0.005)} transform="translate(0 -0.6)" />
               <path d={paths.island} style={{ fill: "var(--island-wall)" }} />
               <path d={paths.island} transform={`translate(0 ${(-g.side * 0.6).toFixed(1)})`} style={{ fill: `url(#${uid}-island)` }} />
-              <path d={paths.island} transform={`translate(0 ${(-g.side * 0.6 - 0.6).toFixed(1)})`} fill="none" stroke="white" strokeOpacity={0.6} strokeWidth={Math.max(0.8, g.d * 0.008)} />
+              <path d={paths.island} transform={`translate(0 ${(-g.side * 0.6).toFixed(1)})`} fill="none" stroke="#DFB96F" strokeOpacity={0.34} strokeWidth={Math.max(0.9, g.d * 0.008)} />
+              {paths.islandInlay && (
+                <path d={paths.islandInlay} transform={`translate(0 ${(-g.side * 0.6).toFixed(1)})`} fill="none" stroke="#DFB96F" strokeOpacity={0.16} strokeWidth={0.85} />
+              )}
+              {paths.islandH >= 28 && paths.islandW >= 105 && (
+                <g transform={`translate(${g.cx.toFixed(1)} ${paths.islandCy.toFixed(1)})`}>
+                  <line
+                    x1={-Math.min(paths.islandW * 0.34, 96)}
+                    y1={0}
+                    x2={-Math.min(paths.islandW * 0.19, 48)}
+                    y2={0}
+                    stroke="#DFB96F"
+                    strokeOpacity={0.28}
+                    strokeWidth={0.85}
+                  />
+                  <line
+                    x1={Math.min(paths.islandW * 0.19, 48)}
+                    y1={0}
+                    x2={Math.min(paths.islandW * 0.34, 96)}
+                    y2={0}
+                    stroke="#DFB96F"
+                    strokeOpacity={0.28}
+                    strokeWidth={0.85}
+                  />
+                  <text
+                    x="0"
+                    y={paths.islandH >= 48 ? -3 : 4}
+                    textAnchor="middle"
+                    fill="#DFB96F"
+                    fillOpacity={0.62}
+                    fontFamily="Fraunces, Georgia, serif"
+                    fontSize={clamp(paths.islandH * 0.28, 10, 20)}
+                    letterSpacing="0.26em"
+                  >
+                    PIYO
+                  </text>
+                  {paths.islandH >= 48 && (
+                    <text
+                      x="0"
+                      y={clamp(paths.islandH * 0.22, 10, 15)}
+                      textAnchor="middle"
+                      fill="#EAE0C8"
+                      fillOpacity={0.36}
+                      fontFamily="DM Sans, system-ui, sans-serif"
+                      fontSize={clamp(paths.islandH * 0.115, 7, 9)}
+                      letterSpacing="0.28em"
+                    >
+                      HAPAG · EST. 2025
+                    </text>
+                  )}
+                </g>
+              )}
             </svg>
           </>
         )}
@@ -968,8 +1045,8 @@ export function SushiConveyorMenu({
               />
             </span>
             <span ref={(node) => { lifts.current[i] = node; }} data-lift className="absolute inset-0">
-              {/* Warm Beige Ceramic Plate Rim */}
-              <span aria-hidden="true" data-placeholder className="absolute inset-[1%] rounded-[50%] border border-[#0D1C11]/25 bg-[#F5EFE2] shadow-md">
+              {/* Warm Bone-China Ceramic Plate Rim */}
+              <span aria-hidden="true" data-placeholder className="absolute inset-[1%] rounded-[50%] border border-[#DFB96F]/35 bg-[#EFE6D4] shadow-md">
                 <span className="absolute inset-[28%] rounded-[50%] bg-[#0D1C11]/10" />
               </span>
               {!broken && (
@@ -989,12 +1066,12 @@ export function SushiConveyorMenu({
                   style={{ opacity: 0 }}
                 />
               )}
-              <span aria-hidden="true" data-ring className={`pointer-events-none absolute -inset-[2%] rounded-[50%] border-[2.5px] ${tier.ring}`} />
+              <span aria-hidden="true" data-ring className={`pointer-events-none absolute -inset-[1.5%] rounded-[50%] border transition-colors duration-200 ${isActive ? "border-[#DFB96F]/90 shadow-[0_0_18px_-2px_rgba(223,185,111,0.45)]" : "border-[#DFB96F]/35"}`} />
               <span ref={(node) => { anchors.current[i] = node; }} aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 size-0">
-                <span data-chip className={`absolute bottom-[8px] left-0 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0D1C11]/20 bg-[#F5EFE2] py-1.5 pl-2.5 pr-3 text-[11px] font-bold leading-none text-[#0D1C11] shadow-[0_10px_22px_-6px_rgba(0,0,0,0.65)] transition-[opacity,transform,translate] duration-300 motion-reduce:transition-none ${isActive && lifted !== i ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}>
-                  <span className={`size-2 rounded-full ${item.soldOut ? "bg-rose-600" : tier.dot}`} />
+                <span data-chip className={`absolute bottom-[8px] left-0 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/35 bg-[#0A160E]/92 py-1.5 pl-2.5 pr-3 text-[11px] font-semibold leading-none text-[#FAF6EC] shadow-[0_12px_26px_-6px_rgba(0,0,0,0.78)] backdrop-blur-md transition-[opacity,transform,translate] duration-300 motion-reduce:transition-none ${isActive && lifted !== i ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}>
+                  <span className={`size-1.5 rounded-full ${item.soldOut ? "bg-rose-500" : "bg-[#DFB96F]"}`} />
                   {item.name}
-                  <span className={`tabular-nums ${item.soldOut ? "text-rose-700" : "text-[#755C3B]"}`}>
+                  <span className={`tabular-nums ${item.soldOut ? "text-rose-400" : "text-[#DFB96F]"}`}>
                     {item.soldOut ? "SOLD OUT" : item.price}
                   </span>
                 </span>
@@ -1018,24 +1095,29 @@ export function SushiConveyorMenu({
       data-center={center}
       className={`relative isolate w-full overflow-x-clip text-[#F5EFE2] ${THEME} ${className ?? ""}`}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={{ background: "radial-gradient(64% 52% at 64% 54%, rgba(245,239,226,0.08), transparent 72%)" }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={{ background: "radial-gradient(58% 52% at 66% 52%, rgba(223,185,111,0.08), transparent 72%)" }} />
       {wide ? (
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,30rem)_minmax(0,1fr)] items-center gap-10 px-5 py-8 sm:px-8 lg:gap-12 lg:py-10">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,30rem)_minmax(0,1fr)] items-center gap-10 px-5 py-6 sm:px-8 lg:gap-12 lg:py-8">
           <div className="relative z-10 flex flex-col items-start gap-5">
             {header}
             {captionNode}
-            {action}
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              {action}
+              {controls}
+            </div>
           </div>
-          <div className="min-w-0 w-full lg:-mt-7 lg:translate-x-4 xl:translate-x-10 2xl:translate-x-22">
+          <div className="min-w-0 w-full lg:-mt-4 xl:translate-x-4 2xl:translate-x-8">
             {stage}
           </div>
         </div>
       ) : (
-        <div className="flex w-full flex-col items-center px-3 pb-4 pt-3.5 sm:px-4 sm:pb-8 sm:pt-6">
+        <div className="flex w-full flex-col items-center px-3 pb-4 pt-2.5 sm:px-4 sm:pb-7 sm:pt-5">
           {header}
-          <div className="-mt-4 w-full min-w-0 sm:mt-1">{stage}</div>
+          <div className="-mt-3 w-full min-w-0 sm:mt-1">{stage}</div>
           {captionNode}
-          {action && <div className="mt-3 flex justify-center sm:mt-4">{action}</div>}
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:mt-4">
+            {action}
+          </div>
         </div>
       )}
       {openIndex !== null && items[openIndex] && (
