@@ -386,7 +386,7 @@ Deno.serve(async (request: Request) => {
 
     const baseUrl = (
       Deno.env.get("PUBLIC_SITE_URL")?.trim() ||
-      "https://mediqtechsupport-byte.github.io/PIYO-website/"
+      "https://piyo-grill.pages.dev/"
     ).replace(/\?.*$/, "");
     const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
 

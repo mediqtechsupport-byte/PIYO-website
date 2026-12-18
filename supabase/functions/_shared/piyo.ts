@@ -55,6 +55,7 @@ export const AUTO_SMS_ORDER_STATUSES = new Set<OrderStatus>([
 ]);
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  "https://piyo-grill.pages.dev",
   "https://mediqtechsupport-byte.github.io",
   "https://www.piyogrill.com",
   "https://piyogrill.com",
@@ -63,6 +64,13 @@ const DEFAULT_ALLOWED_ORIGINS = [
   "http://127.0.0.1:5174",
 ];
 
+function isAllowedOrigin(origin: string, allowedList: string[]): boolean {
+  if (!origin) return false;
+  if (allowedList.includes(origin)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.piyo-grill\.pages\.dev$/i.test(origin)) return true;
+  return false;
+}
+
 export function getCorsHeaders(request: Request): HeadersInit {
   const origin = request.headers.get("Origin") || "";
   const configured = (Deno.env.get("ALLOWED_ORIGINS") || "")
@@ -70,8 +78,9 @@ export function getCorsHeaders(request: Request): HeadersInit {
     .map((s) => s.trim())
     .filter(Boolean);
   const allowedList = configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS;
-  const allowOrigin =
-    origin && allowedList.includes(origin) ? origin : allowedList[0];
+  const allowOrigin = isAllowedOrigin(origin, allowedList)
+    ? origin
+    : allowedList[0];
 
   return {
     "Access-Control-Allow-Origin": allowOrigin,
@@ -685,7 +694,7 @@ export function buildCustomerOrderSms(
   const firstName = (order.customer || "Guest").trim().split(/\s+/)[0];
   const siteUrl = (
     Deno.env.get("PUBLIC_SITE_URL")?.trim() ||
-    "https://mediqtechsupport-byte.github.io/PIYO-website"
+    "https://piyo-grill.pages.dev"
   ).replace(/\/+$/, "");
   const trackUrl = siteUrl ? `${siteUrl}/?order=${encodeURIComponent(order.id)}` : "";
   const isDineIn = order.orderType === "Dine-In";

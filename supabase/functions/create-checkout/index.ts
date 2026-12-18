@@ -449,8 +449,9 @@ Deno.serve(async (request: Request) => {
 
   const fallbackOrigin =
     Deno.env.get("PUBLIC_SITE_URL")?.trim() ||
-    "https://mediqtechsupport-byte.github.io/PIYO-website/";
+    "https://piyo-grill.pages.dev/";
   const allowedRedirectPrefixes = [
+    "https://piyo-grill.pages.dev/",
     "https://mediqtechsupport-byte.github.io/",
     "https://www.piyogrill.com/",
     "https://piyogrill.com/",

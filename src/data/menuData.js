@@ -12,7 +12,7 @@ export const RESTAURANT_INFO = {
   landline: '(046) 889 5133',
   landlineTel: '+63468895133',
   email: 'piyoresto.tagaytay@gmail.com',
-  website: 'https://mediqtechsupport-byte.github.io/PIYO-website/',
+  website: 'https://piyo-grill.pages.dev/',
   facebook: 'https://www.facebook.com/p/Piyo-Grill-Restaurant-61571825014712/',
   instagram: 'https://www.instagram.com/piyogrillandrestaurant',
   tiktok: 'https://www.tiktok.com/@piyogrillandrestaurant',
