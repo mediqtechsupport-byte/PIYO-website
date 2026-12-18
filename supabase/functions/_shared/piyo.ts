@@ -67,7 +67,11 @@ const DEFAULT_ALLOWED_ORIGINS = [
 function isAllowedOrigin(origin: string, allowedList: string[]): boolean {
   if (!origin) return false;
   if (allowedList.includes(origin)) return true;
-  if (/^https:\/\/[a-z0-9-]+\.piyo-grill\.pages\.dev$/i.test(origin)) return true;
+  if (/^https:\/\/([a-z0-9-]+\.)?piyo-grill\.pages\.dev$/i.test(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  if (/^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(origin)) {
+    return true;
+  }
   return false;
 }
 
@@ -77,7 +81,7 @@ export function getCorsHeaders(request: Request): HeadersInit {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const allowedList = configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS;
+  const allowedList = Array.from(new Set([...DEFAULT_ALLOWED_ORIGINS, ...configured]));
   const allowOrigin = isAllowedOrigin(origin, allowedList)
     ? origin
     : allowedList[0];
