@@ -74,7 +74,7 @@ function getCustomizeCutoutSrc(imagePath) {
   if (!imagePath) return '';
   const match = imagePath.match(/^\.\/images\/([^/]+)\.(?:jpg|jpeg|png|webp)$/i);
   if (!match) return imagePath;
-  return `./images/cutouts/${match[1]}.webp?v=4`;
+  return `./images/cutouts/${match[1]}.webp?v=5`;
 }
 
 function getShortAddonLabel(label) {
