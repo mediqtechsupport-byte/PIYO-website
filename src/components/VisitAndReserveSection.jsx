@@ -506,7 +506,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
   return (
     <section
       id="visit"
-      className="relative overflow-x-clip border-t border-[#DFB96F]/15 bg-[#08130B]/58 py-0 text-[#FAF6EC] lg:flex lg:min-h-[var(--page-stage-h,var(--stage-h))] lg:items-center lg:py-8 xl:py-14"
+      className="piyo-visit-section relative overflow-x-clip border-t border-[#DFB96F]/15 bg-[#08130B]/58 py-0 text-[#FAF6EC] lg:flex lg:min-h-[var(--page-stage-h,var(--stage-h))] lg:items-center lg:py-8 xl:py-14"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
@@ -529,7 +529,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
             id="visit-info"
             className="order-2 flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center py-5 sm:py-8 lg:order-1 lg:col-span-5 lg:min-h-0 lg:py-0"
           >
-            <div className="flex flex-col gap-4 sm:gap-5">
+            <div className="piyo-visit-stack flex flex-col gap-4 sm:gap-5">
               {/* Top Heading Block */}
               <div
                 data-revealed={infoRevealed ? 'true' : 'false'}
@@ -541,12 +541,12 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                   Premier Location · Km. 64
                 </span>
 
-                <h2 className="mt-2.5 font-serif text-[2rem] font-semibold uppercase leading-[1.0] tracking-tight text-[#FAF6EC] sm:mt-3.5 sm:text-[2.65rem]">
+                <h2 className="piyo-visit-title mt-2.5 font-serif text-[2rem] font-semibold uppercase leading-[1.0] tracking-tight text-[#FAF6EC] sm:mt-3.5 sm:text-[2.65rem]">
                   PIYO
                   <span className="block text-[#DFB96F]">Tagaytay</span>
                 </h2>
 
-                <p className="mt-2 max-w-[40ch] text-xs leading-relaxed text-[#B7C9BE] sm:mt-3 sm:text-[13.5px]">
+                <p className="piyo-visit-subtitle mt-2 max-w-[40ch] text-xs leading-relaxed text-[#B7C9BE] sm:mt-3 sm:text-[13.5px]">
                   Elevated dining along the Tagaytay–Nasugbu Highway. Experience
                   misty mornings and cozy evening Cansi in a space designed for
                   warm hospitality.
@@ -557,7 +557,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
               <div
                 data-revealed={infoRevealed ? 'true' : 'false'}
                 style={{ transitionDelay: '90ms' }}
-                className="piyo-reveal-scale relative overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4.5 shadow-[0_22px_50px_-20px_rgba(0,0,0,0.68)] sm:p-5.5"
+                className="piyo-visit-concierge piyo-reveal-scale relative overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4.5 shadow-[0_22px_50px_-20px_rgba(0,0,0,0.68)] sm:p-5.5"
               >
                 <div
                   aria-hidden="true"
@@ -615,7 +615,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                       return (
                         <div
                           key={slot.days}
-                          className="flex items-center justify-between gap-2 py-2 text-xs sm:text-[13px]"
+                          className="piyo-visit-hour-row flex items-center justify-between gap-2 py-2 text-xs sm:text-[13px]"
                         >
                           <span
                             className={`inline-flex items-center gap-2 ${
@@ -642,7 +642,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
 
                 <div
                   aria-hidden="true"
-                  className="my-3.5 h-px w-full bg-gradient-to-r from-[#DFB96F]/30 via-[#FAF6EC]/12 to-transparent"
+                  className="piyo-visit-divider my-3.5 h-px w-full bg-gradient-to-r from-[#DFB96F]/30 via-[#FAF6EC]/12 to-transparent"
                 />
 
                 {/* Find Our Space & Navigation Actions Block */}
@@ -661,13 +661,13 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                     {RESTAURANT_INFO.address}
                   </p>
 
-                  <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+                  <div className="piyo-visit-dir-row mt-3.5 grid grid-cols-2 gap-2.5">
                     <a
                       href={RESTAURANT_INFO.googleMapsUrl}
                       target="_blank"
                       rel="noreferrer"
                       onClick={() => trackEvent('click_directions', { provider: 'google_maps' })}
-                      className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-[#08130B] shadow-[0_10px_24px_-8px_rgba(223,185,111,0.45)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[42px] sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[11px] sm:tracking-[0.14em]"
+                      className="piyo-visit-dir-btn inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-[#08130B] shadow-[0_10px_24px_-8px_rgba(223,185,111,0.45)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[42px] sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[11px] sm:tracking-[0.14em]"
                     >
                       <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Google Maps</span>
@@ -677,7 +677,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                       target="_blank"
                       rel="noreferrer"
                       onClick={() => trackEvent('click_directions', { provider: 'waze' })}
-                      className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#FAF6EC]/16 bg-[#061009] px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-[#F5EFE2] transition hover:border-[#DFB96F]/55 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:h-[42px] sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[11px] sm:tracking-[0.14em]"
+                      className="piyo-visit-dir-btn inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#FAF6EC]/16 bg-[#061009] px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-[#F5EFE2] transition hover:border-[#DFB96F]/55 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:h-[42px] sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[11px] sm:tracking-[0.14em]"
                     >
                       <Compass className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" aria-hidden="true" />
                       <span>Waze</span>
@@ -695,7 +695,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                 <a
                   href={`tel:${RESTAURANT_INFO.mobileTel}`}
                   onClick={() => trackEvent('click_call', { line: 'mobile' })}
-                  className="group relative flex items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-[#DFB96F]/20 bg-gradient-to-b from-[#112013]/95 to-[#0A170E]/95 px-3.5 py-3 transition hover:border-[#DFB96F]/50 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:gap-2 sm:px-4 sm:py-3.5"
+                  className="piyo-visit-phone group relative flex items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-[#DFB96F]/20 bg-gradient-to-b from-[#112013]/95 to-[#0A170E]/95 px-3.5 py-3 transition hover:border-[#DFB96F]/50 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:gap-2 sm:px-4 sm:py-3.5"
                 >
                   <div
                     aria-hidden="true"
@@ -717,7 +717,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                 <a
                   href={`tel:${RESTAURANT_INFO.landlineTel}`}
                   onClick={() => trackEvent('click_call', { line: 'landline' })}
-                  className="group relative flex items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-[#DFB96F]/20 bg-gradient-to-b from-[#112013]/95 to-[#0A170E]/95 px-3.5 py-3 transition hover:border-[#DFB96F]/50 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:gap-2 sm:px-4 sm:py-3.5"
+                  className="piyo-visit-phone group relative flex items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-[#DFB96F]/20 bg-gradient-to-b from-[#112013]/95 to-[#0A170E]/95 px-3.5 py-3 transition hover:border-[#DFB96F]/50 hover:bg-[#112013] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:gap-2 sm:px-4 sm:py-3.5"
                 >
                   <div
                     aria-hidden="true"
@@ -748,7 +748,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
             <div
               data-revealed={bookRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '70ms' }}
-              className="piyo-reveal-scale relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4 shadow-[0_28px_72px_-24px_rgba(0,0,0,0.72)] sm:p-6.5 lg:h-full lg:p-7"
+              className="piyo-book-card piyo-reveal-scale relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#DFB96F]/24 bg-gradient-to-b from-[#112013]/95 via-[#0B190F]/95 to-[#0A170E]/95 p-4 shadow-[0_28px_72px_-24px_rgba(0,0,0,0.72)] sm:p-6.5 lg:h-full lg:p-7"
             >
               <div
                 aria-hidden="true"
@@ -798,7 +798,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                 {/* Top Header Row — Check Status pinned neatly top-right (never wraps below subtitle) */}
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <h3 className="font-serif text-[1.6rem] font-semibold leading-tight tracking-tight text-[#FAF6EC] sm:text-[2rem]">
+                    <h3 className="piyo-book-title font-serif text-[1.6rem] font-semibold leading-tight tracking-tight text-[#FAF6EC] sm:text-[2rem]">
                       Book a Table
                     </h3>
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#DFB96F]/35 bg-[#DFB96F]/12 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#DFB96F]">
@@ -822,7 +822,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                   )}
                 </div>
 
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#A3B8AC] sm:text-[13px]">
+                <p className="piyo-book-sub mt-1.5 text-[11.5px] leading-relaxed text-[#A3B8AC] sm:text-[13px]">
                   Reserve your Tagaytay table in 3 quick steps —{' '}
                   <strong className="text-[#FAF6EC]">50% pre-order deposit</strong> is fully deducted
                   from your final dine-in bill.
@@ -830,7 +830,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
 
                 {/* Clean Single-Row 3-Step Guided Progress Bar */}
                 {!lookupOpen && !activeReservation && !reservationsPaused && (
-                  <div className="mt-2.5 flex items-center gap-1 sm:mt-3 sm:gap-2">
+                  <div className="piyo-book-steps mt-2.5 flex items-center gap-1 sm:mt-3 sm:gap-2">
                     {[
                       { step: 1, shortLabel: '1. Details', label: '1. Details' },
                       { step: 2, shortLabel: '2. Pre-Order', label: '2. Pre-Order' },
@@ -876,7 +876,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                 )}
 
                 <div
-                  className="my-2.5 h-px w-full bg-[#FAF6EC]/10 sm:my-4"
+                  className="piyo-book-divider my-2.5 h-px w-full bg-[#FAF6EC]/10 sm:my-4"
                   aria-hidden="true"
                 />
 
@@ -1191,7 +1191,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
                   </div>
                 ) : bookingStep === 1 ? (
                   /* Step 1: Compact Guest & Table Details (fits cleanly in one single mobile screen AND alongside PIYO Tagaytay info on desktop) */
-                  <form onSubmit={handleProceedToPreorder} className="space-y-2.5 sm:space-y-3.5">
+                  <form onSubmit={handleProceedToPreorder} className="piyo-book-form flex flex-col gap-2.5 sm:gap-3.5">
                     {/* Guest Name & Mobile Number Row */}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3.5">
                       <div className="min-w-0">
@@ -1402,7 +1402,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
 
                     <button
                       type="submit"
-                      className="flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[46px] sm:rounded-xl"
+                      className="piyo-book-cta flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[46px] sm:rounded-xl"
                     >
                       <span>Next: Choose Pre-Order Menu</span>
                       <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1627,7 +1627,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
 
                     <button
                       type="submit"
-                      className="flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[46px] sm:rounded-xl"
+                      className="piyo-book-cta flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#E8C983] via-[#DFB96F] to-[#C89B49] px-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#08130B] shadow-[0_12px_28px_-8px_rgba(223,185,111,0.5)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] sm:h-[46px] sm:rounded-xl"
                     >
                       <span>
                         {downpaymentAmount > 0

@@ -1194,4 +1194,154 @@ html[data-staff-view="true"] {
   border: none !important;
 }
 
+/* Laptop height-responsive refinement for #visit so both columns fit cleanly below the fixed header on 1-screen without clipping */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .piyo-visit-section {
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+  }
+  .piyo-visit-stack {
+    gap: 0.75rem !important;
+  }
+  .piyo-visit-title {
+    margin-top: 0.5rem !important;
+    font-size: 2.1rem !important;
+  }
+  .piyo-visit-subtitle {
+    margin-top: 0.375rem !important;
+    font-size: 12.5px !important;
+    line-height: 1.48 !important;
+  }
+  .piyo-visit-concierge {
+    padding: 1rem 1.2rem !important;
+  }
+  .piyo-visit-hour-row {
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+  }
+  .piyo-visit-divider {
+    margin-top: 0.65rem !important;
+    margin-bottom: 0.65rem !important;
+  }
+  .piyo-visit-dir-row {
+    margin-top: 0.65rem !important;
+  }
+  .piyo-visit-dir-btn {
+    height: 38px !important;
+  }
+  .piyo-visit-phone {
+    padding-top: 0.6rem !important;
+    padding-bottom: 0.6rem !important;
+  }
+  .piyo-book-card {
+    padding: 1.2rem 1.45rem !important;
+  }
+  .piyo-book-title {
+    font-size: 1.7rem !important;
+  }
+  .piyo-book-sub {
+    margin-top: 0.25rem !important;
+    font-size: 12px !important;
+  }
+  .piyo-book-steps {
+    margin-top: 0.55rem !important;
+  }
+  .piyo-book-divider {
+    margin-top: 0.7rem !important;
+    margin-bottom: 0.7rem !important;
+  }
+  .piyo-book-form {
+    gap: 0.6rem !important;
+  }
+  .piyo-book-form input:not([type='hidden']),
+  .piyo-book-form select {
+    min-height: 37px !important;
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+    font-size: 13px !important;
+  }
+  .piyo-book-cta {
+    height: 41px !important;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 700px) {
+  .piyo-visit-section {
+    padding-top: 0.55rem !important;
+    padding-bottom: 0.55rem !important;
+  }
+  .piyo-visit-stack {
+    gap: 0.55rem !important;
+  }
+  .piyo-visit-title {
+    margin-top: 0.35rem !important;
+    font-size: 1.85rem !important;
+  }
+  .piyo-visit-subtitle {
+    margin-top: 0.25rem !important;
+    font-size: 11.5px !important;
+    line-height: 1.4 !important;
+  }
+  .piyo-visit-concierge {
+    padding: 0.8rem 1rem !important;
+  }
+  .piyo-visit-hour-row {
+    padding-top: 0.28rem !important;
+    padding-bottom: 0.28rem !important;
+    font-size: 12px !important;
+  }
+  .piyo-visit-divider {
+    margin-top: 0.5rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+  .piyo-visit-dir-row {
+    margin-top: 0.5rem !important;
+  }
+  .piyo-visit-dir-btn {
+    height: 34px !important;
+    font-size: 10.5px !important;
+  }
+  .piyo-visit-phone {
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+  }
+  .piyo-book-card {
+    padding: 0.95rem 1.25rem !important;
+  }
+  .piyo-book-title {
+    font-size: 1.5rem !important;
+  }
+  .piyo-book-sub {
+    margin-top: 0.2rem !important;
+    font-size: 11.5px !important;
+    line-height: 1.38 !important;
+  }
+  .piyo-book-steps {
+    margin-top: 0.45rem !important;
+  }
+  .piyo-book-divider {
+    margin-top: 0.55rem !important;
+    margin-bottom: 0.55rem !important;
+  }
+  .piyo-book-form label {
+    margin-bottom: 0.2rem !important;
+    font-size: 9.5px !important;
+  }
+  .piyo-book-form {
+    gap: 0.42rem !important;
+  }
+  .piyo-book-form input:not([type='hidden']),
+  .piyo-book-form select {
+    min-height: 34px !important;
+    padding-top: 0.28rem !important;
+    padding-bottom: 0.28rem !important;
+    font-size: 12px !important;
+  }
+  .piyo-book-cta {
+    height: 38px !important;
+    font-size: 10.5px !important;
+  }
+}
+
+
 
