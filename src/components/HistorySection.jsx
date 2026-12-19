@@ -39,9 +39,9 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
         className="pointer-events-none absolute inset-0 hidden lg:block"
       >
         <picture className="block h-full w-full">
-          <source srcSet="./images/piyo-story-bg-desktop.webp" type="image/webp" />
+          <source srcSet="./images/piyo-story-bg-desktop.webp?v=2" type="image/webp" />
           <img
-            src="./images/piyo-story-bg-desktop.jpg"
+            src="./images/piyo-story-bg-desktop.jpg?v=2"
             alt="PIYO Grill & Restaurant in Tagaytay City glowing warmly beneath misty Benguet pines at twilight"
             loading="lazy"
             decoding="async"
