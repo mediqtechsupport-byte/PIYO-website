@@ -1,0 +1,59 @@
+# PIYO Grill & Restaurant — Tagaytay City
+# Search Engine (SEO), Answer Engine (AEO) & Generative Engine (GEO) Crawl Policy
+
+User-agent: *
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+# Major Search Engines
+User-agent: Googlebot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+# AI Search & Generative Answer Engines (GEO / AEO)
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: Applebot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+# Discovery Manifests
+Sitemap: https://piyo-grill.pages.dev/sitemap.xml
+# LLM Context Guide: https://piyo-grill.pages.dev/llms.txt
+# Full Menu Knowledge Base: https://piyo-grill.pages.dev/llms-full.txt
