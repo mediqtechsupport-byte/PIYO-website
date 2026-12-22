@@ -50,6 +50,27 @@ export const PIYO_FAQ_ITEMS = [
     answer:
       'Alongside Bacolod Cansi, PIYO serves authentic Negros & Ilonggo classics including KBL (Kadyos, Baboy, Langka), Bacolod Chicken Inasal, Laswa, Batchoy, Pancit Molo, Charcoal Grilled Liempo, Crispy Pata, Sizzling Bulalo, artisan 10-inch pizzas, cheesecakes, tropical coolers, and freshly pulled coffee.',
   },
+  {
+    id: 'family-sunday-lunch',
+    category: 'groups',
+    question: 'Is PIYO a good family restaurant in Tagaytay for groups and Sunday lunch?',
+    answer:
+      'Yes. PIYO is a cozy, casual Filipino family restaurant in Tagaytay built for Sunday lunches, barkada food trips, and family gatherings — with spacious 6–8 seater tables, sharing pots of Bacolod Cansi, Bulalo, Crispy Pata, and Boneless Lechon, plus solo meals and walk-in seating daily.',
+  },
+  {
+    id: 'highway-stopover',
+    category: 'visit',
+    question: 'Is PIYO a convenient stopover restaurant on the way to Nasugbu or Batangas?',
+    answer:
+      'Yes. Positioned right along Km. 64 Tagaytay–Nasugbu Highway in Brgy. Bagong Tubig (near Alfonso and Mendez), PIYO is an easy highway stopover with roadside parking for travelers heading between Metro Manila, Cavite, Laguna, Tagaytay, Nasugbu, and Batangas.',
+  },
+  {
+    id: 'weekend-hours-breakfast-dinner',
+    category: 'visit',
+    question: 'Where can I eat early breakfast or late dinner in Tagaytay on weekends?',
+    answer:
+      'Every Friday through Sunday, PIYO opens early at 7:00 AM and stays open until 10:00 PM — serving Daing na Bangus Silog, freshly pulled coffee, cheesecakes, and steaming hot Bacolod Cansi and Bulalo ideal for cool mornings and rainy Tagaytay evenings.',
+  },
 ];
 
 export const PIYO_FAQ_CATEGORIES = {
@@ -64,6 +85,8 @@ export const PIYO_FAQ_BY_CATEGORY = {
     PIYO_FAQ_ITEMS[0],
     PIYO_FAQ_ITEMS[1],
     PIYO_FAQ_ITEMS[5],
+    PIYO_FAQ_ITEMS[8],
+    PIYO_FAQ_ITEMS[9],
   ],
   food: [
     PIYO_FAQ_ITEMS[2],
@@ -86,6 +109,7 @@ export const PIYO_FAQ_BY_CATEGORY = {
   ],
   groups: [
     PIYO_FAQ_ITEMS[4],
+    PIYO_FAQ_ITEMS[7],
     {
       id: 'takeout-highway',
       question: 'Can we stop by for takeout along Tagaytay–Nasugbu Highway?',

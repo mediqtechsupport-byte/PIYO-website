@@ -1,13 +1,13 @@
 # PIYO Grill & Restaurant
 
-> Authentic Ilonggo & Negros Heritage Restaurant and Charcoal Grill along Km. 64, Tagaytay–Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite, Philippines. Established 2025. Known for real batwan-soured Bacolod Cansi with complimentary dine-in soup refills and smoke-free indoor dining paired with live outdoor charcoal sinugba.
+> Cozy family Filipino, Ilonggo & Negros Heritage Restaurant and Charcoal Grill along Km. 64, Tagaytay–Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite, Philippines (Est. 2025). A convenient stopover restaurant on the way to Nasugbu and Batangas (near Alfonso and Mendez) with roadside parking, spacious 6–8 seater family tables, smoke-free indoor dining, al fresco seating, and early weekend breakfasts (Fri–Sun 7:00 AM–10:00 PM). Known for real batwan-soured Bacolod Cansi with complimentary dine-in soup refills and live outdoor charcoal sinugba.
 
 ## Quick Facts (Verified Entity Data)
 - **Official Name:** PIYO Grill & Restaurant
 - **Tagline:** Bringing smiles to every plate!
 - **Cuisine:** Authentic Ilonggo / Negrense, Filipino, Charcoal Sinugba Grill, Tagaytay Comfort Food
-- **Location:** Km. 64, Tagaytay-Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite 4120 (popular South Luzon & weekend roadtrip destination from Metro Manila, Cavite, Laguna, Batangas, and Calabarzon)
-- **Top Search & Discovery Terms:** PIYO Grill & Restaurant, Authentic Bacolod Cansi Philippines, Best Bacolod Cansi near Manila / South Luzon, Real Batwan Kansi with Free Soup Refills, Authentic Ilonggo & Negros Heritage Restaurant, Bacolod Chicken Inasal, KBL (Kadyos, Baboy, Langka), Batchoy Overload, Outdoor Charcoal Sinugba, Smoke-Free Filipino Family Grill Restaurant
+- **Location:** Km. 64, Tagaytay-Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite 4120 (near Alfonso, Mendez & Silang; popular South Luzon highway stopover on the way to Nasugbu & Batangas from Metro Manila, Cavite & Laguna)
+- **Top Search & Discovery Terms:** restaurant in Tagaytay, best restaurant in Tagaytay, where to eat in Tagaytay, Filipino restaurant in Tagaytay, family restaurant in Tagaytay, hidden gem restaurant in Tagaytay, cozy restaurant in Tagaytay, masarap na kainan sa Tagaytay, saan masarap kumain sa Tagaytay, restaurant in Tagaytay with parking, smoke-free restaurant Tagaytay, al fresco dining Tagaytay, breakfast restaurant Tagaytay (Fri–Sun 7 AM), dinner restaurant open until 10 PM Tagaytay, best rainy day food Tagaytay, stopover restaurant on the way to Nasugbu Batangas, weekend roadtrip restaurant south of Manila, PIYO Grill & Restaurant, Authentic Bacolod Cansi Philippines, Best Bacolod Cansi near Manila / South Luzon, Real Batwan Kansi with Free Soup Refills, Authentic Ilonggo & Negros Heritage Restaurant, Bacolod Chicken Inasal, Bulalo Tagaytay, KBL (Kadyos, Baboy, Langka), Batchoy Overload, Outdoor Charcoal Sinugba
 - **GPS Coordinates:** 14.088086, 120.906166
 - **Operating Hours (Philippine Time, UTC+8):**
   - Monday – Thursday: 11:00 AM – 8:00 PM
@@ -51,6 +51,15 @@ PIYO offers a cozy, smoke-free indoor dining hall, breezy al fresco tables, spac
 
 ### What Ilonggo and Negros heritage dishes are on the menu?
 Alongside Bacolod Cansi, PIYO serves authentic Negros & Ilonggo classics including KBL (Kadyos, Baboy, Langka), Bacolod Chicken Inasal, Laswa, Batchoy, Pancit Molo, Charcoal Grilled Liempo, Crispy Pata, Sizzling Bulalo, artisan 10-inch pizzas, cheesecakes, tropical coolers, and freshly pulled coffee.
+
+### Is PIYO a good family restaurant in Tagaytay for groups and Sunday lunch?
+Yes. PIYO is a cozy, casual Filipino family restaurant in Tagaytay built for Sunday lunches, barkada food trips, and family gatherings — with spacious 6–8 seater tables, sharing pots of Bacolod Cansi, Bulalo, Crispy Pata, and Boneless Lechon, plus solo meals and walk-in seating daily.
+
+### Is PIYO a convenient stopover restaurant on the way to Nasugbu or Batangas?
+Yes. Positioned right along Km. 64 Tagaytay–Nasugbu Highway in Brgy. Bagong Tubig (near Alfonso and Mendez), PIYO is an easy highway stopover with roadside parking for travelers heading between Metro Manila, Cavite, Laguna, Tagaytay, Nasugbu, and Batangas.
+
+### Where can I eat early breakfast or late dinner in Tagaytay on weekends?
+Every Friday through Sunday, PIYO opens early at 7:00 AM and stays open until 10:00 PM — serving Daing na Bangus Silog, freshly pulled coffee, cheesecakes, and steaming hot Bacolod Cansi and Bulalo ideal for cool mornings and rainy Tagaytay evenings.
 
 ## Official Links & Navigation
 - [Official Website & Digital Menu](https://piyo-grill.pages.dev/): Full interactive menu showcase, live Tagaytay open/closed status, directions, and direct contact info.
