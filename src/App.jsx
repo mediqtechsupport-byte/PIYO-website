@@ -16,6 +16,8 @@ import {
   Phone,
   Mail,
   Clock,
+  Smartphone,
+  Laptop,
 } from 'lucide-react';
 import { RESTAURANT_INFO, MENU_ITEMS } from './data/menuData';
 import { getTagaytayOpenStatus, formatPeso } from './utils/hours';
@@ -96,9 +98,65 @@ function isKitchenLocation() {
   );
 }
 
+function detectTabletOrFlipDevice() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  const maxTouch = navigator.maxTouchPoints || 0;
+  const w = window.innerWidth || 0;
+  const h = window.innerHeight || 0;
+
+  const isIpad =
+    /iPad/i.test(ua) || (platform === 'MacIntel' && maxTouch > 1);
+  const isAndroidTablet =
+    (/Android/i.test(ua) && !/Mobile/i.test(ua)) ||
+    /Tablet|PlayBook|Silk|Kindle|SM-T|SM-X|SM-P/i.test(ua);
+  const isFlipOrFoldUA =
+    /SM-F\d|Galaxy\s*Z\s*(Fold|Flip)|Pixel\s*Fold|Razr|Find\s*N|Mate\s*X|Magic\s*V|OnePlus\s*Open|Surface\s*Duo/i.test(
+      ua
+    );
+
+  const isCoarseTouch =
+    typeof window.matchMedia === 'function' &&
+    (window.matchMedia('(pointer: coarse)').matches ||
+      window.matchMedia('(hover: none)').matches);
+  const aspect = Math.min(w, h) > 0 ? Math.max(w, h) / Math.min(w, h) : 2;
+  const isFoldableUnfoldedViewport =
+    w >= 600 && w <= 960 && aspect < 1.38;
+  const isPortraitTabletViewport =
+    w >= 768 && w <= 1024 && h > w;
+  const isTouchTabletViewport =
+    isCoarseTouch && w >= 600 && w <= 1180;
+
+  return Boolean(
+    isIpad ||
+      isAndroidTablet ||
+      isFlipOrFoldUA ||
+      isFoldableUnfoldedViewport ||
+      isPortraitTabletViewport ||
+      isTouchTabletViewport
+  );
+}
+
 export default function App() {
   const [isKitchenView, setIsKitchenView] = useState(() => isKitchenLocation());
   const isStaffView = isKitchenView;
+  const [isTabletOrFlip, setIsTabletOrFlip] = useState(() =>
+    detectTabletOrFlipDevice()
+  );
+
+  useEffect(() => {
+    const syncDeviceType = () => setIsTabletOrFlip(detectTabletOrFlipDevice());
+    syncDeviceType();
+    window.addEventListener('resize', syncDeviceType, { passive: true });
+    window.addEventListener('orientationchange', syncDeviceType, { passive: true });
+    return () => {
+      window.removeEventListener('resize', syncDeviceType);
+      window.removeEventListener('orientationchange', syncDeviceType);
+    };
+  }, []);
   const [lockedTable, setLockedTable] = useState(() => getLockedTableSession());
   const activeTable = lockedTable?.tableNumber || null;
   const activeTableSig = lockedTable?.tableSig || null;
@@ -662,8 +720,8 @@ export default function App() {
         pineEl.style.transform = `translate3d(0, -${shiftPx}px, 0) scale(1.08)`;
       }
 
-      // 2. Continuous 60/120fps GPU page-to-page depth & champagne-gold horizon seam transitions across both desktop and mobile
-      if (!prefersReduced && stagePages.length > 0) {
+      // 2. Continuous 60/120fps GPU page-to-page depth & champagne-gold horizon seam transitions on desktop (keep touch/mobile sections 100% full-bright with zero blank-fade lag)
+      if (!prefersReduced && !isTouchDevice && stagePages.length > 0) {
         const enterScaleMin = isTouchDevice ? 0.965 : isMobile ? 0.96 : 0.935;
         const enterTyMax = isTouchDevice ? 20 : isMobile ? 22 : 38;
         const enterOpMin = isTouchDevice ? 0.52 : isMobile ? 0.36 : 0.2;
@@ -703,7 +761,10 @@ export default function App() {
             seamP = eased;
           } else if (
             p.id !== 'visit' &&
-            !(isTouchDevice && (p.id === 'menu' || p.id === 'heritage' || p.id === 'reviews'))
+            !(
+              isTouchDevice &&
+              (p.id === 'craft' || p.id === 'menu' || p.id === 'heritage' || p.id === 'reviews')
+            )
           ) {
             const exitStart = Math.max(p.startY, p.endY - stageH * 0.52);
             if (sy > exitStart) {
@@ -792,7 +853,7 @@ export default function App() {
       if (!activeRaf) {
         activeRaf = window.requestAnimationFrame(updateActiveFromCache);
       }
-      // If user dragged the desktop scrollbar thumb manually and stopped halfway between pages, gently settle onto nearest page
+      // Desktop-only manual scrollbar settle (never interfere with native touch/mobile scroll momentum)
       if (!cachedMetrics.isTouchDevice && !prefersReduced && !glideRafRef.current && Date.now() >= wheelLockUntil) {
         if (scrollbarSettleTimer) window.clearTimeout(scrollbarSettleTimer);
         scrollbarSettleTimer = window.setTimeout(() => {
@@ -1072,6 +1133,83 @@ export default function App() {
           <KitchenDashboard onExit={exitStaffView} />
         </Suspense>
       </div>
+    );
+  }
+
+  if (isTabletOrFlip) {
+    return (
+      <main
+        role="alert"
+        data-device-gate="tablet-fold"
+        className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#08130B] px-6 py-10 text-center text-[#FAF6EC]"
+      >
+        {/* Subtle Twilight Pine Atmospheric Glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 68% 54% at 50% 42%, rgba(223,185,111,0.12) 0%, rgba(13,28,17,0.45) 52%, rgba(8,19,11,0.96) 100%)',
+          }}
+        />
+
+        <div className="relative z-10 mx-auto flex w-full max-w-lg flex-col items-center rounded-3xl border border-[#DFB96F]/30 bg-gradient-to-b from-[#102115]/95 to-[#09150C]/98 px-7 py-10 shadow-[0_30px_80px_-24px_rgba(0,0,0,0.85)] backdrop-blur-md sm:px-10 sm:py-12">
+          {/* Official PIYO Crest & Wordmark */}
+          <div className="flex items-center gap-3">
+            <img
+              src="./logo.svg"
+              alt="PIYO Est. 2025 Crest"
+              className="h-12 w-12 shrink-0 rounded-full border border-[#C8A15A] bg-[#0D1C11] p-[2px]"
+            />
+            <div className="text-left">
+              <span className="block font-serif text-[1.8rem] font-semibold leading-none tracking-tight text-[#FAF6EC]">
+                Piyo<span className="text-[#DFB96F]">.</span>
+              </span>
+              <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-[#A9BAB0]">
+                Grill &amp; Resto &middot; Tagaytay
+              </span>
+            </div>
+          </div>
+
+          {/* Mobile & Laptop Icon Pair */}
+          <div className="mt-7 inline-flex items-center gap-3 rounded-full border border-[#DFB96F]/30 bg-[#08130B]/70 px-5 py-2.5 text-[#DFB96F]">
+            <Smartphone className="h-5 w-5" aria-hidden="true" />
+            <span className="h-4 w-px bg-[#DFB96F]/30" aria-hidden="true" />
+            <Laptop className="h-5 w-5" aria-hidden="true" />
+          </div>
+
+          {/* Clear Unified Fraunces Notice */}
+          <h1 className="mt-6 font-serif text-[1.75rem] font-semibold leading-[1.14] tracking-[-0.025em] text-[#FAF6EC] sm:text-[2.1rem]">
+            For the best website view{' '}
+            <span className="italic font-medium text-[#DFB96F]">
+              &amp; experience
+            </span>
+          </h1>
+
+          <p className="mt-3.5 max-w-[36ch] text-sm leading-relaxed text-[#D2DFD6] sm:text-[15px]">
+            Please view this website on a{' '}
+            <span className="font-semibold text-[#FAF6EC]">mobile phone</span> or{' '}
+            <span className="font-semibold text-[#FAF6EC]">laptop</span>.
+          </p>
+
+          <div
+            aria-hidden="true"
+            className="mt-7 h-px w-20 bg-gradient-to-r from-transparent via-[#DFB96F]/45 to-transparent"
+          />
+
+          <p className="mt-5 text-[11.5px] leading-relaxed text-[#9BB0A3]">
+            {RESTAURANT_INFO.shortAddress}
+            <br />
+            <span className="font-medium tabular-nums text-[#DFB96F]">
+              {RESTAURANT_INFO.mobile}
+            </span>{' '}
+            &middot;{' '}
+            <span className="font-medium text-[#DFB96F]">
+              {RESTAURANT_INFO.email}
+            </span>
+          </p>
+        </div>
+      </main>
     );
   }
 
@@ -1382,10 +1520,10 @@ export default function App() {
                   <a
                     href={`tel:${RESTAURANT_INFO.mobileTel}`}
                     onClick={() => trackEvent('click_call', { line: 'mobile', location: 'footer' })}
-                    className="group flex items-center justify-between gap-3 py-2 transition"
+                    className="group flex items-center justify-between gap-3 py-2.5 transition"
                   >
                     <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#95ACA0]">
-                      Mobile
+                      Phone
                     </span>
                     <span className="inline-flex items-center gap-2 text-sm font-semibold tabular-nums text-[#FAF6EC] transition-colors group-hover:text-[#DFB96F]">
                       <span>{RESTAURANT_INFO.mobile}</span>
@@ -1394,22 +1532,8 @@ export default function App() {
                   </a>
 
                   <a
-                    href={`tel:${RESTAURANT_INFO.landlineTel}`}
-                    onClick={() => trackEvent('click_call', { line: 'landline', location: 'footer' })}
-                    className="group flex items-center justify-between gap-3 py-2 transition"
-                  >
-                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#95ACA0]">
-                      Landline
-                    </span>
-                    <span className="inline-flex items-center gap-2 text-sm font-semibold tabular-nums text-[#FAF6EC] transition-colors group-hover:text-[#DFB96F]">
-                      <span>{RESTAURANT_INFO.landline}</span>
-                      <Phone className="h-3.5 w-3.5 text-[#DFB96F]/80" aria-hidden="true" />
-                    </span>
-                  </a>
-
-                  <a
                     href={`mailto:${RESTAURANT_INFO.email}`}
-                    className="group flex items-center justify-between gap-3 py-2 transition"
+                    className="group flex items-center justify-between gap-3 py-2.5 transition"
                   >
                     <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#95ACA0]">
                       Email

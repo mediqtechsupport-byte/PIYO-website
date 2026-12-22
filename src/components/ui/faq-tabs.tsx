@@ -82,7 +82,7 @@ const FAQHeader: React.FC<FAQHeaderProps> = ({
     </span>
     <h2
       id={headingId}
-      className="mb-7 font-serif text-[2rem] font-normal leading-[1.08] tracking-[-0.02em] text-[#FAF6EC] sm:text-[2.75rem]"
+      className="mb-7 font-serif text-[2rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[#FAF6EC] sm:text-[2.75rem]"
     >
       {title}
     </h2>

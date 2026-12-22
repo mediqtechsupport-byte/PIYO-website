@@ -130,8 +130,8 @@ const ORBIT_X = 299
 const ORBIT_Y = -450
 const ORBIT_R = 650
 const SCROLL_PER_DISH_DESKTOP = 0.56 // breezy, smooth scroll travel per dish on desktop
-const SCROLL_PER_DISH_TABLET = 0.44 // balanced thumb/touch scroll travel on iPad & Android tablets
-const SCROLL_PER_DISH_MOBILE = 0.34 // lighter thumb-friendly scroll travel per dish on phones
+const SCROLL_PER_DISH_TABLET = 0.85 // controlled thumb/touch scroll travel per dish on iPad & Android tablets
+const SCROLL_PER_DISH_MOBILE = 0.95 // calm ~1-viewport travel per dish on phones so swipes advance 1 dish at a time (never skipping 1 -> 5)
 const SWING = 50 // degrees the plate travels round the orbit's pivot
 const ITEM = 118 // thumbnail pitch in canvas px
 const VISIBLE = 4
@@ -323,7 +323,7 @@ export function DishOrbitCarousel({
     const fit = () => {
       const w = el.clientWidth
       const h = el.clientHeight
-      el.style.setProperty("--dsh-s", String(Math.min(w / 960, h / 520, 1.6)))
+      el.style.setProperty("--dsh-s", String(Math.min(w / 880, h / 500, 1.6)))
     }
     fit()
     const ro = new ResizeObserver(fit)
@@ -445,7 +445,13 @@ export function DishOrbitCarousel({
           select(0, 1)
           return
         }
-        const seg = Math.round(self.progress * steps)
+        const exact = self.progress * steps
+        let seg = segRef.current
+        if (exact >= seg + 0.56) {
+          seg = Math.min(steps, Math.round(exact))
+        } else if (exact <= seg - 0.56) {
+          seg = Math.max(0, Math.round(exact))
+        }
         if (seg === segRef.current) return
         const dir = seg > segRef.current ? 1 : -1
         segRef.current = seg
@@ -511,7 +517,7 @@ export function DishOrbitCarousel({
     swipe.current = null
     if (!s) return
     const dx = e.clientX - s.x
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - s.y) * 1.4) step(dx < 0 ? 1 : -1)
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(e.clientY - s.y) * 1.6) step(dx < 0 ? 1 : -1)
   }
 
   const start = stripStart(index, n, VISIBLE)
@@ -525,14 +531,13 @@ export function DishOrbitCarousel({
 
   return (
     <div ref={trackRef} className={"dsh-trk" + (className ? " " + className : "")} style={{ height: "calc(" + height + " * " + (1 + steps * scrollPerDish) + ")" }}>
-    {/* Mobile/touch native full-page snap markers aligned to each dish step */}
+    {/* Mobile/touch native 1-dish-per-swipe snap markers (display:none on desktop via CSS; scroll-snap-stop:always on touch/mobile) */}
     {dishes.map((d, i) => (
       <div
         key={"snap-" + d.title + "-" + i}
         aria-hidden="true"
         className="dsh-snap-stop"
         style={{
-          display: "none",
           position: "absolute",
           left: 0,
           right: 0,

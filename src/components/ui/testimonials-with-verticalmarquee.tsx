@@ -54,12 +54,12 @@ export function TestimonialsVerticalMarquee({
           {titleWords.map((word, index) => (
             <motion.span
               key={`title-${word}-${index}`}
-              initial={{ opacity: 0, filter: "blur(6px)", y: 12 }}
-              whileInView={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.05 }}
               transition={{
-                duration: 0.4,
-                delay: index * 0.08,
+                duration: 0.35,
+                delay: index * 0.06,
                 ease: "easeOut",
               }}
               className="mr-2 inline-block"
@@ -69,12 +69,12 @@ export function TestimonialsVerticalMarquee({
           ))}
           {accentWord && (
             <motion.span
-              initial={{ opacity: 0, filter: "blur(6px)", y: 12 }}
-              whileInView={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.05 }}
               transition={{
-                duration: 0.45,
-                delay: titleWords.length * 0.08,
+                duration: 0.38,
+                delay: titleWords.length * 0.06,
                 ease: "easeOut",
               }}
               className="inline-block italic font-medium text-[#DFB96F]"
@@ -100,8 +100,8 @@ export function TestimonialsVerticalMarquee({
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.45, delay: 0.22 }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.35, delay: 0.12 }}
           >
             {headerExtra}
           </motion.div>
@@ -109,10 +109,10 @@ export function TestimonialsVerticalMarquee({
       </div>
 
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 12 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.12 }}
-        transition={{ duration: 0.55, delay: 0.28 }}
+        viewport={{ once: true, amount: 0.02 }}
+        transition={{ duration: 0.42, delay: 0.15 }}
         className="reviews-marquee-wrap mt-6 w-full sm:mt-7"
       >
         <KineticTestimonial

@@ -107,12 +107,37 @@ export function RestaurantMenuBoard({
   const [boardRevealRef, boardRevealed] = useSectionReveal({ threshold: 0.04 });
   const lockedScrollRef = useRef(null);
   const catRailRef = useRef(null);
+  const inlineCatRailRef = useRef(null);
   const portalSearchRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+  const [inlineCanLeft, setInlineCanLeft] = useState(false);
+  const [inlineCanRight, setInlineCanRight] = useState(false);
   const [portalSearch, setPortalSearch] = useState('');
 
   const isLockedCategory = selectedCat !== 'bestsellers';
+
+  const syncInlineCatArrows = () => {
+    const el = inlineCatRailRef.current;
+    if (!el) return;
+    setInlineCanLeft(el.scrollLeft > 4);
+    setInlineCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(syncInlineCatArrows);
+    window.addEventListener('resize', syncInlineCatArrows);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', syncInlineCatArrows);
+    };
+  }, [selectedCat]);
+
+  const scrollInlineCatBy = (deltaPx) => {
+    const el = inlineCatRailRef.current;
+    if (!el) return;
+    el.scrollBy({ left: deltaPx, behavior: 'smooth' });
+  };
 
   const syncCatRailArrows = () => {
     const el = catRailRef.current;
@@ -256,7 +281,7 @@ export function RestaurantMenuBoard({
   };
 
   const renderDishCards = (items) => (
-    <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-x-6 gap-y-7 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 xl:grid-cols-4 xl:gap-y-8">
+    <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-x-3 gap-y-5 px-3 sm:gap-x-6 sm:gap-y-7 sm:px-8 lg:grid-cols-3 xl:grid-cols-4 xl:gap-y-8">
       {items.map((dish) => {
         const arcText = (
           dish.badge ||
@@ -276,10 +301,10 @@ export function RestaurantMenuBoard({
               type="button"
               onClick={() => openDishModal(dish)}
               aria-label={`View ${dish.name}`}
-              className="relative z-20 -mb-[76px] flex h-[152px] w-[152px] items-center justify-center transition-transform duration-300 group-hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] focus-visible:rounded-full"
+              className="relative z-20 -mb-[52px] flex h-[104px] w-[104px] items-center justify-center transition-transform duration-300 group-hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] focus-visible:rounded-full sm:-mb-[76px] sm:h-[152px] sm:w-[152px]"
             >
-              <span className="block h-[136px] w-[136px] rounded-full bg-gradient-to-br from-[#ECD296] via-[#C69745] to-[#8C6324] p-[2.5px] shadow-[0_12px_22px_-10px_rgba(6,16,9,0.78)] transition-shadow duration-300 group-hover:shadow-[0_16px_28px_-10px_rgba(6,16,9,0.88)]">
-                <span className="block h-full w-full overflow-hidden rounded-full bg-[#FAF6EC] p-[4px]">
+              <span className="block h-[94px] w-[94px] rounded-full bg-gradient-to-br from-[#ECD296] via-[#C69745] to-[#8C6324] p-[2px] shadow-[0_10px_18px_-8px_rgba(6,16,9,0.78)] transition-shadow duration-300 group-hover:shadow-[0_16px_28px_-10px_rgba(6,16,9,0.88)] sm:h-[136px] sm:w-[136px] sm:p-[2.5px] sm:shadow-[0_12px_22px_-10px_rgba(6,16,9,0.78)]">
+                <span className="block h-full w-full overflow-hidden rounded-full bg-[#FAF6EC] p-[3px] sm:p-[4px]">
                   <span className="block h-full w-full overflow-hidden rounded-full bg-[#07160E] ring-1 ring-[#0D1C11]/20">
                     <img
                       src={getStudioDishPhotoSrc(dish.image)}
@@ -299,7 +324,7 @@ export function RestaurantMenuBoard({
 
               <svg
                 viewBox="0 0 200 200"
-                className="pointer-events-none absolute -inset-[24px] h-[200px] w-[200px]"
+                className="pointer-events-none absolute -inset-[16px] h-[136px] w-[136px] sm:-inset-[24px] sm:h-[200px] sm:w-[200px]"
                 aria-hidden="true"
               >
                 <defs>
@@ -340,7 +365,7 @@ export function RestaurantMenuBoard({
             </button>
 
             {/* Artisan Sunlit Parchment Heritage Menu Plaque */}
-            <div className="relative z-10 flex w-full flex-1 flex-col justify-between overflow-hidden rounded-[20px] border border-[#D4B475]/80 bg-gradient-to-b from-[#FAF5E7] via-[#F4EBD7] to-[#E8D9B8] px-4 pb-4 pt-[98px] text-center shadow-[0_20px_42px_-16px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.85)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#E5C685] group-hover:shadow-[0_26px_48px_-14px_rgba(0,0,0,0.86)]">
+            <div className="relative z-10 flex w-full flex-1 flex-col justify-between overflow-hidden rounded-[16px] border border-[#D4B475]/80 bg-gradient-to-b from-[#FAF5E7] via-[#F4EBD7] to-[#E8D9B8] px-2.5 pb-2.5 pt-[66px] text-center shadow-[0_16px_32px_-14px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.85)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#E5C685] group-hover:shadow-[0_26px_48px_-14px_rgba(0,0,0,0.86)] sm:rounded-[20px] sm:px-4 sm:pb-4 sm:pt-[98px] sm:shadow-[0_20px_42px_-16px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.85)]">
               {/* Whisper-light Solihiya cane-weave parchment texture */}
               <div
                 aria-hidden="true"
@@ -410,35 +435,35 @@ export function RestaurantMenuBoard({
               {/* Inner antique-gold double-frame border */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-[9px] rounded-[13px] border border-[#B88B3D]/40"
+                className="pointer-events-none absolute inset-[6px] rounded-[11px] border border-[#B88B3D]/40 sm:inset-[9px] sm:rounded-[13px]"
               />
 
               {/* Four Sculpted Heritage Corner Brackets */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute left-[13px] top-[13px] h-3.5 w-3.5 rounded-tl-[4px] border-l-[1.5px] border-t-[1.5px] border-[#B88B3D]/70"
+                className="pointer-events-none absolute left-[9px] top-[9px] h-2.5 w-2.5 rounded-tl-[3px] border-l-[1.5px] border-t-[1.5px] border-[#B88B3D]/70 sm:left-[13px] sm:top-[13px] sm:h-3.5 sm:w-3.5 sm:rounded-tl-[4px]"
               />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute right-[13px] top-[13px] h-3.5 w-3.5 rounded-tr-[4px] border-r-[1.5px] border-t-[1.5px] border-[#B88B3D]/70"
+                className="pointer-events-none absolute right-[9px] top-[9px] h-2.5 w-2.5 rounded-tr-[3px] border-r-[1.5px] border-t-[1.5px] border-[#B88B3D]/70 sm:right-[13px] sm:top-[13px] sm:h-3.5 sm:w-3.5 sm:rounded-tr-[4px]"
               />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-[13px] left-[13px] h-3.5 w-3.5 rounded-bl-[4px] border-b-[1.5px] border-l-[1.5px] border-[#B88B3D]/70"
+                className="pointer-events-none absolute bottom-[9px] left-[9px] h-2.5 w-2.5 rounded-bl-[3px] border-b-[1.5px] border-l-[1.5px] border-[#B88B3D]/70 sm:bottom-[13px] sm:left-[13px] sm:h-3.5 sm:w-3.5 sm:rounded-bl-[4px]"
               />
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-[13px] right-[13px] h-3.5 w-3.5 rounded-br-[4px] border-b-[1.5px] border-r-[1.5px] border-[#B88B3D]/70"
+                className="pointer-events-none absolute bottom-[9px] right-[9px] h-2.5 w-2.5 rounded-br-[3px] border-b-[1.5px] border-r-[1.5px] border-[#B88B3D]/70 sm:bottom-[13px] sm:right-[13px] sm:h-3.5 sm:w-3.5 sm:rounded-br-[4px]"
               />
 
               {/* Dish Title, Gold Flourish, Description & Single-Line Culinary Ribbon */}
-              <div className="relative z-10 px-1">
+              <div className="relative z-10 px-0.5 sm:px-1">
                 <button
                   type="button"
                   onClick={() => openDishModal(dish)}
                   className="inline-block max-w-full cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C29645]"
                 >
-                  <h3 className="font-serif text-[21px] font-bold leading-snug tracking-tight text-[#0D1C11] transition-colors group-hover:text-[#5B3E16] md:text-[19.5px]">
+                  <h3 className="line-clamp-2 font-serif text-[14px] font-semibold leading-tight tracking-tight text-[#0D1C11] transition-colors group-hover:text-[#5B3E16] sm:line-clamp-none sm:text-[20px] sm:leading-snug md:text-[19.5px]">
                     {dish.name}
                   </h3>
                 </button>
@@ -446,21 +471,21 @@ export function RestaurantMenuBoard({
                 {/* Centered Antique-Gold Diamond Ornament */}
                 <div
                   aria-hidden="true"
-                  className="mx-auto mt-1.5 flex items-center justify-center gap-2"
+                  className="mx-auto mt-1 flex items-center justify-center gap-1.5 sm:mt-1.5 sm:gap-2"
                 >
-                  <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#C29645]/80" />
-                  <span className="h-1.5 w-1.5 rotate-45 border border-[#A97B2E] bg-[#DFB96F]/80" />
-                  <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#C29645]/80" />
+                  <span className="h-px w-5 bg-gradient-to-r from-transparent to-[#C29645]/80 sm:w-8" />
+                  <span className="h-1 w-1 rotate-45 border border-[#A97B2E] bg-[#DFB96F]/80 sm:h-1.5 sm:w-1.5" />
+                  <span className="h-px w-5 bg-gradient-to-l from-transparent to-[#C29645]/80 sm:w-8" />
                 </div>
 
-                <p className="mt-2 line-clamp-3 text-[12px] leading-relaxed text-[#384C40] md:text-[11.5px]">
+                <p className="mt-1.5 line-clamp-2 text-[10.5px] leading-[1.42] text-[#384C40] sm:mt-2 sm:line-clamp-3 sm:text-[12px] sm:leading-relaxed md:text-[11.5px]">
                   {dish.shortDesc}
                 </p>
 
                 {/* Single-Row Unified Culinary Detail Ribbon */}
                 {(dish.prepTime || highlightChip) && (
-                  <div className="mt-2.5 flex justify-center">
-                    <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#C69C4E]/40 bg-[#FAF6EC]/88 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-[#5C4320] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+                  <div className="mt-2 flex justify-center sm:mt-2.5">
+                    <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#C69C4E]/40 bg-[#FAF6EC]/88 px-2 py-0.5 text-[9px] font-semibold tracking-wide text-[#5C4320] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:gap-2 sm:px-2.5 sm:py-1 sm:text-[10px]">
                       {dish.prepTime && (
                         <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
                           <Clock
@@ -473,11 +498,15 @@ export function RestaurantMenuBoard({
                       {dish.prepTime && highlightChip && (
                         <span
                           aria-hidden="true"
-                          className="h-2.5 w-px shrink-0 bg-[#C69C4E]/45"
+                          className="hidden h-2.5 w-px shrink-0 bg-[#C69C4E]/45 sm:inline-block"
                         />
                       )}
                       {highlightChip && (
-                        <span className="inline-flex min-w-0 items-center gap-1 truncate whitespace-nowrap">
+                        <span
+                          className={`min-w-0 items-center gap-1 truncate whitespace-nowrap ${
+                            dish.prepTime ? 'hidden sm:inline-flex' : 'inline-flex'
+                          }`}
+                        >
                           {highlightChip.icon === 'flame' ? (
                             <Flame
                               className="h-2.5 w-2.5 shrink-0 text-[#B08334]"
@@ -503,14 +532,14 @@ export function RestaurantMenuBoard({
               </div>
 
               {/* Recessed Warm-Parchment Heritage Serving & View Dish Footer Band */}
-              <div className="relative z-10 mt-3.5 rounded-[12px] border border-[#C69C4E]/42 bg-gradient-to-b from-[#EDE1C5]/92 to-[#E2D1AD]/95 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.68)]">
-                <div className="flex items-center justify-between gap-2.5 md:flex-col md:gap-2">
+              <div className="relative z-10 mt-2.5 rounded-[10px] border border-[#C69C4E]/42 bg-gradient-to-b from-[#EDE1C5]/92 to-[#E2D1AD]/95 px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.68)] sm:mt-3.5 sm:rounded-[12px] sm:px-3 sm:py-2.5">
+                <div className="flex flex-col items-center justify-between gap-1.5 sm:flex-row sm:gap-2.5 md:flex-col md:gap-2">
                   {dish.serving ? (
-                    <p className="min-w-0 text-left text-[11px] font-semibold leading-snug text-[#5D431F] md:text-center md:text-[11px]">
+                    <p className="line-clamp-1 min-w-0 text-center text-[9.5px] font-semibold leading-snug text-[#5D431F] sm:line-clamp-none sm:text-left sm:text-[11px] md:text-center">
                       {dish.serving}
                     </p>
                   ) : (
-                    <span className="text-[11px] font-semibold text-[#6A4E27]">
+                    <span className="text-[9.5px] font-semibold text-[#6A4E27] sm:text-[11px]">
                       Served Fresh
                     </span>
                   )}
@@ -524,11 +553,11 @@ export function RestaurantMenuBoard({
                   <button
                     type="button"
                     onClick={() => openDishModal(dish)}
-                    className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/45 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-3.5 text-[11px] font-bold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] transition hover:border-[#DFB96F]/80 hover:from-[#1F3725] hover:to-[#112416] active:scale-95 md:w-full"
+                    className="inline-flex h-[28px] w-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#DFB96F]/45 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-2.5 text-[10px] font-bold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] transition hover:border-[#DFB96F]/80 hover:from-[#1F3725] hover:to-[#112416] active:scale-95 sm:h-[32px] sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-[11px] md:w-full"
                   >
                     <span>View Dish</span>
                     <ArrowRight
-                      className="h-3 w-3 shrink-0 text-[#DFB96F]"
+                      className="h-2.5 w-2.5 shrink-0 text-[#DFB96F] sm:h-3 sm:w-3"
                       aria-hidden="true"
                     />
                   </button>
@@ -552,12 +581,16 @@ export function RestaurantMenuBoard({
           backgroundSize: '100% 100%, 64px 64px',
         }}
       >
-        {/* Sticky Minimal Smoked-Pine Editorial Category Bar (Unified across Mobile & Desktop) */}
-        <div className="sticky top-[var(--nav-h,64px)] z-30 w-full shrink-0 border-b border-[#DFB96F]/16 bg-[#08130B]/84 backdrop-blur-md">
-          <div className="mx-auto w-full max-w-7xl px-3 sm:px-8">
-            <div className="overflow-x-auto no-scrollbar touch-pan-x">
+        {/* Sticky Minimal Smoked-Pine Editorial Category Bar (Unified across Mobile & Desktop with Soft Edge Fade & Scroll Cues) */}
+        <div className="sticky top-[var(--nav-h,64px)] z-30 w-full shrink-0 border-b border-[#DFB96F]/16 bg-[#08130B]/88 backdrop-blur-md">
+          <div className="relative mx-auto w-full max-w-7xl px-3 sm:px-8">
+            <div
+              ref={inlineCatRailRef}
+              onScroll={syncInlineCatArrows}
+              className="overflow-x-auto no-scrollbar touch-pan-x"
+            >
               <div
-                className="mx-auto flex w-max items-center gap-5 px-1 lg:gap-7"
+                className="mx-auto flex w-max items-center gap-5 pl-1 pr-9 sm:px-1 lg:gap-7"
                 role="tablist"
                 aria-label="Filipino menu categories"
               >
@@ -588,6 +621,30 @@ export function RestaurantMenuBoard({
                 })}
               </div>
             </div>
+
+            {/* Soft Left Edge Fade + Scroll Cue When Scrolled Right */}
+            {inlineCanLeft && (
+              <button
+                type="button"
+                onClick={() => scrollInlineCatBy(-160)}
+                aria-label="Scroll categories left"
+                className="absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-[#08130B] via-[#08130B]/92 to-transparent pl-1.5 pr-4 text-[#DFB96F] transition hover:text-[#FFF5DC] lg:hidden"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+
+            {/* Soft Right Edge Fade + Scroll Cue So Rightmost Category Never Clips Abruptly Mid-Word */}
+            {inlineCanRight && (
+              <button
+                type="button"
+                onClick={() => scrollInlineCatBy(160)}
+                aria-label="More menu categories"
+                className="absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-[#08130B] via-[#08130B]/95 to-transparent pl-7 pr-2 text-[#DFB96F] transition hover:text-[#FFF5DC] lg:hidden"
+              >
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -636,14 +693,14 @@ export function RestaurantMenuBoard({
           </div>
         </div>
 
-        {/* Dissolved Editorial Whisper Footer (Matches Our Story Bottom Anchor) */}
+        {/* Dissolved Editorial Whisper Footer (Matches Our Story Bottom Anchor Across Mobile & Desktop) */}
         <div
           data-revealed={boardRevealed ? 'true' : 'false'}
           style={{ transitionDelay: '140ms' }}
-          className="piyo-reveal relative z-10 hidden w-full shrink-0 border-t border-[#DFB96F]/12 bg-gradient-to-t from-[#060E08]/70 to-transparent lg:block"
+          className="piyo-reveal relative z-10 w-full shrink-0 border-t border-[#DFB96F]/14 bg-gradient-to-t from-[#060E08]/78 to-transparent"
         >
-          <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-8 py-4 text-center">
-            <p className="font-serif text-[13px] italic tracking-[0.01em] text-[#D7CEB7]/78">
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-5 py-2.5 text-center sm:px-8 sm:py-3.5 lg:py-4">
+            <p className="font-serif text-[11px] italic leading-snug tracking-[0.01em] text-[#D7CEB7]/78 sm:text-[12.5px] lg:text-[13px]">
               &ldquo;Hindi lamang pagkain &mdash; kundi hapag para sa kwento, lutong Negros, at init ng pamilya.&rdquo;
             </p>
           </div>
@@ -686,7 +743,7 @@ export function RestaurantMenuBoard({
                   <p className="text-[8.5px] font-semibold uppercase tracking-[0.26em] text-[#9D752E] sm:text-[9.5px] sm:tracking-[0.3em]">
                     Hapag ng PIYO
                   </p>
-                  <h2 className="mt-0.5 truncate pb-0.5 font-serif text-[1.15rem] font-normal leading-[1.22] tracking-[-0.015em] text-[#0D1C11] sm:text-[1.55rem]">
+                  <h2 className="mt-0.5 truncate pb-0.5 font-serif text-[1.15rem] font-semibold leading-[1.22] tracking-[-0.02em] text-[#0D1C11] sm:text-[1.55rem]">
                     {activeCategoryMeta.label}
                   </h2>
                 </div>

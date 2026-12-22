@@ -88,7 +88,7 @@ export function HeroSection({
         aria-hidden="true"
         viewBox="0 0 1440 900"
         preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 z-[1] hidden h-full w-full lg:block"
+        className="pointer-events-none absolute inset-0 z-[1] hidden h-full w-full md:block"
       >
         <defs>
           <linearGradient id="piyo-hero-wave-grad" x1="0" y1="0" x2="1" y2="1">
@@ -128,7 +128,7 @@ export function HeroSection({
       {/* Mobile / Tablet Curved Top Dark Obsidian-Pine Wave with Tagaytay Pine Silhouettes */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[min(215px,28svh)] overflow-hidden rounded-b-[46%] bg-gradient-to-b from-[#08130B] to-[#0D1C11] sm:h-[275px] lg:hidden"
+        className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-[min(215px,28svh)] overflow-hidden rounded-b-[46%] bg-gradient-to-b from-[#08130B] to-[#0D1C11] sm:h-[275px] md:hidden"
       >
         <picture>
           <source srcSet="./images/piyo-pine-forest-bg.webp" type="image/webp" />
@@ -147,21 +147,21 @@ export function HeroSection({
         src="./images/hero-spice-cinnamon.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute -left-1 -top-6 z-20 hidden h-34 w-auto rotate-[34deg] select-none object-contain drop-shadow-[0_14px_20px_rgba(38,22,10,0.22)] lg:left-2 lg:-top-5 lg:block lg:h-44"
+        className="pointer-events-none absolute -left-1 -top-6 z-20 hidden h-28 w-auto rotate-[34deg] select-none object-contain drop-shadow-[0_14px_20px_rgba(38,22,10,0.22)] md:block lg:left-2 lg:-top-5 lg:h-44"
         draggable={false}
       />
       <img
         src="./images/hero-spice-laurel.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute -left-4 top-14 z-20 hidden h-28 w-auto -rotate-[20deg] select-none object-contain drop-shadow-[0_14px_20px_rgba(24,28,16,0.20)] lg:-left-2 lg:top-20 lg:block lg:h-42"
+        className="pointer-events-none absolute -left-4 top-14 z-20 hidden h-24 w-auto -rotate-[20deg] select-none object-contain drop-shadow-[0_14px_20px_rgba(24,28,16,0.20)] md:block lg:-left-2 lg:top-20 lg:h-42"
         draggable={false}
       />
       <img
         src="./images/hero-spice-anise.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute left-14 top-5 z-20 hidden h-14 w-auto rotate-[16deg] select-none object-contain drop-shadow-[0_12px_18px_rgba(38,22,10,0.26)] lg:left-24 lg:top-7 lg:block lg:h-20"
+        className="pointer-events-none absolute left-14 top-5 z-20 hidden h-12 w-auto rotate-[16deg] select-none object-contain drop-shadow-[0_12px_18px_rgba(38,22,10,0.26)] md:block lg:left-24 lg:top-7 lg:h-20"
         draggable={false}
       />
 
@@ -170,32 +170,32 @@ export function HeroSection({
         src="./images/hero-spice-laurel.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-6 right-16 z-20 hidden h-36 w-auto rotate-[20deg] select-none object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.65)] lg:block xl:right-24 xl:h-44"
+        className="pointer-events-none absolute -bottom-6 right-10 z-20 hidden h-28 w-auto rotate-[20deg] select-none object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.65)] md:block lg:right-16 lg:h-36 xl:right-24 xl:h-44"
         draggable={false}
       />
       <img
         src="./images/hero-spice-cinnamon.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-10 -right-2 z-20 hidden h-34 w-auto -rotate-[26deg] select-none object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.65)] lg:block xl:right-3 xl:h-42"
+        className="pointer-events-none absolute bottom-10 -right-2 z-20 hidden h-28 w-auto -rotate-[26deg] select-none object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.65)] md:block lg:h-34 xl:right-3 xl:h-42"
         draggable={false}
       />
       <img
         src="./images/hero-spice-anise.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-10 right-28 z-20 hidden h-16 w-auto -rotate-[18deg] select-none object-contain drop-shadow-[0_16px_24px_rgba(0,0,0,0.70)] lg:block xl:right-40 xl:h-20"
+        className="pointer-events-none absolute bottom-10 right-20 z-20 hidden h-12 w-auto -rotate-[18deg] select-none object-contain drop-shadow-[0_16px_24px_rgba(0,0,0,0.70)] md:block lg:right-28 lg:h-16 xl:right-40 xl:h-20"
         draggable={false}
       />
 
-      {/* Main Two-Column Hero Stage — Uniform max-w-7xl Rail */}
+      {/* Main Two-Column Hero Stage — Uniform max-w-7xl Rail (Desktop/Laptop Layout from md 768px+ for Tablets, iPads & Foldables) */}
       <div
         data-page-stage="home"
-        className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-5 pb-10 pt-5 sm:px-8 sm:pb-12 sm:pt-7 lg:py-8"
+        className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-5 pb-10 pt-5 sm:px-8 sm:pb-12 sm:pt-7 md:py-8"
       >
-        <div className="grid w-full items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-8">
-          {/* Editorial Text Column — Below Plate on Mobile, Left on Desktop */}
-          <div className="relative z-10 order-2 mx-auto w-full max-w-[490px] text-center lg:order-1 lg:col-span-5 lg:mx-0 lg:text-left">
+        <div className="grid w-full items-center gap-6 sm:gap-8 md:grid-cols-12 md:gap-6 lg:gap-8">
+          {/* Editorial Text Column — Below Plate on Phone, Left on Tablet/Laptop/Desktop */}
+          <div className="relative z-10 order-2 mx-auto w-full max-w-[490px] text-center md:order-1 md:col-span-5 md:mx-0 md:text-left">
             {/* Punchy Warm Terracotta-Gold Eyebrow */}
             <p
               data-revealed={heroRevealed ? 'true' : 'false'}
@@ -209,7 +209,7 @@ export function HeroSection({
             <h1
               data-revealed={heroRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '70ms', animationDelay: '70ms' }}
-              className="piyo-hero-in piyo-reveal mt-2.5 font-serif text-[2.35rem] font-semibold leading-[1.06] tracking-[-0.028em] text-[#08130B] sm:mt-3.5 sm:text-[3.3rem] lg:text-[3.75rem] xl:text-[4.2rem]"
+              className="piyo-hero-in piyo-reveal mt-2.5 font-serif text-[2.35rem] font-semibold leading-[1.06] tracking-[-0.028em] text-[#08130B] sm:mt-3.5 sm:text-[3.1rem] md:text-[2.65rem] lg:text-[3.75rem] xl:text-[4.2rem]"
             >
               Bringing smiles
               <span className="block">to every plate.</span>
@@ -219,22 +219,22 @@ export function HeroSection({
             <p
               data-revealed={heroRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '130ms', animationDelay: '130ms' }}
-              className="piyo-hero-in piyo-reveal mx-auto mt-3.5 max-w-[36ch] text-sm font-medium leading-6 text-[#18291D] sm:mt-5 sm:text-[15px] sm:leading-7 lg:mx-0 lg:max-w-[38ch]"
+              className="piyo-hero-in piyo-reveal mx-auto mt-3.5 max-w-[36ch] text-sm font-medium leading-6 text-[#18291D] sm:mt-5 sm:text-[15px] sm:leading-7 md:mx-0 md:max-w-[34ch] md:text-[14px] md:leading-6 lg:max-w-[38ch] lg:text-[15px] lg:leading-7"
             >
               Slow-simmered Bacolod Cansi with free refills, charcoal chicken
               inasal, and sizzling Negrense favorites along Km.&nbsp;64.
             </p>
 
-            {/* Minimal Equal-Size Pill CTA Pair on Mobile, Editorial Pair on Desktop */}
+            {/* Minimal Equal-Size Pill CTA Pair on Phone, Editorial Pair on Tablet/Laptop/Desktop */}
             <div
               data-revealed={heroRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '190ms', animationDelay: '190ms' }}
-              className="piyo-hero-in piyo-reveal mx-auto mt-6 grid w-full max-w-[330px] grid-cols-2 gap-2.5 sm:mt-8 sm:max-w-[380px] sm:gap-3 lg:mx-0 lg:flex lg:w-auto lg:max-w-none lg:flex-wrap lg:items-center lg:justify-start lg:gap-4"
+              className="piyo-hero-in piyo-reveal mx-auto mt-6 grid w-full max-w-[330px] grid-cols-2 gap-2.5 sm:mt-8 sm:max-w-[380px] sm:gap-3 md:mx-0 md:flex md:w-auto md:max-w-none md:flex-wrap md:items-center md:justify-start md:gap-3 lg:gap-4"
             >
               <button
                 type="button"
                 onClick={onExploreMenu}
-                className="group inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#08130B] px-3 text-[11.5px] font-bold tracking-wide text-[#FAF6EC] shadow-[0_14px_28px_-10px_rgba(8,19,11,0.48)] transition hover:-translate-y-0.5 hover:bg-[#152517] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08130B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5EFE2] sm:h-[44px] sm:px-5 sm:text-xs lg:h-auto lg:min-h-[50px] lg:w-auto lg:gap-2.5 lg:px-8 lg:py-3 lg:text-sm"
+                className="group inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#08130B] px-3 text-[11.5px] font-bold tracking-wide text-[#FAF6EC] shadow-[0_14px_28px_-10px_rgba(8,19,11,0.48)] transition hover:-translate-y-0.5 hover:bg-[#152517] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08130B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5EFE2] sm:h-[44px] sm:px-5 sm:text-xs md:h-auto md:min-h-[44px] md:w-auto md:gap-2 md:px-6 md:py-2.5 md:text-[13px] lg:min-h-[50px] lg:gap-2.5 lg:px-8 lg:py-3 lg:text-sm"
               >
                 <span>Explore menu</span>
                 <ArrowRight
@@ -246,15 +246,15 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onExploreStory}
-                className="inline-flex h-[40px] w-full items-center justify-center whitespace-nowrap rounded-full border border-[#08130B]/25 bg-[#F5EFE2]/75 px-3 text-[11.5px] font-semibold tracking-wide text-[#08130B] backdrop-blur-[2px] transition hover:border-[#08130B]/55 hover:bg-[#F5EFE2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08130B] sm:h-[44px] sm:px-5 sm:text-xs lg:h-auto lg:min-h-[50px] lg:w-auto lg:px-6 lg:py-3 lg:text-sm"
+                className="inline-flex h-[40px] w-full items-center justify-center whitespace-nowrap rounded-full border border-[#08130B]/25 bg-[#F5EFE2]/75 px-3 text-[11.5px] font-semibold tracking-wide text-[#08130B] backdrop-blur-[2px] transition hover:border-[#08130B]/55 hover:bg-[#F5EFE2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08130B] sm:h-[44px] sm:px-5 sm:text-xs md:h-auto md:min-h-[44px] md:w-auto md:px-5 md:py-2.5 md:text-[13px] lg:min-h-[50px] lg:px-6 lg:py-3 lg:text-sm"
               >
                 Our story
               </button>
             </div>
 
-            {/* Clean Interactive 3-Dot Signature Dish Switcher (Desktop Position) */}
+            {/* Clean Interactive 3-Dot Signature Dish Switcher (Tablet/Laptop/Desktop Position) */}
             <div
-              className="mt-10 hidden items-center gap-2.5 lg:mt-14 lg:flex"
+              className="mt-8 hidden items-center gap-2.5 md:flex lg:mt-14"
               role="tablist"
               aria-label="Featured PIYO signature plates"
             >
@@ -283,11 +283,11 @@ export function HeroSection({
             </div>
           </div>
 
-          {/* Overhead Circular Matte-Stoneware Plate Carousel — TOP on Mobile, Right Straddling S-Wave on Desktop */}
+          {/* Overhead Circular Matte-Stoneware Plate Carousel — TOP on Phone, Right Straddling S-Wave on Tablet/Laptop/Desktop */}
           <div
             data-revealed={heroRevealed ? 'true' : 'false'}
             style={{ transitionDelay: '90ms', animationDelay: '90ms' }}
-            className="piyo-hero-in piyo-reveal-scale relative order-1 flex flex-col items-center justify-center lg:order-2 lg:col-span-7"
+            className="piyo-hero-in piyo-reveal-scale relative order-1 flex flex-col items-center justify-center md:order-2 md:col-span-7"
           >
             <div
               onPointerEnter={(e) => {
@@ -302,7 +302,7 @@ export function HeroSection({
                   setIsHovered(false);
                 }
               }}
-              className="relative flex aspect-square w-[min(250px,calc(var(--vh-full,100vh)*0.33))] items-center justify-center sm:w-[340px] lg:w-[min(520px,calc(var(--stage-h)-68px))] lg:translate-x-8 xl:w-[min(585px,calc(var(--stage-h)-68px))] xl:translate-x-12"
+              className="relative flex aspect-square w-[min(250px,calc(var(--vh-full,100vh)*0.33))] items-center justify-center sm:w-[320px] md:w-[min(390px,46vw,calc(var(--page-stage-h)-110px))] md:translate-x-4 lg:w-[min(520px,calc(var(--stage-h)-68px))] lg:translate-x-8 xl:w-[min(585px,calc(var(--stage-h)-68px))] xl:translate-x-12"
             >
               {/* Realistic Soft Overhead Contact Shadow Under the Circular Plate */}
               <div
@@ -345,9 +345,9 @@ export function HeroSection({
               </button>
             </div>
 
-            {/* Compact Interactive 3-Dot Dish Switcher Directly Under Plate on Mobile/Tablet */}
+            {/* Compact Interactive 3-Dot Dish Switcher Directly Under Plate on Phone Only */}
             <div
-              className="mt-4 flex items-center justify-center gap-2 lg:hidden"
+              className="mt-4 flex items-center justify-center gap-2 md:hidden"
               role="tablist"
               aria-label="Featured PIYO signature plates"
             >

@@ -34,7 +34,7 @@ export const PIYO_FAQ_ITEMS = [
     category: 'groups',
     question: 'Are walk-ins welcome, and how can we inquire for large groups?',
     answer:
-      'Walk-in guests are always welcome daily for dine-in and takeout. If you are planning a large family gathering or celebration (6–8+ guests), call our Tagaytay front desk ahead at 0939 637 4163 or (046) 889 5133 so our team can prepare your table.',
+      'Walk-in guests are always welcome daily for dine-in and takeout. If you are planning a large family gathering or celebration (6–8+ guests), call our Tagaytay front desk ahead at +639396374163 or email mpprimepalate@gmail.com so our team can prepare your table.',
   },
   {
     id: 'dining-facilities',
@@ -90,7 +90,7 @@ export const PIYO_FAQ_BY_CATEGORY = {
       id: 'takeout-highway',
       question: 'Can we stop by for takeout along Tagaytay–Nasugbu Highway?',
       answer:
-        'Absolutely. We welcome dine-in and takeout daily with easy roadside highway pull-in parking at Km. 64, Brgy. Bagong Tubig. For large takeout feasts, feel free to call 0939 637 4163 or (046) 889 5133 ahead.',
+        'Absolutely. We welcome dine-in and takeout daily with easy roadside highway pull-in parking at Km. 64, Brgy. Bagong Tubig. For large takeout feasts, feel free to call +639396374163 ahead.',
     },
   ],
 };

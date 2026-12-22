@@ -281,21 +281,21 @@ const HIGHLIGHTS = [
     title: 'Daily Fresh Prep & Negros Heritage',
     description:
       'Chicken inasal marinated in calamansi, tanglad & annatto oil, paired with crisp Tagaytay produce and real Negrense batwan every morning.',
-    tileClass: 'bg-[#E5EDE7] text-[#0D1C11]',
+    tileClass: 'bg-[#E2DFCC]/95 text-[#132418]',
   },
   {
     icon: UtensilsCrossed,
     title: 'Outdoor Charcoal Grill, Smoke-Free Hall',
     description:
       'Our dedicated live charcoal station chars every inasal, liempo, and bangus outside so our indoor dining room stays fresh and cozy.',
-    tileClass: 'bg-[#EDE3CE] text-[#7D5817]',
+    tileClass: 'bg-[#EEDBB8]/95 text-[#8B631B]',
   },
   {
     icon: Soup,
     title: 'Free Cansi Refills for Dine-In & Groups',
     description:
       'Spacious 6–8 seater family tables, takeout bilao spreads, and steaming complimentary broth refills on every Bacolod Cansi.',
-    tileClass: 'bg-[#DDE8E0] text-[#152517]',
+    tileClass: 'bg-[#E0DFCD]/95 text-[#182B1D]',
   },
 ];
 
@@ -520,55 +520,50 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
       ref={sectionRef}
       id="craft"
       data-cansi-phase={phase}
-      className="cansi-stage-root relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center overflow-hidden border-b border-[#0D1C11]/12 bg-[#F5EFE2] pb-14 pt-10 text-[#0D1C11] sm:py-16 lg:py-4 2xl:py-8"
+      className="cansi-stage-root piyo-craft-section relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center overflow-hidden border-b border-[#0D1C11]/12 bg-[#F5E9D6] pb-14 pt-10 text-[#112416] sm:py-16 md:py-0"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
 
-      {/* Top-Left Open Flame Accent blended cleanly into warm beige (Desktop / Tablet only so it never overlaps mobile headline) */}
-      <img
-        src="./images/flame-corner.jpg"
-        alt=""
+      {/* Warm Sunlit Parchment Studio Backdrop with Exact Soft Out-of-Focus Perimeter Botanical Leaves */}
+      <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-2 -top-2 hidden h-40 w-52 object-cover object-left-top opacity-90 mix-blend-multiply lg:block lg:h-52 lg:w-68"
-        onError={(e) => {
-          e.currentTarget.style.display = 'none';
-        }}
-      />
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <picture className="block h-full w-full">
+          <source srcSet="./images/piyo-craft-bg.webp?v=2" type="image/webp" />
+          <img
+            src="./images/piyo-craft-bg.jpg?v=2"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full select-none object-cover object-center opacity-50 sm:opacity-80 lg:opacity-100"
+          />
+        </picture>
+      </div>
 
-      {/* Bottom-Right Mirrored Open Flame Accent for diagonal editorial balance */}
-      <img
-        src="./images/flame-corner.jpg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-2 -right-2 hidden h-40 w-52 rotate-180 object-cover object-left-top opacity-90 mix-blend-multiply lg:block lg:h-52 lg:w-68"
-        onError={(e) => {
-          e.currentTarget.style.display = 'none';
-        }}
-      />
-
-      <div data-page-stage="craft" className="relative mx-auto w-full max-w-7xl px-5 sm:px-8">
-        <div className="grid items-center gap-3 sm:gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Editorial Column — Below Steaming Bowl on Mobile, Left on Desktop (Unified Left Editorial Margin) */}
-          <div ref={editorialRef} className="relative z-20 order-2 pb-2 text-left lg:order-1 lg:col-span-6 lg:pb-0">
-            {/* Refined Architectural Kicker matching Our Story */}
+      <div data-page-stage="craft" className="relative mx-auto w-full max-w-[1440px] px-5 sm:px-8 md:px-7 lg:pl-[7.5vw] lg:pr-[4vw] xl:pl-[8.5vw] xl:pr-[4.5vw]">
+        <div className="grid items-center gap-3 sm:gap-8 md:grid-cols-12 md:gap-4 xl:gap-6">
+          {/* Editorial Column — Below Steaming Bowl on Phone, Left on Tablet/iPad/Laptop/Desktop */}
+          <div ref={editorialRef} className="relative z-20 order-2 pb-2 text-left md:order-1 md:col-span-6 md:pb-0 lg:col-span-5">
+            {/* Refined Architectural Kicker matching Reference */}
             <div
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '0ms' }}
-              className="piyo-reveal flex items-center justify-center gap-2.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#9D752E] sm:gap-3 sm:text-[11px] lg:justify-start"
+              className="piyo-reveal piyo-craft-kicker flex items-center justify-center gap-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9B7736] sm:gap-3 sm:text-[11px] md:justify-start"
             >
-              <span className="h-px w-6 bg-[#9D752E]/60 sm:w-7" aria-hidden="true" />
+              <span className="h-px w-6 bg-[#A68240]/65 sm:w-8" aria-hidden="true" />
               <span>PIYO&apos;s #1 House Favorite</span>
-              <span className="h-px w-6 bg-[#9D752E]/60 sm:w-7 lg:hidden" aria-hidden="true" />
+              <span className="h-px w-6 bg-[#A68240]/65 sm:w-7 md:hidden" aria-hidden="true" />
             </div>
 
             <h2
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '55ms' }}
-              className="piyo-reveal mt-2.5 text-center font-serif text-[1.95rem] font-normal leading-[1.06] tracking-[-0.025em] text-[#0D1C11] sm:mt-3.5 sm:text-[2.65rem] lg:text-left lg:leading-[1.04] 2xl:text-[3.25rem]"
+              className="piyo-reveal piyo-craft-title mt-2 text-center font-serif text-[2.2rem] font-semibold leading-[1.04] tracking-[-0.028em] text-[#102315] sm:mt-3 sm:text-[3.05rem] md:text-left md:text-[clamp(2.3rem,3.9vw,2.95rem)] lg:text-[clamp(2.95rem,4.1vw,4.15rem)] lg:leading-[1.03]"
             >
               Authentic
-              <span className="mt-0.5 block italic font-normal text-[#9D752E]">
+              <span className="mt-0.5 block italic font-medium text-[#966C1E] md:whitespace-nowrap">
                 Bacolod Cansi.
               </span>
             </h2>
@@ -578,21 +573,21 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '95ms' }}
               aria-hidden="true"
-              className="piyo-reveal mx-auto mt-3 h-px w-12 bg-gradient-to-r from-transparent via-[#C29645]/80 to-transparent lg:mx-0 lg:mt-4 lg:w-14 lg:from-[#C29645]/85 lg:via-[#C29645]/35 lg:to-transparent"
+              className="piyo-reveal piyo-craft-rule mx-auto mt-3 h-px w-14 bg-gradient-to-r from-transparent via-[#C09A52]/75 to-transparent md:mx-0 md:mt-3.5 md:w-20 md:from-[#C09A52]/80 md:via-[#C09A52]/35 md:to-transparent"
             />
 
             <p
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '125ms' }}
-              className="piyo-reveal mt-3 max-w-none text-pretty text-[13.5px] font-normal leading-[1.62] text-[#425246] sm:mt-3.5 sm:max-w-[52ch] sm:text-[14.5px] lg:max-w-[46ch] lg:text-[13.5px] lg:leading-[1.65] 2xl:mt-4 2xl:text-[15px] 2xl:leading-[1.7]"
+              className="piyo-reveal piyo-craft-lead mt-3 max-w-none text-pretty text-[13.5px] font-normal leading-[1.56] text-[#1F2E22] sm:mt-3.5 sm:max-w-[50ch] sm:text-[14.5px] md:max-w-[40ch] md:text-[13.5px] md:leading-[1.54] lg:max-w-[44ch] lg:text-[14.5px] lg:leading-[1.56] xl:text-[15.5px] xl:leading-[1.58]"
             >
               Batwan-soured beef shank and bone marrow simmered with young
               langka, knotted tanglad, atsuete, and scallions, served hot in
               stoneware.
             </p>
 
-            {/* 3 Tinted Line-Icon Highlights */}
-            <div className="mt-5 space-y-3.5 sm:mt-6 sm:space-y-4 lg:mt-3.5 lg:space-y-2.5 2xl:mt-6 2xl:space-y-4">
+            {/* 3 Soft Circular Tinted Line-Icon Highlights */}
+            <div className="piyo-craft-highlights mt-5 flex flex-col gap-3.5 sm:mt-6 sm:gap-4 md:mt-4 md:gap-3 lg:mt-5 lg:gap-3.5 xl:mt-6 xl:gap-4.5">
               {HIGHLIGHTS.map((item, idx) => {
                 const Icon = item.icon;
                 return (
@@ -600,18 +595,18 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
                     key={item.title}
                     data-revealed={editorialRevealed ? 'true' : 'false'}
                     style={{ transitionDelay: `${130 + idx * 70}ms` }}
-                    className="piyo-reveal flex items-start gap-3.5 sm:gap-4 lg:gap-3 2xl:gap-4"
+                    className="piyo-reveal flex items-start gap-3.5 sm:gap-4 md:gap-3 lg:gap-3.5 xl:gap-4"
                   >
                     <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-xs ring-1 ring-[#0D1C11]/10 sm:h-14 sm:w-14 lg:h-10 lg:w-10 2xl:h-14 2xl:w-14 ${item.tileClass}`}
+                      className={`piyo-craft-icon-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ring-[#0D1C11]/6 sm:h-12 sm:w-12 md:h-10 md:w-10 lg:h-12 lg:w-12 xl:h-[52px] xl:w-[52px] ${item.tileClass}`}
                     >
-                      <Icon className="h-5 w-5 stroke-[1.75] sm:h-6 sm:w-6 lg:h-[18px] lg:w-[18px] 2xl:h-6 2xl:w-6" aria-hidden="true" />
+                      <Icon className="h-5 w-5 stroke-[1.65] sm:h-5.5 sm:w-5.5 md:h-4.5 md:w-4.5 lg:h-5.5 lg:w-5.5 xl:h-6 xl:w-6" aria-hidden="true" />
                     </div>
                     <div className="pt-0.5">
-                      <h3 className="font-serif text-[1.05rem] font-semibold leading-snug text-[#0D1C11] sm:text-xl lg:text-[1.02rem] 2xl:text-xl">
+                      <h3 className="piyo-craft-item-title font-serif text-[1.02rem] font-semibold leading-snug tracking-[-0.015em] text-[#112416] sm:text-[1.12rem] md:text-[0.98rem] lg:text-[1.08rem] xl:text-[1.16rem]">
                         {item.title}
                       </h3>
-                      <p className="mt-0.5 text-xs leading-relaxed text-[#47574B] sm:text-sm lg:text-[11.5px] lg:leading-[1.45] 2xl:text-sm 2xl:leading-relaxed">
+                      <p className="piyo-craft-item-desc mt-0.5 max-w-[47ch] text-[12px] leading-[1.46] text-[#354438] sm:text-[13px] md:text-[11.5px] md:leading-[1.42] lg:text-[12.5px] lg:leading-[1.45] xl:text-[13px] xl:leading-[1.48]">
                         {item.description}
                       </p>
                     </div>
@@ -623,12 +618,12 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
             <div
               data-revealed={editorialRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '330ms' }}
-              className="piyo-reveal mt-5 grid w-full grid-cols-2 gap-2.5 sm:mt-7 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3 lg:mt-4 2xl:mt-7"
+              className="piyo-reveal piyo-craft-actions mt-5 grid w-full grid-cols-2 gap-2.5 sm:mt-7 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3 md:mt-5 lg:mt-6 lg:gap-3.5 xl:mt-7"
             >
               <button
                 type="button"
                 onClick={onExploreGrill}
-                className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0D1C11] px-3 text-[11.5px] font-bold text-[#FAF6EC] shadow-md transition hover:bg-[#162719] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11] sm:h-auto sm:min-h-[44px] sm:w-auto sm:gap-2 sm:px-6 sm:py-2.5 sm:text-sm"
+                className="piyo-craft-btn inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#102415] px-4 text-[12px] font-semibold tracking-[0.01em] text-[#F7F1E3] shadow-[0_8px_20px_-10px_rgba(16,36,21,0.55)] transition hover:bg-[#193420] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102415] sm:h-[46px] sm:w-auto sm:gap-2 sm:px-7 sm:text-[13.5px] md:h-[40px] md:px-5 md:text-[12px] lg:h-[46px] lg:px-7 lg:text-[13.5px]"
               >
                 <span className="sm:hidden">Browse Grill</span>
                 <span className="hidden sm:inline">Browse Grill &amp; Specials</span>
@@ -637,7 +632,7 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
               <button
                 type="button"
                 onClick={onInspectDish}
-                className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#0D1C11]/25 bg-[#FAF6EC] px-3 text-[11.5px] font-semibold text-[#0D1C11] transition hover:border-[#0D1C11]/45 hover:bg-[#E5EDE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11] sm:h-auto sm:min-h-[44px] sm:w-auto sm:px-5 sm:py-2.5 sm:text-sm"
+                className="piyo-craft-btn inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#B08C48]/80 bg-[#F7EFE0]/45 px-4 text-[12px] font-semibold tracking-[0.01em] text-[#132418] transition hover:border-[#946B22] hover:bg-[#EFE2C8]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#946B22] sm:h-[46px] sm:w-auto sm:px-7 sm:text-[13.5px] md:h-[40px] md:px-5 md:text-[12px] lg:h-[46px] lg:px-7 lg:text-[13.5px]"
               >
                 <span className="sm:hidden">Bacolod Cansi</span>
                 <span className="hidden sm:inline">Inspect Bacolod Cansi</span>
@@ -645,12 +640,12 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
             </div>
           </div>
 
-          {/* Interactive Scatter-to-Bowl Animated Exploded Bacolod Cansi — TOP on Mobile, Right on Desktop */}
-          <div className="relative z-10 order-1 lg:order-2 lg:col-span-6 lg:translate-x-1 xl:translate-x-2 2xl:translate-x-8">
+          {/* Interactive Scatter-to-Bowl Animated Exploded Bacolod Cansi — TOP on Phone, Right on Tablet/iPad/Laptop/Desktop (Animation 100% Locked) */}
+          <div className="relative z-10 order-1 md:order-2 md:col-span-6 lg:col-span-7 lg:-translate-x-2 xl:translate-x-0">
             <div
               onPointerMove={handleStageMove}
               onPointerLeave={handleStageLeave}
-              className="group relative flex h-[310px] w-full items-center justify-center pb-3 pt-1 sm:h-[460px] sm:py-2 lg:h-[clamp(370px,calc(var(--stage-h)-36px),600px)] 2xl:h-[clamp(440px,calc(var(--stage-h)-48px),665px)]"
+              className="group relative flex h-[310px] w-full items-center justify-center pb-3 pt-1 sm:h-[460px] sm:py-2 md:h-[clamp(380px,min(56vw,calc(var(--page-stage-h,var(--stage-h))-80px)),540px)] lg:h-[clamp(360px,calc(var(--page-stage-h,var(--stage-h))-56px),710px)] 2xl:h-[clamp(480px,calc(var(--page-stage-h,var(--stage-h))-64px),760px)]"
             >
               <div
                 role="button"
@@ -664,16 +659,16 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
                 }}
                 title="Touch me to replay animation"
                 aria-label="Replay Bacolod Cansi ingredient assembly animation"
-                className="relative mx-auto flex h-full w-[min(86vw,300px)] cursor-pointer items-center justify-center rounded-3xl outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11]/35 sm:w-[410px] lg:w-auto"
+                className="relative mx-auto flex h-full w-[min(86vw,300px)] cursor-pointer items-center justify-center rounded-3xl outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11]/35 sm:w-[410px] md:w-auto"
                 style={{
                   aspectRatio: `${CANSI_STAGE_ASPECT}`,
                   maxWidth: '100%',
                 }}
               >
-                {/* Subtle "Touch me" interactive hint centered below the bowl */}
+                {/* Subtle "Touch me" interactive hint — centered on phone, bottom-right beside bowl on tablet/desktop */}
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute -bottom-3 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium tracking-[0.18em] uppercase text-[#0D1C11]/55 transition-all duration-500 group-hover:text-[#0D1C11]/85 ${
+                  className={`pointer-events-none absolute -bottom-3 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium tracking-[0.18em] uppercase text-[#5A5446]/80 transition-all duration-500 group-hover:text-[#0D1C11]/90 md:bottom-2 md:left-auto md:right-2 md:translate-x-0 ${
                     hasAssembledOnce && !isScattered ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'
                   }`}
                 >

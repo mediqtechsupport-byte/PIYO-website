@@ -471,7 +471,7 @@ export function VisitAndReserveSection({ openStatus, trayItems = [], storeContro
       setFormError(
         err instanceof Error
           ? err.message
-          : 'Could not submit reservation right now. Please try again or call 0939 637 4163.',
+          : 'Could not submit reservation right now. Please try again or call +639396374163.',
       );
     } finally {
       setSubmitting(false);

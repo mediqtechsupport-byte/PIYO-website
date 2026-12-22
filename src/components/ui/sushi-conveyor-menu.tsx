@@ -74,7 +74,7 @@ const LIFT_Y = -6;
 const LIFT_SCALE = 0.08;
 const BACK_SHADE = 0.18;
 const CHIP_ROOM = 34;
-const WIDE = 1024;
+const WIDE = 768;
 const HOLD = 1400;
 const RUN = 0;
 const SEEK = 1;
@@ -810,8 +810,8 @@ export function SushiConveyorMenu({
       )}
       {heading && (
         <h3
-          className={`font-serif font-normal tracking-[-0.02em] ${
-            wide ? "w-full text-[2.45rem] leading-[1.06] lg:text-[2.85rem] xl:text-[3.3rem]" : "max-w-[18ch] text-balance text-[1.45rem] leading-[1.1] sm:text-2xl md:text-[1.95rem]"
+          className={`font-serif font-semibold tracking-[-0.025em] ${
+            wide ? "w-full text-[1.85rem] leading-[1.06] md:text-[2.1rem] lg:text-[2.85rem] xl:text-[3.3rem]" : "max-w-[18ch] text-balance text-[1.45rem] leading-[1.1] sm:text-2xl md:text-[1.95rem]"
           }`}
         >
           {heading.includes(",") ? (
@@ -819,7 +819,7 @@ export function SushiConveyorMenu({
               <span className="block bg-gradient-to-b from-[#FFFDF7] via-[#FAF6EC] to-[#DFD3B8] bg-clip-text text-transparent">
                 {heading.slice(0, heading.indexOf(",") + 1)}
               </span>
-              <span className="block bg-gradient-to-r from-[#F3D797] via-[#DFB96F] to-[#C89B4B] bg-clip-text pb-1.5 pr-1 italic font-normal text-transparent">
+              <span className="block bg-gradient-to-r from-[#F3D797] via-[#DFB96F] to-[#C89B4B] bg-clip-text pb-1.5 pr-1 italic font-medium text-transparent">
                 {heading.slice(heading.indexOf(",") + 1).trim()}
               </span>
             </>
@@ -1090,7 +1090,7 @@ export function SushiConveyorMenu({
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={{ background: "radial-gradient(58% 52% at 66% 52%, rgba(223,185,111,0.08), transparent 72%)" }} />
       {wide ? (
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,30rem)_minmax(0,1fr)] items-center gap-10 px-5 py-6 sm:px-8 lg:gap-12 lg:py-8">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,18rem)_minmax(0,1fr)] items-center gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:gap-12 lg:py-8">
           <div className="relative z-10 flex flex-col items-start gap-5">
             {header}
             {captionNode}

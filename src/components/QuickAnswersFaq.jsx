@@ -12,7 +12,7 @@ export function QuickAnswersFaq() {
       title={
         <>
           Quick{' '}
-          <span className="italic font-normal text-[#E5C178]">Answers.</span>
+          <span className="italic font-medium text-[#E5C178]">Answers.</span>
         </>
       }
       categories={PIYO_FAQ_CATEGORIES}
@@ -27,8 +27,8 @@ export function QuickAnswersFaq() {
             {RESTAURANT_INFO.mobile}
           </span>{' '}
           &middot;{' '}
-          <span className="tabular-nums text-[#DFB96F]">
-            {RESTAURANT_INFO.landline}
+          <span className="text-[#DFB96F]">
+            {RESTAURANT_INFO.email}
           </span>
         </p>
       }

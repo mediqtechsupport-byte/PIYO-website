@@ -33,48 +33,52 @@ const HERITAGE_STATS = [
 
 const COLLAGE_TILES = [
   {
-    id: 'breakfast',
+    id: 'indoor-hall',
     col: 0,
     delay: '110ms',
-    image: './images/dish-silog.jpg',
-    alt: 'A Taste of Home Filipino morning plate along Tagaytay ridge',
-    eyebrow: 'Fri–Sun · 7:00 AM',
-    title: 'A Taste of Home',
+    webp: './images/piyo-indoor-hall.webp',
+    image: './images/piyo-indoor-hall.jpg',
+    alt: 'PIYO Grill & Restaurant Tagaytay evening smoke-free indoor dining hall with solid wood family tables, warm lamps, and stone columns',
+    eyebrow: 'Smoke-Free Hall',
+    title: 'Warm Evening Dining',
+    cta: 'Visit Us',
+    action: 'visit',
+  },
+  {
+    id: 'indoor-lounge',
+    col: 0,
+    delay: '220ms',
+    webp: './images/piyo-indoor-lounge.webp',
+    image: './images/piyo-indoor-lounge.jpg',
+    alt: 'PIYO Grill & Restaurant Tagaytay indoor wooden family tables, tan chairs, white-shaded floor lamps, and Tagaytay greenery outside the windows',
+    eyebrow: 'Family Tables · 6–8 Pax',
+    title: 'Built to Linger',
     cta: 'Full Menu',
     action: 'menu',
   },
   {
-    id: 'coolers',
-    col: 0,
-    delay: '220ms',
-    image: './images/dish-refreshers.jpg',
-    alt: 'PIYO Tropical Fruit Coolers and Mango Dragon Swirl shakes',
-    eyebrow: 'Tropical Coolers',
-    title: 'Mango Dragon Swirl',
-    cta: 'View',
-    dishId: 'mango-dragon-swirl',
-  },
-  {
-    id: 'pizza',
+    id: 'indoor-windows',
     col: 1,
     delay: '170ms',
-    image: './images/dish-pasta-pizza.jpg',
-    alt: 'Creamy Fettuccine and Filipino Pork Adobo 10-inch Pizza',
-    eyebrow: 'Artisan 10″ Pizza',
-    title: 'Pork Adobo Pizza',
-    cta: 'View',
-    dishId: 'pork-adobo-pizza',
+    webp: './images/piyo-indoor-windows.webp',
+    image: './images/piyo-indoor-windows.jpg',
+    alt: 'PIYO Grill & Restaurant Tagaytay window-side high-top seating, stone pillars with warm sconces, and circular green PIYO sign outside',
+    eyebrow: 'Km. 64 · Window Seating',
+    title: 'Stone & Sconce Bar',
+    cta: 'Visit Us',
+    action: 'visit',
   },
   {
-    id: 'feast',
+    id: 'indoor-main',
     col: 1,
     delay: '280ms',
-    image: './images/dish-specials.jpg',
-    alt: 'Crispy Pata and Sizzling Sisig family sharing platter',
-    eyebrow: 'Family Sharing Feast',
-    title: 'Crispy Pata Platter',
-    cta: 'View',
-    dishId: 'crispy-pata',
+    webp: './images/piyo-indoor-main.webp',
+    image: './images/piyo-indoor-main.jpg',
+    alt: 'PIYO Grill & Restaurant Tagaytay sunlit main dining room with solid wood tables, dessert display counter, and floor-to-ceiling windows',
+    eyebrow: 'Inside PIYO Tagaytay',
+    title: 'Sunlit Main Dining Hall',
+    cta: 'Full Menu',
+    action: 'menu',
   },
 ];
 
@@ -112,6 +116,10 @@ export function HeritageAndReviews({
       onSelectDishById(tile.dishId);
       return;
     }
+    if (tile.action === 'visit' && onReserveTable) {
+      onReserveTable();
+      return;
+    }
     if (onExploreMenu) {
       onExploreMenu();
     }
@@ -131,13 +139,16 @@ export function HeritageAndReviews({
         className="group relative block w-full overflow-hidden rounded-3xl border border-[#DFB96F]/30 bg-[#08130B] text-left shadow-[0_22px_48px_-22px_rgba(0,0,0,0.78)] transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-[#DFB96F]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F]"
       >
         <div className="relative aspect-[4/3] w-full overflow-hidden">
-          <img
-            src={tile.image}
-            alt={tile.alt}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
-          />
+          <picture className="block h-full w-full">
+            {tile.webp && <source srcSet={tile.webp} type="image/webp" />}
+            <img
+              src={tile.image}
+              alt={tile.alt}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+            />
+          </picture>
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08130B] via-[#08130B]/28 to-transparent"
@@ -190,9 +201,9 @@ export function HeritageAndReviews({
         />
 
         <div data-page-stage="heritage" className="relative mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-14 2xl:px-8">
-          <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="grid items-center gap-8 md:grid-cols-12 md:gap-6 lg:gap-10">
             {/* Left Editorial Heritage Column */}
-            <div className="lg:col-span-6">
+            <div className="md:col-span-6">
               <div
                 data-revealed={heritageRevealed ? 'true' : 'false'}
                 style={{ transitionDelay: '0ms' }}
@@ -285,13 +296,13 @@ export function HeritageAndReviews({
                   <span>Visit Us at Km. 64</span>
                 </button>
                 <span className="text-[11.5px] text-[#A8BCB0]">
-                  Tap any photo on the right to inspect the dish.
+                  Real views inside our smoke-free dining hall along Km.&nbsp;64.
                 </span>
               </div>
             </div>
 
             {/* Right Interactive Staggered Editorial Collage (All 4 Frames Captioned & Clickable) */}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-6">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:col-span-6">
               <div className="space-y-3 sm:space-y-4">
                 {leftTiles.map(renderTile)}
               </div>
@@ -321,7 +332,7 @@ export function HeritageAndReviews({
             title="Loved by"
             accentWord="Tagaytay Diners"
             desktopColumns={3}
-            tabletColumns={2}
+            tabletColumns={3}
             mobileColumns={1}
             speed={1}
             onSelectDishById={onSelectDishById}

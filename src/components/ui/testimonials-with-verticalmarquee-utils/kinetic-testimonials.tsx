@@ -388,7 +388,7 @@ export function KineticTestimonial({
       <div
         className={cn(
           "reviews-marquee-viewport group/marquee relative mx-auto w-full overflow-hidden",
-          "h-[min(430px,calc(var(--page-stage-h,640px)-180px))] min-h-[300px] sm:h-[520px] lg:h-[min(590px,calc(var(--page-stage-h,760px)-150px))]",
+          "h-[min(430px,calc(var(--page-stage-h,640px)-180px))] min-h-[300px] sm:h-[520px] md:h-[min(760px,calc(var(--page-stage-h,760px)-175px))] lg:h-[min(590px,calc(var(--page-stage-h,760px)-150px))]",
           viewportClassName
         )}
         style={{

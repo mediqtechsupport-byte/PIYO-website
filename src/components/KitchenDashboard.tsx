@@ -880,8 +880,8 @@ export function KitchenDashboard({
     await createReservation(
       {
         guestName: "PIYO Sample Family Table",
-        phone: "0939 637 4163",
-        email: "piyoresto.tagaytay@gmail.com",
+        phone: "+639396374163",
+        email: "mpprimepalate@gmail.com",
         visitDate: `${y}-${m}-${d}`,
         timeSlot: "Lunch (12:00 PM)",
         partySize: "6–8 Guests (Family Table)",
@@ -1201,7 +1201,7 @@ export function KitchenDashboard({
         orderType: "Dine-In",
         tableNumber: "5",
         customer: "Table #5 · Sample Dine-In",
-        phone: "0939 637 4163",
+        phone: "+639396374163",
         payAtCounter: true,
         scheduledFor: "Serve Immediately",
         notes: "Extra batwan broth & calamansi on the side",
@@ -1234,7 +1234,7 @@ export function KitchenDashboard({
       {
         orderType: "Pickup",
         customer: "Sample Pick-up Guest",
-        phone: "0939 637 4163",
+        phone: "+639396374163",
         paymentMethod: "GCash",
         paymentProvider: "manual_ref",
         paymentRef: `GC-${Math.floor(900000000000 + Math.random() * 99999999)}`,

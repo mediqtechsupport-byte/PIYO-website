@@ -437,7 +437,7 @@ export function OrderTrayDrawer({
       setSubmitError(
         err instanceof Error
           ? err.message
-          : 'Could not reach checkout server. Please try again or call 0939 637 4163.'
+          : 'Could not reach checkout server. Please try again or call +639396374163.'
       );
     } finally {
       setIsSubmitting(false);

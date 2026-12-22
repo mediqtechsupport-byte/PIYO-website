@@ -657,46 +657,26 @@ export function MenuSection({ onSelectDish }) {
                 </span>
               </div>
 
-              {/* Left / Right Circular Navigation Arrows */}
+              {/* Minimal Edge-Tucked Previous / Next Dish Arrows */}
               {filteredItems.length > 1 && (
                 <>
                   <button
                     type="button"
                     onClick={() => stepFeaturedDish(-1)}
                     aria-label="Previous dish"
-                    className="absolute left-3.5 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#BEA55F]/55 bg-[#071B12]/48 text-[#F3F0E5] backdrop-blur-md transition hover:border-[#D6B65F] hover:bg-[#0B2116]/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6B65F] sm:left-4.5 sm:h-11 sm:w-11"
+                    className="absolute left-2.5 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[#BEA55F]/32 bg-[#071B12]/32 text-[#F3F0E5]/85 backdrop-blur-sm transition hover:border-[#D6B65F]/80 hover:bg-[#0B2116]/75 hover:text-[#F3F0E5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6B65F] sm:left-3.5 sm:h-8 sm:w-8"
                   >
-                    <ChevronLeft className="h-4.5 w-4.5" aria-hidden="true" />
+                    <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => stepFeaturedDish(1)}
                     aria-label="Next dish"
-                    className="absolute right-3.5 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#BEA55F]/55 bg-[#071B12]/48 text-[#F3F0E5] backdrop-blur-md transition hover:border-[#D6B65F] hover:bg-[#0B2116]/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6B65F] sm:right-4.5 sm:h-11 sm:w-11"
+                    className="absolute right-2.5 top-1/2 z-20 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-[#BEA55F]/32 bg-[#071B12]/32 text-[#F3F0E5]/85 backdrop-blur-sm transition hover:border-[#D6B65F]/80 hover:bg-[#0B2116]/75 hover:text-[#F3F0E5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6B65F] sm:right-3.5 sm:h-8 sm:w-8"
                   >
-                    <ChevronRight className="h-4.5 w-4.5" aria-hidden="true" />
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </>
-              )}
-
-              {/* Bottom Overlay Pills: Dish Card & Prep Time (Left) + Category Pill (Right) */}
-              {featuredDish && (
-                <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 px-3.5 pb-3.5 sm:px-5 sm:pb-4.5 lg:gap-3 lg:px-7 lg:pb-6">
-                  <button
-                    type="button"
-                    onClick={() => onSelectDish && onSelectDish(featuredDish)}
-                    className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[#BEA55F]/42 bg-[#071B12]/66 px-3 py-1.5 text-[10.5px] font-medium text-[#F3F0E5] backdrop-blur-md transition hover:border-[#D6B65F] hover:bg-[#0B2116]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6B65F] lg:gap-2 lg:px-3.5 lg:text-[11.5px]"
-                  >
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#D6B65F]" aria-hidden="true" />
-                    <span className="truncate">
-                      Dish card &amp; details{featuredDish.prepTime ? ` · ${featuredDish.prepTime}` : ''}
-                    </span>
-                  </button>
-
-                  <span className="shrink-0 rounded-full border border-[#BEA55F]/45 bg-[#071B12]/66 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-[#D6B65F] backdrop-blur-md lg:px-4 lg:text-[10.5px] lg:tracking-[0.18em]">
-                    {activeCategoryMeta.label}
-                  </span>
-                </div>
               )}
             </div>
 
@@ -709,8 +689,8 @@ export function MenuSection({ onSelectDish }) {
                   'radial-gradient(ellipse 92% 68% at 58% 28%, #1C3824 0%, #112719 48%, #091B11 100%)',
               }}
             >
-              {/* Two-Level Sticky Navigation Header */}
-              <div className="sticky top-0 z-20 shrink-0 bg-[#102618]/95 backdrop-blur-md">
+              {/* Two-Level Sticky Navigation Header (Hidden on Mobile Phones — Visible on Tablet, Laptop & Desktop) */}
+              <div className="sticky top-0 z-20 hidden shrink-0 bg-[#102618]/95 backdrop-blur-md md:block">
                 {/* Level 1: Primary Category Navigation + Circular Search Button */}
                 <div className="flex items-center justify-between gap-2.5 border-b border-[#BEA55F]/20 px-4 sm:px-6 lg:px-7">
                   <ScrollableEditorialRail fadeFrom="#102618" activeKey={activeCategory}>
@@ -905,7 +885,7 @@ export function MenuSection({ onSelectDish }) {
                               {featuredDish.prepTime ? ` · ${featuredDish.prepTime}` : ''}
                             </span>
                           </p>
-                          <h2 className="piyo-vd-title mt-1 font-['Playfair_Display',var(--font-serif)] text-[2.2rem] font-normal leading-[1.03] tracking-[-0.01em] text-[#F5F2E8] sm:text-[2.7rem] xl:text-[3.1rem]">
+                          <h2 className="piyo-vd-title mt-1 font-serif text-[2.1rem] font-semibold leading-[1.04] tracking-[-0.025em] text-[#F5F2E8] sm:text-[2.6rem] xl:text-[2.95rem]">
                             {featuredDish.name}
                           </h2>
                         </div>
