@@ -366,6 +366,22 @@ export function MenuSection({ onSelectDish }) {
   const [studioFallbackIds, setStudioFallbackIds] = useState(() => new Set());
   const rightPanelRef = useRef(null);
   const portalRootRef = useRef(null);
+  const reviewsRailRef = useRef(null);
+  const reviewDragRef = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
+  const [activeReviewIdx, setActiveReviewIdx] = useState(0);
+
+  const scrollReviewTo = useCallback((idx) => {
+    const rail = reviewsRailRef.current;
+    if (!rail) return;
+    const cards = rail.querySelectorAll('[data-review-card]');
+    if (!cards.length) return;
+    const clamped = ((idx % cards.length) + cards.length) % cards.length;
+    const target = cards[clamped];
+    if (target) {
+      rail.scrollTo({ left: target.offsetLeft - rail.offsetLeft, behavior: 'smooth' });
+      setActiveReviewIdx(clamped);
+    }
+  }, []);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -403,6 +419,10 @@ export function MenuSection({ onSelectDish }) {
 
   useEffect(() => {
     setSelectedVariantIdx(0);
+    setActiveReviewIdx(0);
+    if (reviewsRailRef.current) {
+      reviewsRailRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    }
     if (rightPanelRef.current) {
       rightPanelRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -997,7 +1017,7 @@ export function MenuSection({ onSelectDish }) {
                         )}
                       </div>
 
-                      {/* 9. PIYO Diner Notes — Horizontal Swipe Strip on Mobile, Equal-Height 3-Column Grid on Tablet/Desktop */}
+                      {/* 9. PIYO Diner Notes — Horizontal Touch + Drag + Tap Swipe Strip on Mobile, Equal-Height 3-Column Grid on Tablet/Desktop */}
                       {dishStory.reviews?.length > 0 && (
                         <div className="border-t border-[#C6A85C]/18 pt-4 sm:border-t-0 sm:pt-0">
                           <div className="flex items-center justify-between gap-2">
@@ -1006,11 +1026,6 @@ export function MenuSection({ onSelectDish }) {
                               <span>PIYO Diner Notes</span>
                             </h3>
                             <div className="flex items-center gap-2">
-                              {dishStory.reviews.length > 1 && (
-                                <span className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#98AA9B] sm:hidden">
-                                  Swipe &rarr;
-                                </span>
-                              )}
                               <div
                                 className="flex items-center gap-0.5"
                                 aria-label="5 out of 5 stars"
@@ -1023,11 +1038,78 @@ export function MenuSection({ onSelectDish }) {
                                   />
                                 ))}
                               </div>
+                              {dishStory.reviews.length > 1 && (
+                                <div className="flex items-center gap-1 sm:hidden">
+                                  <button
+                                    type="button"
+                                    onClick={() => scrollReviewTo(activeReviewIdx - 1)}
+                                    aria-label="Previous guest review"
+                                    className="flex h-6 w-6 items-center justify-center rounded-full border border-[#BEA55F]/40 bg-[#0D2115]/85 text-[#DFBC62] transition active:scale-95 hover:border-[#E2C26B]"
+                                  >
+                                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => scrollReviewTo(activeReviewIdx + 1)}
+                                    aria-label="Next guest review"
+                                    className="flex h-6 w-6 items-center justify-center rounded-full border border-[#BEA55F]/40 bg-[#0D2115]/85 text-[#DFBC62] transition active:scale-95 hover:border-[#E2C26B]"
+                                  >
+                                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           </div>
 
                           <div
-                            className={`mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-0.5 no-scrollbar sm:mt-2 sm:grid sm:overflow-visible sm:pb-0 ${
+                            ref={reviewsRailRef}
+                            onScroll={(e) => {
+                              const rail = e.currentTarget;
+                              const card = rail.querySelector('[data-review-card]');
+                              if (!card) return;
+                              const step = card.getBoundingClientRect().width + 10;
+                              if (step > 0) {
+                                const idx = Math.round(rail.scrollLeft / step);
+                                if (idx !== activeReviewIdx) setActiveReviewIdx(idx);
+                              }
+                            }}
+                            onPointerDown={(e) => {
+                              if (e.pointerType !== 'mouse') return;
+                              const rail = reviewsRailRef.current;
+                              if (!rail || rail.scrollWidth <= rail.clientWidth) return;
+                              reviewDragRef.current = {
+                                active: true,
+                                startX: e.clientX,
+                                startScroll: rail.scrollLeft,
+                                moved: false,
+                              };
+                              rail.style.scrollSnapType = 'none';
+                              rail.setPointerCapture?.(e.pointerId);
+                            }}
+                            onPointerMove={(e) => {
+                              if (!reviewDragRef.current.active) return;
+                              const rail = reviewsRailRef.current;
+                              if (!rail) return;
+                              const dx = e.clientX - reviewDragRef.current.startX;
+                              if (Math.abs(dx) > 4) reviewDragRef.current.moved = true;
+                              rail.scrollLeft = reviewDragRef.current.startScroll - dx;
+                            }}
+                            onPointerUp={(e) => {
+                              if (!reviewDragRef.current.active) return;
+                              reviewDragRef.current.active = false;
+                              const rail = reviewsRailRef.current;
+                              if (rail) {
+                                rail.releasePointerCapture?.(e.pointerId);
+                                rail.style.scrollSnapType = '';
+                              }
+                            }}
+                            onPointerCancel={() => {
+                              reviewDragRef.current.active = false;
+                              if (reviewsRailRef.current) {
+                                reviewsRailRef.current.style.scrollSnapType = '';
+                              }
+                            }}
+                            className={`mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-0.5 touch-pan-x select-none cursor-grab active:cursor-grabbing no-scrollbar sm:mt-2 sm:grid sm:cursor-auto sm:select-text sm:overflow-visible sm:pb-0 ${
                               dishStory.reviews.length === 1
                                 ? 'sm:grid-cols-1'
                                 : dishStory.reviews.length === 2
@@ -1038,6 +1120,12 @@ export function MenuSection({ onSelectDish }) {
                             {dishStory.reviews.slice(0, 3).map((rev, idx) => (
                               <blockquote
                                 key={`${featuredDish.id}-rev-${idx}`}
+                                data-review-card
+                                onClick={() => {
+                                  if (!reviewDragRef.current.moved && window.innerWidth < 640 && idx !== activeReviewIdx) {
+                                    scrollReviewTo(idx);
+                                  }
+                                }}
                                 className={`piyo-vd-review flex shrink-0 snap-start flex-col justify-between rounded-[14px] border border-[#C6A85C]/28 bg-[#0E2216]/76 px-3.5 py-3 sm:h-full sm:w-auto sm:py-2.5 ${
                                   dishStory.reviews.length > 1 ? 'w-[84%]' : 'w-full'
                                 }`}
