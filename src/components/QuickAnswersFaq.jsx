@@ -39,7 +39,7 @@ export function QuickAnswersFaq() {
 
             <p className="mt-3 max-w-[34ch] text-xs leading-relaxed text-[#B7C9BE] sm:text-[13.5px]">
               Everything guests ask before driving up to Km.&nbsp;64 — from free
-              Bacolod Cansi broth refills to table reservations and hours.
+              Bacolod Cansi broth refills to dining hours and parking.
             </p>
 
             <div className="mt-5 hidden border-t border-[#FAF6EC]/10 pt-4 text-[11.5px] leading-relaxed text-[#9BB0A3] lg:block">

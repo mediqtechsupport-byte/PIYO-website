@@ -5,7 +5,7 @@ export const PIYO_FAQ_ITEMS = [
     id: 'location',
     question: 'Where is PIYO Grill & Restaurant located in Tagaytay?',
     answer:
-      'PIYO Grill & Restaurant is located at Km. 64, Tagaytay–Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite 4120 (GPS: 14.088086, 120.906166). You can navigate directly using Google Maps or Waze from the Visit section above.',
+      'PIYO Grill & Restaurant is located at Km. 64, Tagaytay–Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite 4120 (GPS: 14.088086, 120.906166). You can navigate directly using Google Maps or Waze from the footer below.',
   },
   {
     id: 'hours',
@@ -17,7 +17,7 @@ export const PIYO_FAQ_ITEMS = [
     id: 'bestseller-cansi',
     question: 'What is PIYO’s #1 bestseller and does Bacolod Cansi have free soup refills?',
     answer:
-      'Our #1 house favorite is Authentic Bacolod Cansi (₱666, sharing bowl) — slow-simmered beef shank and bone marrow soured with real Negros batwan fruit, young langka, knotted tanglad, atsuete, and fresh scallions, served hot in a black stoneware pot. Dine-in guests enjoy complimentary hot broth refills.',
+      'Our #1 house favorite is Authentic Bacolod Cansi (sharing bowl) — slow-simmered beef shank and bone marrow soured with real Negros batwan fruit, young langka, knotted tanglad, atsuete, and fresh scallions, served hot in a black stoneware pot. Dine-in guests enjoy complimentary hot broth refills.',
   },
   {
     id: 'smoke-free',
@@ -26,21 +26,21 @@ export const PIYO_FAQ_ITEMS = [
       'Yes. All live charcoal sinugba — including Chicken Inasal, Grilled Liempo, Grilled Bangus, and Pork BBQ — is grilled at our dedicated outdoor station so the indoor dining hall stays cool, fresh, and smoke-free for families and groups.',
   },
   {
-    id: 'reservations',
-    question: 'How do table reservations and the 50% deposit work?',
+    id: 'group-tables',
+    question: 'Are walk-ins welcome, and how can we inquire for large groups?',
     answer:
-      'You can reserve a table online in 3 quick steps: enter your visit details, pre-order your preferred dishes, and settle a 50% consumable downpayment via QR Ph / GCash / Maya / Bank Transfer. The 50% deposit is deducted in full from your final dine-in bill.',
+      'Walk-in guests are always welcome daily for dine-in and takeout. If you are planning a large family gathering or celebration (6–8+ guests), call our Tagaytay front desk ahead at 0939 637 4163 or (046) 889 5133 so our team can prepare your table.',
   },
   {
-    id: 'ordering',
-    question: 'Can I order for pick-up, dine-in, or delivery?',
+    id: 'dining-facilities',
+    question: 'What dining spaces and parking does PIYO offer at Km. 64?',
     answer:
-      'Yes. Dine-in guests can order directly from their table QR stand and pay at the counter, takeout guests can place payment-verified Pick-up orders right on this website, and local Tagaytay delivery is available through our official Foodpanda store.',
+      'PIYO offers a cozy, smoke-free indoor dining hall, breezy al fresco tables, spacious 6–8 seater family tables, and easy roadside parking right along the Tagaytay–Nasugbu Highway.',
   },
   {
     id: 'negros-specialties',
     question: 'What Ilonggo and Negros heritage dishes are on the menu?',
     answer:
-      'Alongside Bacolod Cansi (₱666), PIYO serves authentic Negros & Ilonggo classics including KBL (Kadyos, Baboy, Langka — ₱666), Bacolod Chicken Inasal (₱366), Laswa, Batchoy, Pancit Molo, Charcoal Grilled Liempo, Crispy Pata, Sizzling Bulalo, artisan 10-inch pizzas, cheesecakes, tropical coolers, and freshly pulled coffee.',
+      'Alongside Bacolod Cansi, PIYO serves authentic Negros & Ilonggo classics including KBL (Kadyos, Baboy, Langka), Bacolod Chicken Inasal, Laswa, Batchoy, Pancit Molo, Charcoal Grilled Liempo, Crispy Pata, Sizzling Bulalo, artisan 10-inch pizzas, cheesecakes, tropical coolers, and freshly pulled coffee.',
   },
 ];

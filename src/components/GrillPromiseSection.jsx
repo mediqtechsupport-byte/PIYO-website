@@ -639,8 +639,8 @@ export function GrillPromiseSection({ onInspectDish, onExploreGrill }) {
                 onClick={onInspectDish}
                 className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#0D1C11]/25 bg-[#FAF6EC] px-3 text-[11.5px] font-semibold text-[#0D1C11] transition hover:border-[#0D1C11]/45 hover:bg-[#E5EDE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11] sm:h-auto sm:min-h-[44px] sm:w-auto sm:px-5 sm:py-2.5 sm:text-sm"
               >
-                <span className="sm:hidden">Cansi · ₱666</span>
-                <span className="hidden sm:inline">Inspect Bacolod Cansi · ₱666</span>
+                <span className="sm:hidden">Bacolod Cansi</span>
+                <span className="hidden sm:inline">Inspect Bacolod Cansi</span>
               </button>
             </div>
           </div>

@@ -7,17 +7,12 @@ import {
   ChevronRight,
   Clock,
   Flame,
-  Plus,
-  Minus,
   Search,
-  ShoppingBag,
-  SlidersHorizontal,
   Sparkles,
   Users,
   X,
 } from 'lucide-react';
 import { MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData';
-import { formatPeso } from '../utils/hours';
 import { SushiConveyorMenu } from './ui/sushi-conveyor-menu';
 import { useSectionReveal } from '../hooks/useSectionReveal';
 
@@ -58,26 +53,12 @@ const BESTSELLER_CONVEYOR_IDS = [
   { id: 'mango-dragon-swirl', tier: 1 },
 ];
 
-const BESTSELLER_LEGEND = {
-  1: '₱197',
-  2: '₱366',
-  3: '₱436',
-  4: '₱666+',
-  5: '₱953+',
-};
-
 export function RestaurantMenuBoard({
   selectedCat = 'bestsellers',
   onSelectCat,
-  trayItems = [],
-  onQuickAdd,
-  onUpdateTrayQty,
   onSelectDish,
   onCustomizeDish,
-  onOpenTray,
-  soldOutIds = [],
 }) {
-  const soldOutSet = useMemo(() => new Set(soldOutIds), [soldOutIds]);
   const [boardRevealRef, boardRevealed] = useSectionReveal({ threshold: 0.04 });
   const lockedScrollRef = useRef(null);
   const catRailRef = useRef(null);
@@ -153,19 +134,6 @@ export function RestaurantMenuBoard({
     if (onSelectCat) onSelectCat(catId);
   };
 
-  const trayStatsByDishId = useMemo(() => {
-    const map = {};
-    for (const entry of trayItems) {
-      const id = entry.dish.id;
-      if (!map[id]) {
-        map[id] = { totalQty: 0, latestEntry: entry };
-      }
-      map[id].totalQty += entry.quantity;
-      map[id].latestEntry = entry;
-    }
-    return map;
-  }, [trayItems]);
-
   const conveyorItems = useMemo(
     () =>
       BESTSELLER_CONVEYOR_IDS.map(({ id, tier }) => {
@@ -175,18 +143,16 @@ export function RestaurantMenuBoard({
           id: dish.id,
           name: dish.name,
           description: dish.shortDesc,
-          price: formatPeso(dish.price),
           tier,
           image: dish.image,
-          soldOut: soldOutSet.has(dish.id),
           details: [
-            soldOutSet.has(dish.id) ? 'Sold Out Today' : dish.badge,
+            dish.badge,
             dish.serving,
             dish.prepTime ? `Prep ${dish.prepTime}` : null,
           ].filter(Boolean),
         };
       }).filter(Boolean),
-    [soldOutSet]
+    []
   );
 
   const visibleItems = useMemo(() => {
@@ -209,27 +175,16 @@ export function RestaurantMenuBoard({
   const activeCategoryMeta =
     MENU_CATEGORIES.find((c) => c.id === selectedCat) || MENU_CATEGORIES[0];
 
-  const trayCount = trayItems.reduce((sum, entry) => sum + entry.quantity, 0);
-  const trayTotal = trayItems.reduce(
-    (sum, entry) => sum + entry.unitPrice * entry.quantity,
-    0
-  );
-
-  const handleConveyorAdd = (conveyorItem) => {
-    const realDish = MENU_ITEMS.find((item) => item.id === conveyorItem.id);
-    if (realDish && onQuickAdd) onQuickAdd(realDish);
-  };
-
   const handleConveyorCustomize = (conveyorItem) => {
     const realDish = MENU_ITEMS.find((item) => item.id === conveyorItem.id);
     if (realDish && onCustomizeDish) onCustomizeDish(realDish);
   };
 
   const openDishModal = (dish) => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-      if (onSelectDish) onSelectDish(dish);
-    } else if (onCustomizeDish) {
+    if (onCustomizeDish) {
       onCustomizeDish(dish);
+    } else if (onSelectDish) {
+      onSelectDish(dish);
     }
   };
 
@@ -258,12 +213,6 @@ export function RestaurantMenuBoard({
   const renderDishCards = (items) => (
     <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-x-6 gap-y-7 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 xl:grid-cols-4 xl:gap-y-8">
       {items.map((dish) => {
-        const isSoldOut = soldOutSet.has(dish.id);
-        const stats = trayStatsByDishId[dish.id] || {
-          totalQty: 0,
-          latestEntry: null,
-        };
-        const inCart = !isSoldOut && stats.totalQty > 0 && Boolean(stats.latestEntry);
         const arcText = (
           dish.badge ||
           CATEGORY_ARC_FALLBACK[dish.category] ||
@@ -291,9 +240,7 @@ export function RestaurantMenuBoard({
                       src={dish.image}
                       alt={dish.name}
                       decoding="async"
-                      className={`h-full w-full object-cover transition-transform duration-500 ${
-                        isSoldOut ? 'grayscale opacity-70' : 'group-hover:scale-105'
-                      }`}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   </span>
                 </span>
@@ -342,13 +289,7 @@ export function RestaurantMenuBoard({
             </button>
 
             {/* Artisan Sunlit Parchment Heritage Menu Plaque */}
-            <div
-              className={`relative z-10 flex w-full flex-1 flex-col justify-between overflow-hidden rounded-[20px] border bg-gradient-to-b from-[#FAF5E7] via-[#F4EBD7] to-[#E8D9B8] px-4 pb-4 pt-[98px] text-center shadow-[0_20px_42px_-16px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.85)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#E5C685] group-hover:shadow-[0_26px_48px_-14px_rgba(0,0,0,0.86)] ${
-                inCart
-                  ? 'border-[#DFB96F] ring-1 ring-[#DFB96F]/55'
-                  : 'border-[#D4B475]/80'
-              }`}
-            >
+            <div className="relative z-10 flex w-full flex-1 flex-col justify-between overflow-hidden rounded-[20px] border border-[#D4B475]/80 bg-gradient-to-b from-[#FAF5E7] via-[#F4EBD7] to-[#E8D9B8] px-4 pb-4 pt-[98px] text-center shadow-[0_20px_42px_-16px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.85)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#E5C685] group-hover:shadow-[0_26px_48px_-14px_rgba(0,0,0,0.86)]">
               {/* Whisper-light Solihiya cane-weave parchment texture */}
               <div
                 aria-hidden="true"
@@ -439,23 +380,6 @@ export function RestaurantMenuBoard({
                 className="pointer-events-none absolute bottom-[13px] right-[13px] h-3.5 w-3.5 rounded-br-[4px] border-b-[1.5px] border-r-[1.5px] border-[#B88B3D]/70"
               />
 
-              {/* Compact Gold "In Cart" Count Stamp or "Sold Out" Stamp tucked inside top-right corner */}
-              {isSoldOut ? (
-                <span
-                  aria-label="Sold out today"
-                  className="pointer-events-none absolute right-[16px] top-[16px] z-10 inline-flex items-center rounded-full bg-rose-700 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-white shadow-xs"
-                >
-                  Sold Out
-                </span>
-              ) : inCart ? (
-                <span
-                  aria-label={`${stats.totalQty} in cart`}
-                  className="pointer-events-none absolute right-[18px] top-[18px] z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0D1C11] px-1.5 text-[10px] font-extrabold tabular-nums text-[#DFB96F] shadow-xs ring-1 ring-[#DFB96F]/55"
-                >
-                  ×{stats.totalQty}
-                </span>
-              ) : null}
-
               {/* Dish Title, Gold Flourish, Description & Single-Line Culinary Ribbon */}
               <div className="relative z-10 px-1">
                 <button
@@ -527,101 +451,36 @@ export function RestaurantMenuBoard({
                 )}
               </div>
 
-              {/* Recessed Warm-Parchment Heritage Price & Action Footer Band */}
+              {/* Recessed Warm-Parchment Heritage Serving & View Dish Footer Band */}
               <div className="relative z-10 mt-3.5 rounded-[12px] border border-[#C69C4E]/42 bg-gradient-to-b from-[#EDE1C5]/92 to-[#E2D1AD]/95 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.68)]">
-                {/* Mobile: Price + Action on clean top row, full untruncated serving highlight underneath · Desktop: Centered Price, Serving, Divider, Customize + Add */}
-                <div className="md:block">
-                  <div className="flex items-center justify-between gap-2.5 md:block">
-                    <div className="min-w-0 text-left md:text-center">
-                      <p className="font-sans text-[20px] font-extrabold leading-none tracking-tight tabular-nums text-[#0D1C11] md:text-[18.5px]">
-                        {formatPeso(dish.price)}
-                      </p>
-                      {dish.serving && (
-                        <p className="mt-1 hidden truncate text-[10.5px] font-semibold text-[#6A4E27] md:block">
-                          {dish.serving}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Subtle antique-gold tapered divider on desktop */}
-                    <div
-                      aria-hidden="true"
-                      className="my-2 hidden h-px w-full bg-gradient-to-r from-transparent via-[#B88B3D]/45 to-transparent md:block"
-                    />
-
-                    <div className="flex shrink-0 items-center justify-end gap-2 md:justify-center">
-                      {isSoldOut ? (
-                        <span className="inline-flex h-[32px] items-center rounded-full border border-rose-700/35 bg-rose-100/95 px-3.5 text-[11px] font-extrabold uppercase tracking-wider text-rose-800">
-                          Sold Out Today
-                        </span>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onCustomizeDish && onCustomizeDish(dish)}
-                            className="hidden min-h-[32px] items-center gap-1 rounded-full border border-[#B88B3D]/48 bg-[#FAF6EC]/94 px-3 py-1 text-[11px] font-semibold text-[#0D1C11] shadow-xs transition hover:border-[#0D1C11] hover:bg-[#FAF6EC] md:inline-flex"
-                          >
-                            <SlidersHorizontal
-                              className="h-3 w-3 text-[#8E6526]"
-                              aria-hidden="true"
-                            />
-                            <span>Customize</span>
-                          </button>
-
-                          {inCart ? (
-                            <div className="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-[#DFB96F]/65 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-2 text-xs font-extrabold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] md:h-auto md:min-h-[32px] md:px-2 md:py-0.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onUpdateTrayQty &&
-                                  onUpdateTrayQty(
-                                    stats.latestEntry.key,
-                                    stats.latestEntry.quantity - 1
-                                  )
-                                }
-                                aria-label={`Remove one ${dish.name}`}
-                                className="flex h-6 w-6 items-center justify-center rounded-full text-[#DFB96F] transition hover:bg-[#FAF6EC]/12"
-                              >
-                                <Minus className="h-3 w-3" aria-hidden="true" />
-                              </button>
-                              <span className="min-w-[16px] text-center tabular-nums">
-                                {stats.totalQty}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => onQuickAdd && onQuickAdd(dish)}
-                                aria-label={`Add one more ${dish.name}`}
-                                className="flex h-6 w-6 items-center justify-center rounded-full text-[#DFB96F] transition hover:bg-[#FAF6EC]/12"
-                              >
-                                <Plus className="h-3 w-3" aria-hidden="true" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => onQuickAdd && onQuickAdd(dish)}
-                              className="inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/45 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-4 text-xs font-bold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] transition hover:border-[#DFB96F]/80 hover:from-[#1F3725] hover:to-[#112416] active:scale-95 md:h-auto md:min-h-[32px] md:px-3.5 md:py-1 md:text-[11px]"
-                            >
-                              <Plus
-                                className="h-3.5 w-3.5 stroke-[2.5] text-[#DFB96F]"
-                                aria-hidden="true"
-                              />
-                              <span>Add</span>
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Mobile full-width serving detail so "Free Soup Refills" / "Good for 2–3" is never clipped */}
-                  {dish.serving && (
-                    <div className="mt-2 border-t border-[#B88B3D]/25 pt-1.5 text-left md:hidden">
-                      <p className="text-[11px] font-semibold leading-snug text-[#6A4E27]">
-                        {dish.serving}
-                      </p>
-                    </div>
+                <div className="flex items-center justify-between gap-2.5 md:flex-col md:gap-2">
+                  {dish.serving ? (
+                    <p className="min-w-0 text-left text-[11px] font-semibold leading-snug text-[#5D431F] md:text-center md:text-[11px]">
+                      {dish.serving}
+                    </p>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-[#6A4E27]">
+                      Served Fresh
+                    </span>
                   )}
+
+                  {/* Subtle antique-gold tapered divider on desktop */}
+                  <div
+                    aria-hidden="true"
+                    className="hidden h-px w-full bg-gradient-to-r from-transparent via-[#B88B3D]/45 to-transparent md:block"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => openDishModal(dish)}
+                    className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/45 bg-gradient-to-b from-[#172B1C] to-[#0B190F] px-3.5 text-[11px] font-bold text-[#FAF6EC] shadow-[0_6px_14px_-5px_rgba(8,19,11,0.75)] transition hover:border-[#DFB96F]/80 hover:from-[#1F3725] hover:to-[#112416] active:scale-95 md:w-full"
+                  >
+                    <span>View Dish</span>
+                    <ArrowRight
+                      className="h-3 w-3 shrink-0 text-[#DFB96F]"
+                      aria-hidden="true"
+                    />
+                  </button>
                 </div>
               </div>
             </div>
@@ -694,14 +553,12 @@ export function RestaurantMenuBoard({
                 legend={[]}
                 eyebrow="Hapag ng PIYO · Best Sellers"
                 heading="PIYO Favorites, From Hearth to Table."
-                caption="Hover or tap any plate to inspect, swipe to browse PIYO favorites, or select a dish to order or customize."
+                caption="Hover or tap any plate to inspect, swipe to browse PIYO favorites, or explore all 59 dishes."
                 autoplay={false}
                 speed={28}
-                onAdd={handleConveyorAdd}
                 onCustomize={handleConveyorCustomize}
                 labels={{
-                  add: 'Add to order',
-                  customize: 'Customize',
+                  customize: 'View Full Dish',
                   close: 'Close',
                   previous: 'Previous bestseller',
                   next: 'Next bestseller',
@@ -786,9 +643,9 @@ export function RestaurantMenuBoard({
                   </h2>
                 </div>
 
-                {/* Right: Inline Minimal Search (Desktop) + Sleek Cart Pill */}
+                {/* Right: Inline Minimal Search (Desktop) */}
                 <div className="flex items-center justify-end gap-2.5">
-                  <div className="relative hidden w-48 lg:block xl:w-60">
+                  <div className="relative hidden w-52 lg:block xl:w-64">
                     <Search
                       className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C6834]"
                       aria-hidden="true"
@@ -799,7 +656,7 @@ export function RestaurantMenuBoard({
                       value={portalSearch}
                       onChange={(e) => setPortalSearch(e.target.value)}
                       placeholder={`Search ${MENU_ITEMS.length} dishes…`}
-                      aria-label="Search PIYO online menu"
+                      aria-label="Search PIYO menu"
                       className="h-9 w-full rounded-full border border-[#0D1C11]/14 bg-[#FAF6EC]/85 pl-8.5 pr-7 text-xs text-[#0D1C11] placeholder-[#6A7B6F] transition focus:border-[#9D752E] focus:bg-[#FAF6EC] focus:outline-none"
                     />
                     {portalSearch && (
@@ -813,34 +670,8 @@ export function RestaurantMenuBoard({
                       </button>
                     )}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={onOpenTray}
-                    aria-label={
-                      trayCount > 0
-                        ? `Open order cart (${trayCount} items, ${formatPeso(trayTotal)})`
-                        : 'Open order cart'
-                    }
-                    title="Open order cart"
-                    className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-xs transition sm:h-9 sm:w-auto sm:gap-2 sm:px-4 sm:text-xs sm:font-semibold ${
-                      trayCount > 0
-                        ? 'bg-[#DFB96F] text-[#08130B] ring-1 ring-[#0D1C11]/15 hover:bg-[#E7C88B]'
-                        : 'bg-[#0D1C11] text-[#F5EFE2] hover:bg-[#172B1C]'
-                    }`}
-                  >
-                    <ShoppingBag className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-                    {trayCount > 0 && (
-                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0D1C11] px-1 text-[10px] font-extrabold text-[#DFB96F] ring-2 ring-[#F5EFE2] sm:hidden">
-                        {trayCount}
-                      </span>
-                    )}
-                    <span className="hidden whitespace-nowrap sm:inline">
-                      {trayCount > 0
-                        ? `Cart (${trayCount}) · ${formatPeso(trayTotal)}`
-                        : 'Cart'}
-                    </span>
-                  </button>
+                  {/* Balance spacer on mobile/tablet so centered title remains dead-center */}
+                  <span aria-hidden="true" className="h-8 w-8 shrink-0 lg:hidden" />
                 </div>
               </div>
 
@@ -1000,9 +831,7 @@ export function RestaurantMenuBoard({
 
               <div
                 ref={lockedScrollRef}
-                className={`relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 sm:pt-5 lg:pt-6 ${
-                  trayCount > 0 ? 'pb-24 sm:pb-20' : 'pb-8 lg:pb-9'
-                }`}
+                className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-8 pt-4 sm:pt-5 lg:pb-9 lg:pt-6"
                 style={{
                   backgroundImage: `radial-gradient(ellipse 64% 38% at 50% 0%, rgba(223,185,111,0.11) 0%, transparent 72%), ${SOLIHIYA_BG}`,
                   backgroundSize: '100% 100%, 64px 64px',

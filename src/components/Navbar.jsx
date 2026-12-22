@@ -2,11 +2,10 @@ import React, { useEffect, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   Home,
+  BookOpen,
   UtensilsCrossed,
-  ShoppingBag,
   MapPin,
   Phone,
-  Calendar,
 } from 'lucide-react';
 import { RESTAURANT_INFO } from '../data/menuData';
 
@@ -234,7 +233,7 @@ export function Navbar({
             })}
           </nav>
 
-          {/* Right Action Cluster — Minimal Equal-Size Circular Icons on Mobile, Full Pills on Desktop */}
+          {/* Right Action Cluster — Clean Call Icon on Mobile, Visit CTA on Desktop */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {/* Quick Call Icon on Mobile */}
             <a
@@ -246,91 +245,14 @@ export function Navbar({
               <Phone className="h-4 w-4 text-[#DFB96F]" />
             </a>
 
-            {/* Tray Button — Same 36x36 Minimal Circle on Mobile, Full Badge Pill on Desktop */}
+            {/* PIYO Warm Gold Visit Us CTA (Desktop & Tablet) */}
             <button
               type="button"
-              onClick={onOpenTray}
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/[0.05] text-[#FAF6EC] transition hover:border-[#DFB96F]/50 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] md:h-auto md:min-h-[38px] md:w-auto md:gap-1.5 md:rounded-lg md:border-white/15 md:bg-white/[0.04] md:px-3 md:py-1.5 md:text-xs md:font-medium md:hover:border-white/30"
-              aria-label={`Open order tray with ${trayCount} items`}
-              title="Open order tray"
-            >
-              <ShoppingBag className="h-4 w-4 shrink-0 text-[#DFB96F] md:h-3.5 md:w-3.5" />
-
-              {/* Mobile Minimal Corner Badge (never expands button width) */}
-              {trayCount > 0 ? (
-                <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DFB96F] px-1 text-[10px] font-extrabold text-[#08130B] ring-2 ring-[#08130B] md:static md:right-auto md:top-auto md:ring-0">
-                  {trayCount}
-                </span>
-              ) : activeOrderStatus &&
-                activeOrderStatus !== 'completed' &&
-                activeOrderStatus !== 'cancelled' ? (
-                <>
-                  {/* Mobile Live Status Dot */}
-                  <span
-                    className={`absolute -right-0.5 -top-0.5 flex h-3 w-3 items-center justify-center rounded-full ring-2 ring-[#08130B] md:hidden ${
-                      activeOrderStatus === 'ready'
-                        ? 'bg-emerald-400'
-                        : 'bg-[#DFB96F]'
-                    }`}
-                  >
-                    <span
-                      className={`h-full w-full animate-ping rounded-full opacity-75 ${
-                        activeOrderStatus === 'ready'
-                          ? 'bg-emerald-300'
-                          : 'bg-[#DFB96F]'
-                      }`}
-                    />
-                  </span>
-
-                  {/* Desktop Status Pill */}
-                  <span
-                    className={`hidden items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold md:inline-flex ${
-                      activeOrderStatus === 'ready'
-                        ? 'bg-emerald-400 text-emerald-950'
-                        : 'bg-[#DFB96F]/20 text-[#DFB96F]'
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        activeOrderStatus === 'ready'
-                          ? 'bg-emerald-900'
-                          : 'animate-pulse bg-[#DFB96F]'
-                      }`}
-                    />
-                    <span>
-                      {activeOrderStatus === 'ready'
-                        ? activeOrdersCount > 1
-                          ? `${activeOrdersCount} · Ready!`
-                          : 'Ready!'
-                        : activeOrdersCount > 1
-                        ? `${activeOrdersCount} Live`
-                        : activeOrderStatus === 'pending_payment'
-                        ? 'Verifying Pay'
-                        : activeOrderStatus === 'preparing'
-                        ? 'Cooking'
-                        : activeOrderStatus === 'accepted'
-                        ? 'Accepted'
-                        : 'Live'}
-                    </span>
-                  </span>
-                </>
-              ) : null}
-            </button>
-
-            {/* PIYO Warm Gold Book a Table CTA (Desktop & Tablet) */}
-            <button
-              type="button"
-              onClick={() =>
-                onNavigate(
-                  typeof window !== 'undefined' && window.innerWidth < 1024
-                    ? 'book-table'
-                    : 'visit'
-                )
-              }
+              onClick={() => onNavigate('visit')}
               className="hidden min-h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#DFB96F] px-4 py-2 text-xs font-bold tracking-wide text-[#08130B] shadow-sm transition hover:bg-[#E8C988] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF6EC] md:inline-flex"
             >
-              <span>Book a Table</span>
-              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Visit Us</span>
+              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -372,33 +294,30 @@ export function Navbar({
         <div className="mx-auto grid max-w-md grid-cols-4 px-2 pt-1.5">
           {[
             { id: 'home', label: 'Home', icon: Home },
+            { id: 'history', label: 'Story', icon: BookOpen },
             { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
-            { id: 'tray', label: 'Tray', icon: ShoppingBag, badge: trayCount },
             { id: 'visit', label: 'Visit', icon: MapPin },
           ].map((item) => {
             const Icon = item.icon;
             const isActive =
-              item.id !== 'tray' &&
-              (activeSection === item.id ||
-                (item.id === 'home' &&
-                  (activeSection === 'history' ||
-                    activeSection === 'craft' ||
-                    activeSection === 'heritage' ||
-                    activeSection === 'reviews')) ||
-                (item.id === 'menu' && activeSection === 'spotlight') ||
-                (item.id === 'visit' &&
-                  (activeSection === 'book-table' ||
-                    activeSection === 'visit-info')));
+              activeSection === item.id ||
+              (item.id === 'history' &&
+                (activeSection === 'craft' ||
+                  activeSection === 'heritage' ||
+                  activeSection === 'reviews')) ||
+              (item.id === 'menu' && activeSection === 'spotlight') ||
+              (item.id === 'visit' &&
+                (activeSection === 'book-table' ||
+                  activeSection === 'visit-info' ||
+                  activeSection === 'faq'));
 
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
-                aria-label={item.id === 'tray' ? `My Tray (${trayCount} items)` : item.label}
-                onClick={() =>
-                  item.id === 'tray' ? onOpenTray() : onNavigate(item.id)
-                }
+                aria-label={item.label}
+                onClick={() => onNavigate(item.id)}
                 className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11] ${
                   isActive
                     ? 'text-[#0D1C11]'
@@ -411,11 +330,6 @@ export function Navbar({
                   }`}
                 >
                   <Icon className="h-4 w-4" />
-                  {item.badge > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C29645] px-1 text-[10px] font-bold text-[#FAF6EC] ring-2 ring-[#FAF6EC]">
-                      {item.badge}
-                    </span>
-                  )}
                 </span>
                 <span>{item.label}</span>
               </button>

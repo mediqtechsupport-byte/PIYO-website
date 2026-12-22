@@ -11,8 +11,8 @@ export interface ConveyorDish {
   name: string;
   /** One or two sentences for the caption and the dialog. */
   description?: string;
-  /** Price text such as "₱666", shown on the chip, the caption and the dialog. */
-  price: string;
+  /** Optional price text such as "₱666", shown when provided. */
+  price?: string;
   /** Price tier 1–5 used for subtle accent border styling. */
   tier?: DishTier;
   /** Photo of the plate, clipped neatly as a ceramic medallion. */
@@ -24,7 +24,7 @@ export interface ConveyorDish {
 }
 
 export interface SushiConveyorMenuLabels {
-  add: string;
+  add?: string;
   customize?: string;
   close: string;
   previous: string;
@@ -796,7 +796,6 @@ export function SushiConveyorMenu({
   const roving = active ?? center;
   const tiers = legendEntries(items, legend);
   const g = geo;
-  const control = "inline-flex size-9 items-center justify-center rounded-full border border-[#DFB96F]/28 bg-[#0A160E]/55 text-[#EAE0C8] backdrop-blur-md outline-none transition-colors duration-200 hover:border-[#DFB96F]/75 hover:bg-[#DFB96F]/14 hover:text-[#FFF8EA] focus-visible:ring-2 focus-visible:ring-[#DFB96F] motion-reduce:transition-none";
 
   const header = (eyebrow || heading || tiers.length > 0) && (
     <div className={wide ? "flex w-full flex-col items-start gap-3 text-left" : "flex flex-col items-center gap-1 px-2 text-center sm:gap-2"}>
@@ -864,7 +863,9 @@ export function SushiConveyorMenu({
               {pad(currentNum + 1)} / {pad(count)}
             </span>
             <span>{current.name}</span>
-            <span className="font-sans text-sm font-semibold tabular-nums text-[#DFB96F] sm:text-[15px]">· {current.price}</span>
+            {current.price ? (
+              <span className="font-sans text-sm font-semibold tabular-nums text-[#DFB96F] sm:text-[15px]">· {current.price}</span>
+            ) : null}
           </>
         ) : (
           caption
@@ -875,22 +876,6 @@ export function SushiConveyorMenu({
           {current.description}
         </p>
       )}
-    </div>
-  );
-
-  const controls = count > 1 && (
-    <div className="relative z-10 flex items-center justify-center gap-1.5">
-      <button type="button" data-control="previous" aria-label={labels.previous} onClick={() => go((live.current.active ?? sim.current.center) - 1, false)} className={control}>
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-      </button>
-      <button type="button" data-control="pause" aria-label={labels.pause ?? DEFAULT_LABELS.pause} aria-pressed={paused} onClick={togglePause} className={control}>
-        {paused
-          ? <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor"><path d="M5 3.4v9.2a.6.6 0 0 0 .9.5l7.4-4.6a.6.6 0 0 0 0-1L5.9 2.9a.6.6 0 0 0-.9.5Z" /></svg>
-          : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor"><rect x="4.5" y="3.5" width="2.2" height="9" rx="0.7" /><rect x="9.3" y="3.5" width="2.2" height="9" rx="0.7" /></svg>}
-      </button>
-      <button type="button" data-control="next" aria-label={labels.next} onClick={() => go((live.current.active ?? sim.current.center) + 1, false)} className={control}>
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
-      </button>
     </div>
   );
 
@@ -1025,7 +1010,7 @@ export function SushiConveyorMenu({
             data-dish={i}
             data-active={isActive || undefined}
             tabIndex={i === roving ? 0 : -1}
-            aria-label={`${item.name}, ${item.price}`}
+            aria-label={item.price ? `${item.name}, ${item.price}` : item.name}
             aria-describedby={`${uid}-caption`}
             aria-haspopup="dialog"
             aria-current={isActive || undefined}
@@ -1071,9 +1056,11 @@ export function SushiConveyorMenu({
                 <span data-chip className={`absolute bottom-[8px] left-0 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/35 bg-[#0A160E]/92 py-1.5 pl-2.5 pr-3 text-[11px] font-semibold leading-none text-[#FAF6EC] shadow-[0_12px_26px_-6px_rgba(0,0,0,0.78)] backdrop-blur-md transition-[opacity,transform,translate] duration-300 motion-reduce:transition-none ${isActive && lifted !== i ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}>
                   <span className={`size-1.5 rounded-full ${item.soldOut ? "bg-rose-500" : "bg-[#DFB96F]"}`} />
                   {item.name}
-                  <span className={`tabular-nums ${item.soldOut ? "text-rose-400" : "text-[#DFB96F]"}`}>
-                    {item.soldOut ? "SOLD OUT" : item.price}
-                  </span>
+                  {(item.soldOut || item.price) && (
+                    <span className={`tabular-nums ${item.soldOut ? "text-rose-400" : "text-[#DFB96F]"}`}>
+                      {item.soldOut ? "SOLD OUT" : item.price}
+                    </span>
+                  )}
                 </span>
               </span>
             </span>
@@ -1103,7 +1090,6 @@ export function SushiConveyorMenu({
             {captionNode}
             <div className="flex flex-wrap items-center gap-3.5 pt-1">
               {action}
-              {controls}
             </div>
           </div>
           <div className="min-w-0 w-full lg:-mt-4 xl:translate-x-4 2xl:translate-x-8">
@@ -1131,7 +1117,7 @@ export function SushiConveyorMenu({
           broken={!!failed[items[openIndex].id]}
           source={openSource}
           onLift={onLift}
-          onAdd={onDialogAdd}
+          onAdd={onAdd ? onDialogAdd : undefined}
           onCustomize={onCustomize ? onDialogCustomize : undefined}
           onClose={onDialogClose}
         />
@@ -1150,7 +1136,7 @@ function DishDialog({ uid, item, index, total, labels, reduced, broken, source, 
   broken: boolean;
   source: () => DOMRect | null;
   onLift: (lifted: boolean) => void;
-  onAdd: () => void;
+  onAdd?: () => void;
   onCustomize?: () => void;
   onClose: () => void;
 }) {
@@ -1253,7 +1239,7 @@ function DishDialog({ uid, item, index, total, labels, reduced, broken, source, 
   };
 
   const add = () => {
-    if (added || closing.current) return;
+    if (!onAdd || added || closing.current) return;
     onAdd();
     setAdded(true);
     timer.current = window.setTimeout(dismiss, reduced ? 0 : 450);
@@ -1292,22 +1278,37 @@ function DishDialog({ uid, item, index, total, labels, reduced, broken, source, 
             </ul>
           )}
           <div className="mt-2 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-            <p className="text-2xl font-extrabold tabular-nums tracking-tight text-[#0D1C11]">{item.price}</p>
+            {item.price ? (
+              <p className="text-2xl font-extrabold tabular-nums tracking-tight text-[#0D1C11]">{item.price}</p>
+            ) : null}
             {item.soldOut ? (
               <span className="inline-flex items-center gap-2 rounded-full border border-rose-700/30 bg-rose-100 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-rose-800">
                 Sold Out Today
               </span>
             ) : (
               <>
-                <button type="button" data-add onClick={add} className="inline-flex items-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-sm font-bold text-[#F5EFE2] shadow-sm outline-none transition-[transform,translate,box-shadow,background-color] hover:-translate-y-px hover:bg-[#182A1B] hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#0D1C11] motion-reduce:transition-none">
-                  {added
-                    ? <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
-                    : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>}
-                  {labels.add}
-                </button>
+                {onAdd && (
+                  <button type="button" data-add onClick={add} className="inline-flex items-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-sm font-bold text-[#F5EFE2] shadow-sm outline-none transition-[transform,translate,box-shadow,background-color] hover:-translate-y-px hover:bg-[#182A1B] hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#0D1C11] motion-reduce:transition-none">
+                    {added
+                      ? <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+                      : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>}
+                    {labels.add}
+                  </button>
+                )}
                 {onCustomize && (
-                  <button type="button" onClick={onCustomize} className="hidden items-center gap-1.5 rounded-full border border-[#0D1C11]/30 bg-[#EAE0CA] px-4 py-2.5 text-sm font-bold text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-[#DFD2B6] md:inline-flex">
-                    {labels.customize ?? "Customize"}
+                  <button
+                    type="button"
+                    onClick={onCustomize}
+                    className={
+                      onAdd
+                        ? "hidden items-center gap-1.5 rounded-full border border-[#0D1C11]/30 bg-[#EAE0CA] px-4 py-2.5 text-sm font-bold text-[#0D1C11] transition hover:border-[#0D1C11] hover:bg-[#DFD2B6] md:inline-flex"
+                        : "inline-flex items-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-sm font-bold text-[#F5EFE2] shadow-sm transition hover:-translate-y-px hover:bg-[#182A1B] hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#0D1C11]"
+                    }
+                  >
+                    <span>{labels.customize ?? "View Full Dish"}</span>
+                    {!onAdd && (
+                      <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 text-[#DFB96F]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8h9M9 4.5 12.5 8 9 11.5" /></svg>
+                    )}
                   </button>
                 )}
               </>

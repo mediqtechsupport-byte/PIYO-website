@@ -295,11 +295,54 @@ html[data-staff-view="true"] {
   box-shadow: 0 2px 6px rgba(8, 19, 11, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
+/* Vertical Marquee smooth infinite keyframes for #reviews guest note wall */
+@keyframes scroll-up-smooth {
+  0% {
+    transform: translate3d(0, 0%, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes scroll-down-smooth {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0%, 0);
+  }
+}
+
+.animate-scroll-up-smooth {
+  animation: scroll-up-smooth 38s linear infinite;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.animate-scroll-down-smooth {
+  animation: scroll-down-smooth 42s linear infinite;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scroll-up-smooth,
+  .animate-scroll-down-smooth {
+    animation: none !important;
+  }
+  .reviews-marquee-viewport {
+    overflow-y: auto !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+}
+
 /* Laptop / short-height desktop adaptive framing (preserves tall PC monitor layout untouched above 820px height) */
 @media (min-width: 768px) and (max-height: 820px) {
   #reviews {
-    padding-top: 1.5rem;
-    padding-bottom: 1.5rem;
+    padding-top: 1.1rem;
+    padding-bottom: 1.1rem;
   }
   #reviews .reviews-title {
     margin-top: 0.25rem;
@@ -307,8 +350,14 @@ html[data-staff-view="true"] {
     line-height: 1.1;
   }
   #reviews .reviews-crest {
-    margin-top: 0.6rem;
-    padding: 0.35rem 1.15rem;
+    margin-top: 0.5rem;
+    padding: 0.3rem 1.1rem;
+  }
+  #reviews .reviews-marquee-wrap {
+    margin-top: 0.9rem;
+  }
+  #reviews .reviews-marquee-viewport {
+    height: min(500px, calc(var(--page-stage-h, 660px) - 125px));
   }
   #reviews .reviews-grid {
     margin-top: 1.45rem;
@@ -367,15 +416,21 @@ html[data-staff-view="true"] {
 
 @media (min-width: 768px) and (max-height: 690px) {
   #reviews {
-    padding-top: 0.85rem;
-    padding-bottom: 0.95rem;
+    padding-top: 0.65rem;
+    padding-bottom: 0.7rem;
   }
   #reviews .reviews-title {
     font-size: 1.6rem;
   }
   #reviews .reviews-crest {
-    margin-top: 0.4rem;
-    padding: 0.25rem 0.95rem;
+    margin-top: 0.35rem;
+    padding: 0.22rem 0.9rem;
+  }
+  #reviews .reviews-marquee-wrap {
+    margin-top: 0.6rem;
+  }
+  #reviews .reviews-marquee-viewport {
+    height: min(430px, calc(var(--page-stage-h, 580px) - 110px));
   }
   #reviews .reviews-grid {
     margin-top: 1rem;

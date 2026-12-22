@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { X, Flame, Sparkles, UtensilsCrossed, MapPin } from 'lucide-react';
 import DishOrbitCarousel, { type Dish } from '@/components/ui/dish-orbit-carousel';
 import { MENU_ITEMS } from '../data/menuData';
-import { formatPeso } from '../utils/hours';
 
 const SPOTLIGHT_META = [
   {
@@ -65,7 +64,6 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     eyebrow: '#1 Negros Signature · Free soup refills',
     label: 'Bacolod Cansi',
     rankLabel: '#1',
-    priceLabel: '₱666',
     servingNote: 'Free Soup Refills',
     chef: 'PIYO Kitchen',
     kitchen: 'Tagaytay–Nasugbu Hwy · Km. 64',
@@ -88,7 +86,6 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     eyebrow: '#2 Charcoal sinugba signature',
     label: 'Chicken Inasal',
     rankLabel: '#2',
-    priceLabel: '₱366',
     servingNote: 'Outdoor Charcoal',
     chef: 'Charcoal Grill',
     kitchen: 'Smoke-free indoor dining hall',
@@ -111,7 +108,6 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     eyebrow: '#3 Cast-iron Tagaytay warmer',
     label: 'Sizzling Bulalo',
     rankLabel: '#3',
-    priceLabel: '₱953',
     servingNote: 'Sharing Platter',
     chef: 'Steak Skillet',
     kitchen: 'Served piping hot at the table',
@@ -133,7 +129,6 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     eyebrow: '#4 Family sharing centerpiece',
     label: 'Crispy Pata',
     rankLabel: '#4',
-    priceLabel: '₱1,379',
     servingNote: 'Good for 3–4',
     chef: 'Family Feast',
     kitchen: '6–8 Seater Family Tables',
@@ -155,7 +150,6 @@ const PIYO_ORBIT_DISHES: Dish[] = [
     eyebrow: '#5 Filipino classic meets 10" pizza',
     label: 'Adobo Pizza',
     rankLabel: '#5',
-    priceLabel: '₱677',
     servingNote: '10" · 8 Slices',
     chef: 'Artisan Oven',
     kitchen: '8 Slices · Great for Sharing',
@@ -179,9 +173,8 @@ type SignatureOrbitSectionProps = {
 
 export function SignatureOrbitSection({
   onSelectMenuDish,
-  soldOutIds = [],
+  soldOutIds: _soldOutIds = [],
 }: SignatureOrbitSectionProps) {
-  const soldOutSet = React.useMemo(() => new Set(soldOutIds), [soldOutIds]);
   const [storyIndex, setStoryIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -212,7 +205,6 @@ export function SignatureOrbitSection({
   const activeMenuDish = activeStoryMeta
     ? MENU_ITEMS.find((item) => item.id === activeStoryMeta.menuId)
     : undefined;
-  const activeDishSoldOut = activeMenuDish ? soldOutSet.has(activeMenuDish.id) : false;
 
   return (
     <section
@@ -306,25 +298,17 @@ export function SignatureOrbitSection({
                   Close
                 </button>
                 {activeMenuDish && onSelectMenuDish && (
-                  activeDishSoldOut ? (
-                    <span className="flex flex-1 items-center justify-center rounded-full border border-rose-700/25 bg-rose-50 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-rose-800">
-                      Sold Out Today
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStoryIndex(null);
-                        onSelectMenuDish(activeMenuDish);
-                      }}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-xs font-bold text-[#FAF6EC] shadow-sm hover:bg-[#152517]"
-                    >
-                      <UtensilsCrossed className="h-4 w-4 text-[#D8B36A]" />
-                      <span>
-                        Customize &amp; Order · {formatPeso(activeMenuDish.price)}
-                      </span>
-                    </button>
-                  )
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStoryIndex(null);
+                      onSelectMenuDish(activeMenuDish);
+                    }}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0D1C11] px-5 py-2.5 text-xs font-bold text-[#FAF6EC] shadow-sm hover:bg-[#152517]"
+                  >
+                    <UtensilsCrossed className="h-4 w-4 text-[#D8B36A]" />
+                    <span>View Full Dish Details</span>
+                  </button>
                 )}
               </div>
             </div>

@@ -596,7 +596,7 @@ export function DishOrbitCarousel({
 
         <div className="dsh-acts">
           <button type="button" className="dsh-btn" onClick={() => dish && onPlay?.(dish, index)}>{Icon.play}Kitchen story</button>
-          <button type="button" className="dsh-btn" onClick={() => dish && onOrder?.(dish, index)}>{Icon.order}Order dish</button>
+          <button type="button" className="dsh-btn" onClick={() => dish && onOrder?.(dish, index)}>{Icon.order}View dish</button>
         </div>
 
         <div className="dsh-card">
@@ -626,7 +626,7 @@ export function DishOrbitCarousel({
                 <div className="dsh-react">
                   <button type="button" className="dsh-btn dsh-like" tabIndex={i === index ? 0 : -1}
                     onClick={() => onOrder?.(d, i)}>
-                    {d.priceLabel ?? "Order"}
+                    {d.priceLabel ?? "View details"}
                   </button>
                   {d.servingNote ? <span className="dsh-note">{d.servingNote}</span> : null}
                 </div>

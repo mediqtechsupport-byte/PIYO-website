@@ -1,14 +1,14 @@
 import React from 'react';
 import {
   Star,
-  Quote,
   ArrowUpRight,
-  Calendar,
+  MapPin,
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
 import { MENU_ITEMS, RESTAURANT_INFO, TESTIMONIALS } from '../data/menuData';
 import { useSectionReveal } from '../hooks/useSectionReveal';
+import TestimonialsVerticalMarquee from '@/components/ui/testimonials-with-verticalmarquee';
 
 const SOLIHIYA_GOLD_BG =
   "url(\"data:image/svg+xml,%3Csvg width='48' height='48' viewBox='0 0 48 48' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23DFB96F' stroke-width='0.8'%3E%3Cpath d='M0 24H48M24 0V48M0 0L48 48M48 0L0 48' opacity='0.35'/%3E%3Crect x='12' y='12' width='24' height='24' rx='3'/%3E%3C/g%3E%3C/svg%3E\")";
@@ -49,9 +49,9 @@ const COLLAGE_TILES = [
     delay: '220ms',
     image: './images/dish-refreshers.jpg',
     alt: 'PIYO Tropical Fruit Coolers and Mango Dragon Swirl shakes',
-    eyebrow: 'Tropical Coolers · ₱197',
+    eyebrow: 'Tropical Coolers',
     title: 'Mango Dragon Swirl',
-    cta: 'Order',
+    cta: 'View',
     dishId: 'mango-dragon-swirl',
   },
   {
@@ -60,9 +60,9 @@ const COLLAGE_TILES = [
     delay: '170ms',
     image: './images/dish-pasta-pizza.jpg',
     alt: 'Creamy Fettuccine and Filipino Pork Adobo 10-inch Pizza',
-    eyebrow: 'Artisan 10″ Pizza · ₱677',
+    eyebrow: 'Artisan 10″ Pizza',
     title: 'Pork Adobo Pizza',
-    cta: 'Order',
+    cta: 'View',
     dishId: 'pork-adobo-pizza',
   },
   {
@@ -71,55 +71,34 @@ const COLLAGE_TILES = [
     delay: '280ms',
     image: './images/dish-specials.jpg',
     alt: 'Crispy Pata and Sizzling Sisig family sharing platter',
-    eyebrow: 'Sharing Feast · ₱1,379',
+    eyebrow: 'Family Sharing Feast',
     title: 'Crispy Pata Platter',
-    cta: 'Order',
+    cta: 'View',
     dishId: 'crispy-pata',
   },
 ];
 
 const REVIEW_DISH_LINKS = {
   averilla: 'bacolod-cansi',
-  'foodpanda-highlights': 'bacolod-chicken-inasal',
-  'km64-venue': 'crispy-pata',
+  gasis: 'bacolod-cansi',
+  pearson: 'bacolod-chicken-inasal',
+  'jo-martin': 'cheesy-beef-lumpia',
+  'doug-smyth': 'pork-adobo-pizza',
+  'maybell-torres': 'tagaytay-bulalo',
 };
 
-const NOTE_STYLES = [
-  {
-    cardTilt: 'md:-rotate-[1.35deg] md:hover:rotate-0 md:hover:-translate-y-1.5',
-    tapeTilt: '-rotate-[2.4deg]',
-  },
-  {
-    cardTilt: 'md:translate-y-2 md:rotate-[0.65deg] md:hover:rotate-0 md:hover:-translate-y-1',
-    tapeTilt: 'rotate-[1.6deg]',
-  },
-  {
-    cardTilt: 'md:rotate-[1.25deg] md:hover:rotate-0 md:hover:-translate-y-1.5',
-    tapeTilt: '-rotate-[1.9deg]',
-  },
-];
-
-function TornPaperEdge() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 360 14"
-      preserveAspectRatio="none"
-      className="pointer-events-none block h-[13px] w-full -mt-px text-[#EFE5CE]"
-    >
-      <path
-        d="M0 0 H360 V6.5 L351 11 L342 5.5 L331 12 L321 6 L310 11.5 L299 5 L288 12.5 L276 6.5 L265 11.5 L254 5.5 L243 12 L231 6 L220 11 L209 5.5 L197 12.5 L186 6 L175 11.5 L164 5 L152 12 L141 6.5 L130 11 L119 5.5 L107 12.5 L96 6 L85 11.5 L73 5.5 L62 12 L51 6 L40 11.5 L29 5 L18 11.5 L8 6.5 L0 9.5 Z"
-        fill="currentColor"
-      />
-      <path
-        d="M0 9.5 L8 6.5 L18 11.5 L29 5 L40 11.5 L51 6 L62 12 L73 5.5 L85 11.5 L96 6 L107 12.5 L119 5.5 L130 11 L141 6.5 L152 12 L164 5 L175 11.5 L186 6 L197 12.5 L209 5.5 L220 11 L231 6 L243 12 L254 5.5 L265 11.5 L276 6.5 L288 12.5 L299 5 L310 11.5 L321 6 L331 12 L342 5.5 L351 11 L360 6.5"
-        fill="none"
-        stroke="rgba(13,28,17,0.14)"
-        strokeWidth="1"
-      />
-    </svg>
-  );
-}
+const MARQUEE_TESTIMONIALS = TESTIMONIALS.map((item) => ({
+  id: item.id,
+  name: item.author,
+  handle: item.source,
+  review: item.quote,
+  photo: item.photo,
+  photoAlt: item.photoAlt,
+  ratings: item.ratings,
+  highlightDish: item.highlightDish,
+  dishId: REVIEW_DISH_LINKS[item.id],
+  ratingStars: 5,
+}));
 
 export function HeritageAndReviews({
   onSelectDishById,
@@ -127,7 +106,6 @@ export function HeritageAndReviews({
   onReserveTable,
 }) {
   const [heritageRef, heritageRevealed] = useSectionReveal(0.06);
-  const [reviewsRef, reviewsRevealed] = useSectionReveal(0.06);
 
   const handleTileActivate = (tile) => {
     if (tile.dishId && onSelectDishById) {
@@ -303,11 +281,11 @@ export function HeritageAndReviews({
                   onClick={onReserveTable}
                   className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#DFB96F] px-5 py-2 text-xs font-bold tracking-wide text-[#08130B] shadow-md transition hover:bg-[#E8C988] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F] sm:text-[13px]"
                 >
-                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Reserve a Family Table</span>
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Visit Us at Km. 64</span>
                 </button>
                 <span className="text-[11.5px] text-[#A8BCB0]">
-                  Tap any photo on the right to inspect or order directly.
+                  Tap any photo on the right to inspect the dish.
                 </span>
               </div>
             </div>
@@ -325,11 +303,10 @@ export function HeritageAndReviews({
         </div>
       </section>
 
-      {/* Handcrafted Torn-Parchment Guest Notes & Verified Rating Banner */}
+      {/* Vertical Marquee Torn-Parchment Guest Reviews & Verified Rating Banner */}
       <section
-        ref={reviewsRef}
         id="reviews"
-        className="relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center overflow-x-clip bg-[#0C1B11]/54 py-12 text-[#FAF6EC] sm:py-16"
+        className="relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center overflow-x-clip bg-[#0C1B11]/54 py-8 text-[#FAF6EC] sm:py-10"
       >
         <div aria-hidden="true" data-page-seam className="piyo-page-seam" />
         <div
@@ -337,184 +314,59 @@ export function HeritageAndReviews({
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(223,185,111,0.14),transparent_52%),radial-gradient(circle_at_bottom_right,rgba(13,28,17,0.55),transparent_58%)]"
         />
 
-        <div data-page-stage="reviews" className="relative mx-auto w-full max-w-7xl px-5 sm:px-8 xl:px-14 2xl:px-8">
-          {/* Header + Verified Tagaytay Diner Rating Summary Banner */}
-          <div
-            className="reviews-header piyo-reveal flex flex-col items-center text-center"
-            data-revealed={reviewsRevealed ? 'true' : 'false'}
-          >
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#DFB96F]">
-              Guest Notes &amp; Highlights · Tagaytay
-            </p>
-            <h2 className="reviews-title mt-2 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#FAF6EC] sm:text-4xl">
-              Loved by{' '}
-              <span className="italic font-medium text-[#DFB96F]">
-                Tagaytay Diners
-              </span>
-            </h2>
-
-            {/* Signature Obsidian & Champagne-Gold Rating Summary Crest */}
-            <div className="reviews-crest mt-4 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-[#DFB96F]/30 bg-gradient-to-r from-[#09150C]/95 via-[#102014]/95 to-[#09150C]/95 px-4 py-2.5 shadow-[0_18px_36px_-18px_rgba(0,0,0,0.7)] sm:rounded-full sm:px-6">
-              <div className="flex items-center gap-2">
-                <span className="font-serif text-2xl font-bold leading-none text-[#DFB96F]">
-                  {RESTAURANT_INFO.rating.score}
-                </span>
-                <div className="flex items-center gap-0.5" aria-label={`${RESTAURANT_INFO.rating.score} out of 5 stars`}>
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className="h-3.5 w-3.5 fill-[#DFB96F] text-[#DFB96F]"
-                      aria-hidden="true"
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <span
-                aria-hidden="true"
-                className="hidden h-4 w-px bg-[#DFB96F]/25 sm:inline-block"
-              />
-
-              <span className="text-xs font-medium text-[#E1ECE5]">
-                {RESTAURANT_INFO.rating.breakdown}
-              </span>
-
-              <span
-                aria-hidden="true"
-                className="hidden h-4 w-px bg-[#DFB96F]/25 md:inline-block"
-              />
-
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#DFB96F]">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Facebook &amp; Dine-In Guests</span>
-              </span>
-            </div>
-          </div>
-
-          {/* 3 Handcrafted Torn-Parchment Guest Notes with Subtle Organic Tilt & Deckled Bottom Edge */}
-          <div className="reviews-grid mt-11 grid grid-cols-1 items-stretch gap-10 md:grid-cols-3 md:gap-7">
-            {TESTIMONIALS.map((item, idx) => {
-              const noteStyle = NOTE_STYLES[idx % NOTE_STYLES.length];
-              const linkedDishId = REVIEW_DISH_LINKS[item.id];
-              const scoreChips = [
-                { label: 'Food', value: item.ratings.food },
-                { label: 'Service', value: item.ratings.service },
-                { label: 'Vibe', value: item.ratings.atmosphere },
-              ];
-
-              return (
-                <div
-                  key={item.id}
-                  data-revealed={reviewsRevealed ? 'true' : 'false'}
-                  style={{ transitionDelay: `${95 + idx * 85}ms` }}
-                  className="piyo-reveal-scale flex"
-                >
-                  <article
-                    className={`reviews-card group relative flex w-full flex-col transition-transform duration-300 ease-out will-change-transform ${noteStyle.cardTilt}`}
+        <div data-page-stage="reviews" className="relative mx-auto w-full max-w-7xl px-4 sm:px-8 xl:px-14 2xl:px-8">
+          <TestimonialsVerticalMarquee
+            testimonials={MARQUEE_TESTIMONIALS}
+            eyebrow="Guest Notes & Highlights · Tagaytay"
+            title="Loved by"
+            accentWord="Tagaytay Diners"
+            desktopColumns={3}
+            tabletColumns={2}
+            mobileColumns={1}
+            speed={1}
+            onSelectDishById={onSelectDishById}
+            cardVariant="parchment"
+            headerExtra={
+              <div className="reviews-crest mt-3.5 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-[#DFB96F]/30 bg-gradient-to-r from-[#09150C]/95 via-[#102014]/95 to-[#09150C]/95 px-4 py-2 shadow-[0_18px_36px_-18px_rgba(0,0,0,0.7)] sm:rounded-full sm:px-6">
+                <div className="flex items-center gap-2">
+                  <span className="font-serif text-2xl font-bold leading-none text-[#DFB96F]">
+                    {RESTAURANT_INFO.rating.score}
+                  </span>
+                  <div
+                    className="flex items-center gap-0.5"
+                    aria-label={`${RESTAURANT_INFO.rating.score} out of 5 stars`}
                   >
-                    {/* Hand-Pinned Masking Tape Strip at Top Center */}
-                    <span
-                      aria-hidden="true"
-                      className={`parchment-tape pointer-events-none absolute -top-2.5 left-1/2 z-20 h-5 w-24 -translate-x-1/2 rounded-[2px] ${noteStyle.tapeTilt}`}
-                    />
-
-                    {/* Main Archival Parchment Body */}
-                    <div className="reviews-note-body parchment-note relative flex flex-1 flex-col justify-between rounded-t-xl border-x border-t border-[#E0D2B4] px-5 pb-5 pt-7 text-[#222B23] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.68)] sm:px-6">
-                      {/* Subtle Archival Inner Hairline Border */}
-                      <div
+                    {[...Array(5)].map((_, i) => (
+                      <Star
+                        key={i}
+                        className="h-3.5 w-3.5 fill-[#DFB96F] text-[#DFB96F]"
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-3 top-3 bottom-0 rounded-t-lg border-x border-t border-[#0D1C11]/[0.07]"
                       />
-
-                      <div className="relative">
-                        {/* Stars + Highlight Dish Pill + Quote Mark */}
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-0.5">
-                            {[...Array(5)].map((_, i) => (
-                              <Star
-                                key={i}
-                                className="h-3.5 w-3.5 fill-[#C88E2B] text-[#C88E2B]"
-                                aria-hidden="true"
-                              />
-                            ))}
-                          </div>
-                          <Quote
-                            className="h-4 w-4 text-[#0D1C11]/25"
-                            aria-hidden="true"
-                          />
-                        </div>
-
-                        {item.highlightDish && (
-                          <div className="reviews-dish-wrap mt-2.5">
-                            {linkedDishId && onSelectDishById ? (
-                              <button
-                                type="button"
-                                onClick={() => onSelectDishById(linkedDishId)}
-                                className="inline-flex items-center gap-1 rounded-full border border-[#B08334]/35 bg-[#EFE3C8] px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-[#6E4B11] transition hover:border-[#0D1C11]/40 hover:bg-[#0D1C11] hover:text-[#DFB96F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1C11]"
-                              >
-                                <span>Loved: {item.highlightDish}</span>
-                                <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              </button>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full border border-[#B08334]/30 bg-[#EFE3C8] px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-[#6E4B11]">
-                                Loved: {item.highlightDish}
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        <p className="reviews-quote mt-3 text-[13.5px] leading-[1.68] text-[#253127]">
-                          &ldquo;{item.quote}&rdquo;
-                        </p>
-                      </div>
-
-                      {/* Signature Author Footer + Crisp 3-Chip Rating Row */}
-                      <div className="reviews-footer relative mt-5 border-t border-dashed border-[#0D1C11]/20 pt-3.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="reviews-author truncate font-serif text-lg font-bold text-[#0D1C11]">
-                              — {item.author}
-                            </p>
-                            <p className="truncate text-[11px] font-medium text-[#4D6152]">
-                              {item.source}
-                            </p>
-                          </div>
-                          <img
-                            src="./logo.svg"
-                            alt="PIYO Verified Seal"
-                            className="reviews-seal h-9 w-9 shrink-0 -rotate-6 rounded-full opacity-90 ring-1 ring-[#0D1C11]/25 transition-transform duration-300 group-hover:rotate-0"
-                          />
-                        </div>
-
-                        <div className="reviews-chips mt-3 grid grid-cols-3 gap-1.5">
-                          {scoreChips.map((chip) => (
-                            <div
-                              key={chip.label}
-                              className="reviews-chip flex flex-col items-center rounded-lg border border-[#0D1C11]/10 bg-[#0D1C11]/[0.055] px-2 py-1.5 text-center"
-                            >
-                              <span className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#526557]">
-                                {chip.label}
-                              </span>
-                              <span className="reviews-chip-val mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-bold tabular-nums text-[#0D1C11]">
-                                <span
-                                  aria-hidden="true"
-                                  className="h-1.5 w-1.5 rounded-full bg-[#C29645]"
-                                />
-                                {chip.value}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Authentic Hand-Torn Deckled Paper Bottom Edge */}
-                    <TornPaperEdge />
-                  </article>
+                    ))}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+
+                <span
+                  aria-hidden="true"
+                  className="hidden h-4 w-px bg-[#DFB96F]/25 sm:inline-block"
+                />
+
+                <span className="text-xs font-medium text-[#E1ECE5]">
+                  {RESTAURANT_INFO.rating.breakdown}
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className="hidden h-4 w-px bg-[#DFB96F]/25 md:inline-block"
+                />
+
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#DFB96F]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Instagram &amp; Facebook Guests</span>
+                </span>
+              </div>
+            }
+          />
         </div>
       </section>
     </>

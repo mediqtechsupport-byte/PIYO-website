@@ -1,6 +1,22 @@
 import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Facebook, Instagram, ExternalLink, ArrowRight, QrCode, Lock, Bell, X, Check } from 'lucide-react';
+import {
+  Facebook,
+  Instagram,
+  ExternalLink,
+  ArrowRight,
+  QrCode,
+  Lock,
+  Bell,
+  X,
+  Check,
+  MapPin,
+  Navigation,
+  Compass,
+  Phone,
+  Mail,
+  Clock,
+} from 'lucide-react';
 import { RESTAURANT_INFO, MENU_ITEMS } from './data/menuData';
 import { getTagaytayOpenStatus, formatPeso } from './utils/hours';
 import {
@@ -38,17 +54,25 @@ import { GrillPromiseSection } from './components/GrillPromiseSection';
 import { SignatureOrbitSection } from './components/SignatureOrbitSection';
 import { MenuSection } from './components/MenuSection';
 import { HeritageAndReviews } from './components/HeritageAndReviews';
-import { VisitAndReserveSection } from './components/VisitAndReserveSection';
 import { QuickAnswersFaq } from './components/QuickAnswersFaq';
 import { SectionScrollRail } from './components/SectionScrollRail';
 import { useSectionReveal } from './hooks/useSectionReveal';
 
-// Code-split heavy overlays & staff KDS so initial customer page load parses <40% of the JS bundle
+// Toggle to `true` when ready to re-enable public online ordering, table QR, and 50% deposit reservations.
+// All ordering, checkout, reservation, and /kitchen/ staff files stay intact and dormant in the codebase.
+const ORDERING_ENABLED = false;
+
+// Code-split heavy overlays & staff KDS so initial customer page load stays lean
 const DishDetailModal = lazy(() =>
   import('./components/DishDetailModal').then((m) => ({ default: m.DishDetailModal }))
 );
 const OrderTrayDrawer = lazy(() =>
   import('./components/OrderTrayDrawer').then((m) => ({ default: m.OrderTrayDrawer }))
+);
+const VisitAndReserveSection = lazy(() =>
+  import('./components/VisitAndReserveSection').then((m) => ({
+    default: m.VisitAndReserveSection,
+  }))
 );
 const KitchenDashboard = lazy(() =>
   import('./components/KitchenDashboard').then((m) => ({ default: m.KitchenDashboard }))
@@ -203,7 +227,7 @@ export default function App() {
 
   // Live-subscribe to ALL active customer orders even across multiple rounds or page reloads
   useEffect(() => {
-    if (trackedOrderIds.length === 0 || isStaffView) {
+    if (!ORDERING_ENABLED || trackedOrderIds.length === 0 || isStaffView) {
       setTrackedOrders([]);
       return undefined;
     }
@@ -260,7 +284,7 @@ export default function App() {
 
   // Live-notify customer anywhere on the site if the owner confirms or seats their table reservation
   useEffect(() => {
-    if (isStaffView) return undefined;
+    if (!ORDERING_ENABLED || isStaffView) return undefined;
     let active = true;
     const syncReservationAlert = async () => {
       try {
@@ -300,7 +324,7 @@ export default function App() {
 
   // Verify PayMongo Checkout return URL (?order=<uuid>&payment=success|cancelled)
   useEffect(() => {
-    if (isStaffView) return undefined;
+    if (!ORDERING_ENABLED || isStaffView) return undefined;
     const { orderId, paymentState } = getPaymentReturnParams();
     if (!orderId || !paymentState) return undefined;
     let active = true;
@@ -341,6 +365,7 @@ export default function App() {
 
   // Verify & cryptographically lock any scanned Table QR (?table=X&sig=...) on load, scrubbing URL params immediately
   useEffect(() => {
+    if (!ORDERING_ENABLED) return undefined;
     let active = true;
     void resolveLockedTableFromUrl().then(({ table, rejectedTamper }) => {
       if (!active) return;
@@ -410,6 +435,7 @@ export default function App() {
 
   // Live-sync 1-tap Sold Out dishes & Rush-Hour Pause switches from /kitchen/
   useEffect(() => {
+    if (!ORDERING_ENABLED) return undefined;
     let active = true;
     const syncStore = async () => {
       const next = await fetchStoreControls();
@@ -474,7 +500,9 @@ export default function App() {
         document.documentElement.scrollHeight - winH
       );
       const y = window.scrollY;
-      const navIds = ['home', 'history', 'craft', 'spotlight', 'menu', 'heritage', 'reviews', 'visit'];
+      const navIds = ORDERING_ENABLED
+        ? ['home', 'history', 'craft', 'spotlight', 'menu', 'heritage', 'reviews', 'visit', 'faq']
+        : ['home', 'history', 'craft', 'spotlight', 'menu', 'heritage', 'reviews', 'faq', 'visit'];
 
       const navPages = [];
       const stagePages = [];
@@ -513,7 +541,10 @@ export default function App() {
             pageStops.push({ id: 'spotlight', sub: k, y: stopY });
           }
         } else {
-          pageStops.push({ id, sub: 0, y: startY });
+          const prevStop = pageStops[pageStops.length - 1];
+          if (!prevStop || startY - prevStop.y > 40) {
+            pageStops.push({ id, sub: 0, y: startY });
+          }
           // If a desktop section is taller than 1 viewport (e.g. shorter laptop screen or zoomed browser),
           // add its clean bottom reading frame so the bottom of the section is never skipped or cut off
           if (height > stageH + 36) {
@@ -528,16 +559,6 @@ export default function App() {
         }
       }
 
-      // Include Quick Answers FAQ & footer bottom cleanly past #visit
-      const faqEl = document.getElementById('faq');
-      if (faqEl) {
-        const faqRect = faqEl.getBoundingClientRect();
-        const faqY = Math.max(0, Math.min(maxScroll, Math.round(faqRect.top + y - stickyOffset)));
-        const prevStop = pageStops[pageStops.length - 1];
-        if (!prevStop || faqY - prevStop.y > 90) {
-          pageStops.push({ id: 'faq', sub: 0, y: faqY });
-        }
-      }
       const lastStop = pageStops[pageStops.length - 1];
       if (!lastStop || maxScroll - lastStop.y > 90) {
         pageStops.push({ id: 'footer', sub: 0, y: maxScroll });
@@ -721,6 +742,9 @@ export default function App() {
           current = navPages[i].id;
         }
       }
+      if (maxScroll > 0 && sy >= maxScroll - 24) {
+        current = 'visit';
+      }
       setActiveSection((prev) => (prev === current ? prev : current));
     };
 
@@ -838,12 +862,18 @@ export default function App() {
     setIsTrayOpen(false);
     window.dispatchEvent(new CustomEvent('piyo:close-menu-portals'));
 
+    const targetId =
+      !ORDERING_ENABLED && (id === 'book-table' || id === 'visit-info')
+        ? 'visit'
+        : id;
     const normalizedActive =
-      id === 'book-table' || id === 'visit-info' || id === 'faq' ? 'visit' : id;
+      targetId === 'book-table' || targetId === 'visit-info' || targetId === 'faq'
+        ? 'visit'
+        : targetId;
     setActiveSection(normalizedActive);
 
     const runGlide = () => {
-      const el = document.getElementById(id);
+      const el = document.getElementById(targetId);
       if (!el) return;
 
       const getTargetY = () => {
@@ -1112,8 +1142,8 @@ export default function App() {
         activeOrdersCount={activeTrackedOrders.length}
       />
 
-      {/* Active Fixed Table QR Check-In Strip (locked via signed Table #1–#12 QR) */}
-      {activeTable && (
+      {/* Active Fixed Table QR Check-In Strip (dormant while ORDERING_ENABLED is false) */}
+      {ORDERING_ENABLED && activeTable && (
         <div className="relative z-10 border-b border-[#DFB96F]/30 bg-[#08130B]/85 px-4 py-2 text-center text-xs text-[#FAF6EC] backdrop-blur-xs">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2">
             <QrCode className="h-3.5 w-3.5 text-[#DFB96F]" />
@@ -1145,9 +1175,7 @@ export default function App() {
 
         <HistorySection
           onExploreCraft={() => scrollToSection('craft')}
-          onVisitPlace={() =>
-            scrollToSection(window.innerWidth < 1024 ? 'visit-info' : 'visit')
-          }
+          onVisitPlace={() => scrollToSection('visit')}
         />
 
         <GrillPromiseSection
@@ -1161,20 +1189,10 @@ export default function App() {
 
         <SignatureOrbitSection
           onSelectMenuDish={setSelectedDish}
-          soldOutIds={storeControls.soldOutDishIds}
+          soldOutIds={ORDERING_ENABLED ? storeControls.soldOutDishIds : []}
         />
 
-        <MenuSection
-          onSelectDish={setSelectedDish}
-          onQuickAdd={quickAddDish}
-          onAddToTray={addToTray}
-          onOpenTray={() => setIsTrayOpen(true)}
-          trayItems={trayItems}
-          onUpdateTrayQty={updateTrayQty}
-          deliveryPrefs={deliveryPrefs}
-          onUpdateDeliveryPrefs={updateDeliveryPrefs}
-          soldOutIds={storeControls.soldOutDishIds}
-        />
+        <MenuSection onSelectDish={setSelectedDish} />
 
         <HeritageAndReviews
           onSelectDishById={(id) =>
@@ -1183,106 +1201,237 @@ export default function App() {
             )
           }
           onExploreMenu={() => scrollToSection('menu')}
-          onReserveTable={() =>
-            scrollToSection(window.innerWidth < 1024 ? 'book-table' : 'visit')
-          }
+          onReserveTable={() => scrollToSection('visit')}
         />
 
-        <VisitAndReserveSection
-          openStatus={openStatus}
-          trayItems={trayItems}
-          storeControls={storeControls}
-        />
+        {ORDERING_ENABLED && (
+          <Suspense fallback={null}>
+            <VisitAndReserveSection
+              openStatus={openStatus}
+              trayItems={trayItems}
+              storeControls={storeControls}
+            />
+          </Suspense>
+        )}
 
         <QuickAnswersFaq />
       </main>
 
-      {/* Heritage Forest Green Footer */}
+      {/* Heritage Forest Green Footer — Location, Operating Hours, Google Maps/Waze, Inquiries & Socials */}
       <footer
         ref={footerRef}
-        className={`relative z-10 border-t border-[#D8B36A]/25 bg-[#08130B]/92 pt-10 text-[#FAF6EC] ${
-          trayCount > 0 && !isTrayOpen
+        id={ORDERING_ENABLED ? undefined : 'visit'}
+        className={`relative z-10 border-t border-[#DFB96F]/25 bg-gradient-to-b from-[#0A190F]/96 via-[#08140C]/98 to-[#061009] pt-11 text-[#FAF6EC] ${
+          ORDERING_ENABLED && trayCount > 0 && !isTrayOpen
             ? 'pb-40 md:pb-24'
-            : 'pb-28 md:pb-10'
+            : 'pb-32 md:pb-10'
         }`}
       >
         <div
           data-revealed={footerRevealed ? 'true' : 'false'}
-          className="piyo-reveal mx-auto max-w-7xl px-5 sm:px-8"
+          className="piyo-reveal mx-auto max-w-7xl px-5 sm:px-8 xl:px-14 2xl:px-8"
         >
-          <div className="flex flex-col items-center justify-between gap-6 text-center sm:flex-row sm:text-left">
-            <div className="flex items-center gap-3.5">
-              <img
-                src="./logo.svg"
-                alt="PIYO Grill & Restaurant"
-                className="h-12 w-12 rounded-full ring-1 ring-[#D8B36A]/45"
-              />
+          <div className="grid gap-8 md:grid-cols-12 md:gap-8 lg:gap-10">
+            {/* Column 1: Brand Crest, Tagline & Social Channels */}
+            <div className="flex flex-col justify-between gap-5 md:col-span-4">
               <div>
-                <p className="font-serif text-xl font-semibold tracking-wide">
-                  PIYO Grill &amp; Restaurant
+                <div className="flex items-center gap-3.5">
+                  <img
+                    src="./logo.svg"
+                    alt="PIYO Grill & Restaurant"
+                    className="h-12 w-12 shrink-0 rounded-full ring-1 ring-[#DFB96F]/50"
+                  />
+                  <div>
+                    <p className="font-serif text-xl font-semibold tracking-wide text-[#FAF6EC]">
+                      PIYO Grill &amp; Restaurant
+                    </p>
+                    <p className="text-xs text-[#C5D5CA]">
+                      {RESTAURANT_INFO.tagline} · {RESTAURANT_INFO.established}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-3.5 max-w-[36ch] text-xs leading-relaxed text-[#A7BBB0]">
+                  Authentic Negros batwan-soured Bacolod Cansi with complimentary dine-in
+                  soup refills &amp; live outdoor charcoal sinugba in a smoke-free indoor hall.
                 </p>
-                <p className="text-xs text-[#CDD9D0]">
-                  {RESTAURANT_INFO.tagline} · Tagaytay City, Cavite
-                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={RESTAURANT_INFO.facebook}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/22 bg-white/[0.05] px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/60 hover:bg-white/10"
+                >
+                  <Facebook className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />
+                  <span>Facebook</span>
+                </a>
+                <a
+                  href={RESTAURANT_INFO.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/22 bg-white/[0.05] px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/60 hover:bg-white/10"
+                >
+                  <Instagram className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />
+                  <span>Instagram</span>
+                </a>
+                <a
+                  href={RESTAURANT_INFO.tiktok}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/22 bg-white/[0.05] px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/60 hover:bg-white/10"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />
+                  <span>TikTok</span>
+                </a>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
-              <a
-                href={RESTAURANT_INFO.facebook}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
-              >
-                <Facebook className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
-                <span>Facebook</span>
-              </a>
-              <a
-                href={RESTAURANT_INFO.instagram}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
-              >
-                <Instagram className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
-                <span>Instagram</span>
-              </a>
-              <a
-                href={RESTAURANT_INFO.tiktok}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-white/8 px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:bg-white/15 sm:h-auto sm:py-2 sm:text-xs"
-              >
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#D8B36A]" />
-                <span>TikTok</span>
-              </a>
-              <a
-                href={RESTAURANT_INFO.foodpandaUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => trackEvent('click_foodpanda', { location: 'footer' })}
-                className="inline-flex h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#E21B70]/45 bg-[#E21B70]/18 px-3.5 text-[11.5px] font-semibold text-[#FFD5E6] transition hover:bg-[#E21B70]/30 sm:h-auto sm:py-2 sm:text-xs"
-              >
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#FF6DA8]" />
-                <span>Foodpanda Delivery</span>
-              </a>
+            {/* Column 2: Location, Operating Hours & Google Maps / Waze (Open Editorial — Zero Boxes) */}
+            <div className="flex flex-col justify-between gap-4 md:col-span-4 md:border-l md:border-[#DFB96F]/14 md:pl-8">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-[#DFB96F]">
+                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Location &amp; Hours</span>
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] ${
+                      openStatus.isOpen ? 'text-emerald-300' : 'text-rose-300'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        openStatus.isOpen ? 'bg-emerald-400' : 'bg-rose-400'
+                      }`}
+                    />
+                    {openStatus.isOpen ? 'Open Now' : 'Closed Now'}
+                  </span>
+                </div>
+
+                <p className="mt-2.5 text-xs leading-relaxed text-[#D8E5DC]">
+                  {RESTAURANT_INFO.address}
+                </p>
+
+                <div className="mt-3 space-y-1.5 border-t border-[#FAF6EC]/10 pt-2.5 text-[11.5px]">
+                  {RESTAURANT_INFO.hours.map((slot, idx) => {
+                    const isTodayBlock =
+                      (idx === 1 && openStatus.isWeekendBlock) ||
+                      (idx === 0 && !openStatus.isWeekendBlock);
+                    return (
+                      <div
+                        key={slot.days}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span
+                          className={`inline-flex items-center gap-1.5 ${
+                            isTodayBlock
+                              ? 'font-semibold text-[#FAF6EC]'
+                              : 'text-[#9AB0A2]'
+                          }`}
+                        >
+                          <Clock className="h-3 w-3 shrink-0 text-[#DFB96F]/75" aria-hidden="true" />
+                          <span>{slot.days}</span>
+                        </span>
+                        <span className="font-semibold tabular-nums text-[#F2E9D6]">
+                          {slot.time}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 pt-1">
+                <a
+                  href={RESTAURANT_INFO.googleMapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => trackEvent('click_directions', { provider: 'google_maps', location: 'footer' })}
+                  className="group inline-flex items-center gap-1.5 text-xs font-semibold text-[#DFB96F] transition hover:text-[#F3D89A]"
+                >
+                  <Navigation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="border-b border-[#DFB96F]/45 pb-0.5 transition group-hover:border-[#F3D89A]">
+                    Google Maps
+                  </span>
+                </a>
+                <a
+                  href={RESTAURANT_INFO.wazeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => trackEvent('click_directions', { provider: 'waze', location: 'footer' })}
+                  className="group inline-flex items-center gap-1.5 text-xs font-semibold text-[#E2ECE5] transition hover:text-[#DFB96F]"
+                >
+                  <Compass className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" aria-hidden="true" />
+                  <span className="border-b border-[#FAF6EC]/25 pb-0.5 transition group-hover:border-[#DFB96F]">
+                    Waze
+                  </span>
+                </a>
+              </div>
+            </div>
+
+            {/* Column 3: Direct Contact Numbers & Email (Open Editorial — Zero Boxes) */}
+            <div className="flex flex-col justify-between gap-4 md:col-span-4 md:border-l md:border-[#DFB96F]/14 md:pl-8">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-[#DFB96F]">
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Contact &amp; Inquiries</span>
+                </span>
+
+                <div className="mt-3 divide-y divide-[#FAF6EC]/10">
+                  <a
+                    href={`tel:${RESTAURANT_INFO.mobileTel}`}
+                    onClick={() => trackEvent('click_call', { line: 'mobile', location: 'footer' })}
+                    className="group flex items-center justify-between gap-3 py-2 transition"
+                  >
+                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#95ACA0]">
+                      Mobile
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold tabular-nums text-[#FAF6EC] transition-colors group-hover:text-[#DFB96F]">
+                      <span>{RESTAURANT_INFO.mobile}</span>
+                      <Phone className="h-3.5 w-3.5 text-[#DFB96F]/80" aria-hidden="true" />
+                    </span>
+                  </a>
+
+                  <a
+                    href={`tel:${RESTAURANT_INFO.landlineTel}`}
+                    onClick={() => trackEvent('click_call', { line: 'landline', location: 'footer' })}
+                    className="group flex items-center justify-between gap-3 py-2 transition"
+                  >
+                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#95ACA0]">
+                      Landline
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold tabular-nums text-[#FAF6EC] transition-colors group-hover:text-[#DFB96F]">
+                      <span>{RESTAURANT_INFO.landline}</span>
+                      <Phone className="h-3.5 w-3.5 text-[#DFB96F]/80" aria-hidden="true" />
+                    </span>
+                  </a>
+
+                  <a
+                    href={`mailto:${RESTAURANT_INFO.email}`}
+                    className="group flex items-center justify-between gap-3 py-2 transition"
+                  >
+                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#95ACA0]">
+                      Email
+                    </span>
+                    <span className="inline-flex min-w-0 items-center gap-2 text-xs font-medium text-[#D8E5DC] transition-colors group-hover:text-[#DFB96F]">
+                      <span className="truncate">{RESTAURANT_INFO.email}</span>
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]/80" aria-hidden="true" />
+                    </span>
+                  </a>
+                </div>
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-[#8FA597]">
+                Walk-ins welcome daily · Call ahead for large group tables.
+              </p>
             </div>
           </div>
 
-          <div className="mt-7 flex flex-col items-center justify-between gap-2.5 border-t border-[#FAF6EC]/10 pt-5 text-[11px] text-[#90A698] sm:flex-row">
+          <div className="mt-8 border-t border-[#FAF6EC]/10 pt-5 text-center text-[11px] text-[#90A698] sm:text-left">
             <p>
               © 2025–2026 {RESTAURANT_INFO.name} · Km. 64 Tagaytay–Nasugbu Hwy, Cavite
             </p>
-            <nav aria-label="Legal and site discovery" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-              <a href="./privacy.html" className="transition hover:text-[#DFB96F]">
-                Privacy Policy
-              </a>
-              <a href="./terms.html" className="transition hover:text-[#DFB96F]">
-                Terms of Service
-              </a>
-              <a href="./llms.txt" className="transition hover:text-[#DFB96F]">
-                AI Guide (llms.txt)
-              </a>
-            </nav>
           </div>
         </div>
       </footer>
@@ -1292,15 +1441,13 @@ export default function App() {
         <Suspense fallback={null}>
           <DishDetailModal
             dish={selectedDish}
-            isSoldOut={soldOutSet.has(selectedDish.id)}
             onClose={() => setSelectedDish(null)}
-            onAddToTray={addToTray}
           />
         </Suspense>
       )}
 
-      {/* Lazy-Loaded Order & Table Tray Drawer */}
-      {isTrayOpen && (
+      {/* Lazy-Loaded Order & Table Tray Drawer (dormant while ORDERING_ENABLED is false) */}
+      {ORDERING_ENABLED && isTrayOpen && (
         <Suspense fallback={null}>
           <OrderTrayDrawer
             isOpen={isTrayOpen}
@@ -1341,8 +1488,8 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Persistent Customer Live Order Status Pill — opens the single unified Order & Live Tracker Drawer (hidden on mobile when View Cart pill is shown so pills never overlap) */}
-      {headlineTrackedOrder && !isTrayOpen && (() => {
+      {/* Persistent Customer Live Order Status Pill (dormant while ORDERING_ENABLED is false) */}
+      {ORDERING_ENABLED && headlineTrackedOrder && !isTrayOpen && (() => {
         const primary = headlineTrackedOrder;
         const statusInfo = getOrderStatusDisplay(primary);
         const orderNo = String(primary.orderNumber).padStart(4, '0');
@@ -1429,8 +1576,8 @@ export default function App() {
         );
       })()}
 
-      {/* Floating Cart Pill — Always visible on #menu & inside Category Portals (sits above z-[44] portal, below z-[46] Customizer & z-[55] Tray Drawer) */}
-      {trayCount > 0 && !isTrayOpen && (
+      {/* Floating Cart Pill (dormant while ORDERING_ENABLED is false) */}
+      {ORDERING_ENABLED && trayCount > 0 && !isTrayOpen && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[78px] z-[45] flex justify-center px-4 md:inset-x-auto md:bottom-6 md:right-6 md:justify-end md:px-0">
           <button
             type="button"

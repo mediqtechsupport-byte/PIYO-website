@@ -8,16 +8,17 @@ const SECTIONS = [
   { id: 'menu', num: '05', label: 'Menu' },
   { id: 'heritage', num: '06', label: 'Heritage' },
   { id: 'reviews', num: '07', label: 'Reviews' },
-  { id: 'visit', num: '08', label: 'Visit & Reserve' },
+  { id: 'visit', num: '08', label: 'Visit Us' },
 ];
 
 // Sections whose right edge sits on warm parchment (#F5EFE2) rather than twilight obsidian/pine
 const LIGHT_RIGHT_EDGE_SECTIONS = new Set(['craft', 'spotlight']);
 
 export function SectionScrollRail({ activeSection, onNavigate }) {
+  const normalizedSection = activeSection === 'faq' ? 'visit' : activeSection;
   const activeIndex = Math.max(
     0,
-    SECTIONS.findIndex((item) => item.id === activeSection)
+    SECTIONS.findIndex((item) => item.id === normalizedSection)
   );
   const activeItem = SECTIONS[activeIndex] || SECTIONS[0];
   const isLight = LIGHT_RIGHT_EDGE_SECTIONS.has(activeSection);

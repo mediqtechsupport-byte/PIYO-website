@@ -6,7 +6,7 @@ const HERO_PLATES = [
   {
     id: 'bacolod-chicken-inasal',
     name: 'Chicken Inasal',
-    price: '₱366',
+    tag: 'Charcoal Sinugba',
     webp: './images/hero-plate-inasal.webp',
     image: './images/hero-plate-inasal.png',
     alt: 'Overhead matte black stoneware plate of PIYO charcoal-grilled Bacolod Chicken Inasal on banana leaf with steamed white rice, curled scallions, atchara, and soy-calamansi chili dip',
@@ -14,7 +14,7 @@ const HERO_PLATES = [
   {
     id: 'bacolod-cansi',
     name: 'Bacolod Cansi',
-    price: '₱666',
+    tag: 'Free Soup Refills',
     webp: './images/hero-plate-cansi.webp',
     image: './images/hero-plate-cansi.png',
     alt: 'Overhead matte black stoneware bowl of PIYO authentic Bacolod Cansi beef bone marrow soup with langka, tied tanglad, siling haba, red chili, and curled scallions',
@@ -22,7 +22,7 @@ const HERO_PLATES = [
   {
     id: 'grilled-liempo',
     name: 'Grilled Pork Liempo',
-    price: '₱516',
+    tag: 'Charcoal Grilled',
     webp: './images/hero-plate-liempo.webp',
     image: './images/hero-plate-liempo.png',
     alt: 'Overhead matte black stoneware plate of PIYO whole scored charcoal-grilled Pork Liempo on banana leaf with wispy scallions, atchara, and fresh calamansi-chili ramekins',
@@ -266,7 +266,7 @@ export function HeroSection({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    aria-label={`Show ${plate.name} (${plate.price})`}
+                    aria-label={`Show ${plate.name} (${plate.tag})`}
                     onClick={() => setActiveIdx(idx)}
                     className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08130B] ${
                       isActive
@@ -278,7 +278,7 @@ export function HeroSection({
               })}
               <span className="ml-2 text-xs font-semibold tracking-wide text-[#3D4E42]">
                 {activePlate.name} ·{' '}
-                <span className="text-[#9E6622]">{activePlate.price}</span>
+                <span className="text-[#9E6622]">{activePlate.tag}</span>
               </span>
             </div>
           </div>
@@ -314,7 +314,7 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={() => onSelectDishById(activePlate.id)}
-                aria-label={`Inspect ${activePlate.name} — ${activePlate.price}`}
+                aria-label={`Inspect ${activePlate.name} — ${activePlate.tag}`}
                 className="group relative z-10 h-full w-full cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#DFB96F]"
               >
                 {HERO_PLATES.map((plate, idx) => {
@@ -359,7 +359,7 @@ export function HeroSection({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    aria-label={`Show ${plate.name} (${plate.price})`}
+                    aria-label={`Show ${plate.name} (${plate.tag})`}
                     onClick={() => setActiveIdx(idx)}
                     className={`h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08130B] ${
                       isActive
@@ -371,7 +371,7 @@ export function HeroSection({
               })}
               <span className="ml-1.5 text-xs font-semibold tracking-wide text-[#2E3F33]">
                 {activePlate.name} ·{' '}
-                <span className="text-[#8A5316]">{activePlate.price}</span>
+                <span className="text-[#8A5316]">{activePlate.tag}</span>
               </span>
             </div>
           </div>

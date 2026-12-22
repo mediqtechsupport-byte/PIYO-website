@@ -23,7 +23,7 @@ export const RESTAURANT_INFO = {
     'https://waze.com/ul?q=Piyo%20Grill%20and%20Restaurant%20Bagong%20Tubig%20Tagaytay%20City',
   foodpandaUrl:
     'https://www.foodpanda.ph/restaurant/l7bz/piyo-grill-restaurant',
-  services: ['Dine-In', 'Takeout / Pick-up', 'Foodpanda Delivery', 'Reservations'],
+  services: ['Dine-In', 'Takeout', 'Family Gatherings', 'Group Table Inquiries'],
   rating: {
     score: '4.7',
     label: 'Loved across Tagaytay',
@@ -1295,28 +1295,67 @@ export const TESTIMONIALS = [
   {
     id: 'averilla',
     author: 'J. Averilla',
-    source: 'Facebook Guest Review · PIYO Tagaytay',
+    source: 'Instagram & Facebook Review · PIYO Tagaytay',
     quote:
-      'First try and we instantly loved this place. We sat on a small table and later on asked if we are allowed on the bigger table since it was a bit stuffed, surprised that it was fine with them even if table was like 6–8 seater. Food was super good specially the Kansi ❤️ We brought our parents on our second visit and they loved it too! The soup had free refills and worth the price too! Good serving for the price and good service too. Definitely one of our faves in Tagaytay!',
+      'First try and we instantly loved this place. We sat on a small table and later on asked if we are allowed on the bigger table since it was a bit stuffed, surprised that it was fine with them even if table was like 6–8 seater. Food was super good specially the Kansi ❤️ We brought our parents on our second visit and they loved it too!\n\nThe soup had free refills and worth the price too! Good serving for the price and good service too. Definitely one of our faves in Tagaytay!',
     ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
     highlightDish: 'Bacolod Cansi',
+    photo: './images/review-averilla.jpg',
+    photoAlt: 'Bacolod Cansi, grilled bangus, and sinugba spread shared by J. Averilla at PIYO Tagaytay',
   },
   {
-    id: 'foodpanda-highlights',
-    author: 'Tagaytay Foodpanda Diners',
-    source: '4.7★ Platform Review Summary',
+    id: 'gasis',
+    author: 'E. Gasis',
+    source: 'Instagram Guest Review · PIYO Tagaytay',
     quote:
-      '“Namit Gid! The best kansi in Tagaytay” — diners consistently recommend the rich batwan-soured Cansi with bone marrow, smoky charcoal-grilled Bacolod Chicken Inasal (Paa), and hearty Batchoy Overload.',
-    ratings: { food: '4.7/5', service: '5/5', atmosphere: '5/5' },
-    highlightDish: 'Bacolod Chicken Inasal',
-  },
-  {
-    id: 'km64-venue',
-    author: 'Km. 64 Dine-In Guests',
-    source: 'Tagaytay Local Dining Feedback',
-    quote:
-      'Guests highlight the clean, cozy indoor and al fresco dining space, a separated outdoor charcoal grill that keeps the dining hall smoke-free, spacious highway parking, and early Fri–Sun 7 AM openings.',
+      "We really like your foods. I really miss the ilonggo dish. After 10 years I tried cansi again. Thank you very much!\n\nP.S. Your waiters are very friendly and accommodating, especially ang Isa ilonggo.\n\nWe'll be back next. Kudos to everyone 🫰",
     ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
-    highlightDish: 'Crispy Pata & Family Platters',
+    highlightDish: 'Bacolod Cansi',
+    photo: './images/review-gasis.jpg',
+    photoAlt: 'Grilled bangus with atchara, calamansi, and chili dip shared by E. Gasis at PIYO Tagaytay',
+  },
+  {
+    id: 'pearson',
+    author: 'J. Pearson',
+    source: 'Instagram Guest Review · Bacolod Local',
+    quote:
+      "I'm from Bacolod, so that's the reason why we chose to eat here.\n\nThe food was great, and it really tasted like authentic Negros food.",
+    ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
+    highlightDish: 'Bacolod Chicken Inasal',
+    photo: './images/dish-inasal.jpg',
+    photoAlt: 'PIYO charcoal-grilled Bacolod Chicken Inasal praised for authentic Negros taste',
+  },
+  {
+    id: 'jo-martin',
+    author: 'Jo Martin',
+    source: 'Facebook Guest Review · Recommends PIYO',
+    quote:
+      "The food here is delicious! At first, it looked really expensive, but to our surprise, it’s actually affordable and definitely worth the price. We're checked in nearby and decided to try this place for lunch. We were amazed by how good the food was. And of course, we couldn’t resist, so we came back for dinner the same day 😄\n\nWe were really satisfied not just with the food but also with the service. The staff were very accommodating. Even the waiters smiled at me, despite my naturally serious face. 😁 Thank you and keep it up! Big salute to everyone!",
+    ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
+    highlightDish: 'Cheesy Beef Lumpia & Laswa',
+    photo: './images/dish-lumpia.jpg',
+    photoAlt: 'Crispy lumpia and home-style dishes enjoyed by Jo Martin at PIYO Tagaytay',
+  },
+  {
+    id: 'doug-smyth',
+    author: 'Doug Smyth',
+    source: 'Facebook Guest Review · Recommends PIYO',
+    quote:
+      'Excellent food. The best pizza ever & I know my pizza. Fantastic service, not expensive & good sized portions. Great atmosphere😁\n\nWELL WORTH THE STOP. Bon appétit 👍 My Compliments to the Chef 👩🏽‍🍳',
+    ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
+    highlightDish: 'Artisan 10″ Pizza',
+    photo: './images/dish-adobo-pizza.jpg',
+    photoAlt: 'PIYO crisp hand-stretched 10-inch artisan pizza praised by Doug Smyth',
+  },
+  {
+    id: 'maybell-torres',
+    author: 'Maybell Torres',
+    source: 'Facebook Guest Review · Recommends PIYO',
+    quote:
+      'Good food! 🥘 next time mag order kami nung iba pa sa menu pagbalik 🥰 Nice place too! Super Cozy! 💯',
+    ratings: { food: '5/5', service: '5/5', atmosphere: '5/5' },
+    highlightDish: 'Tagaytay Bulalo & House Menu',
+    photo: './images/dish-bulalo.jpg',
+    photoAlt: 'Cozy Tagaytay dining and warm house bowls praised by Maybell Torres at PIYO',
   },
 ];
