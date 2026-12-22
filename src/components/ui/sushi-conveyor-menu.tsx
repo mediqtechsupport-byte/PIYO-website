@@ -17,6 +17,8 @@ export interface ConveyorDish {
   tier?: DishTier;
   /** Photo of the plate, clipped neatly as a ceramic medallion. */
   image: string;
+  /** Optional Tailwind classes for close-up framing inside the circular plate medallion. */
+  imageClassName?: string;
   /** Short facts such as serving size or key ingredients, listed as chips in the dialog. */
   details?: string[];
   /** Live Sold Out status controlled from /kitchen/. */
@@ -999,9 +1001,9 @@ export function SushiConveyorMenu({
         )}
       </div>
       {g && items.map((item, i) => {
-        const tier = tierStyle(item.tier);
         const isActive = active === i;
         const broken = !!failed[item.id];
+        const mask = `url("${item.image}") 50% 50% / contain no-repeat`;
         return (
           <button
             key={item.id}
@@ -1014,46 +1016,50 @@ export function SushiConveyorMenu({
             aria-describedby={`${uid}-caption`}
             aria-haspopup="dialog"
             aria-current={isActive || undefined}
-            className="absolute left-0 top-0 cursor-pointer rounded-[50%] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#DFB96F]"
+            className="absolute left-0 top-0 cursor-pointer outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#DFB96F]"
             style={{ width: g.d, height: g.d * TILT, visibility: lifted === i ? "hidden" : undefined, willChange: "transform" }}
             onFocus={() => { if (pointer.current.id < 0) { stop(); setActive(i); } }}
             onClick={(event) => { const pending = pendingOpen.current; pendingOpen.current = -1; if (event.detail === 0 || pending === i) open(i); }}
           >
-            <span aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-75">
-              {/* Radial gradient contact shadow avoids 60fps per-plate CSS blur rasterization on iOS/iPadOS/Linux */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80">
+              {/* Soft grounded conveyor shadow beneath each dish's true silhouette */}
               <span
                 ref={(node) => { shadows.current[i] = node; }}
-                className="absolute inset-x-[-2%] bottom-[-14%] top-[12%] rounded-[50%]"
+                className="absolute inset-x-[4%] bottom-[-12%] top-[18%] rounded-[50%]"
                 style={{
-                  background: "radial-gradient(closest-side, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.34) 55%, rgba(0,0,0,0) 100%)",
+                  background: "radial-gradient(closest-side, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.38) 54%, rgba(0,0,0,0) 100%)",
                 }}
               />
             </span>
             <span ref={(node) => { lifts.current[i] = node; }} data-lift className="absolute inset-0">
-              {/* Warm Bone-China Ceramic Plate Rim */}
-              <span aria-hidden="true" data-placeholder className="absolute inset-[1%] rounded-[50%] border border-[#DFB96F]/35 bg-[#EFE6D4] shadow-md">
-                <span className="absolute inset-[28%] rounded-[50%] bg-[#0D1C11]/10" />
-              </span>
+              {broken && (
+                <span aria-hidden="true" data-placeholder className="absolute inset-[4%] rounded-[50%] border border-[#DFB96F]/35 bg-[#0F2016] shadow-md">
+                  <span className="absolute inset-[28%] rounded-[50%] bg-[#DFB96F]/10" />
+                </span>
+              )}
               {!broken && (
                 <img
                   src={item.image}
                   alt={`${item.name} — PIYO Grill & Restaurant Tagaytay`}
                   draggable={false}
                   onError={() => setFailed((old) => (old[item.id] ? old : { ...old, [item.id]: true }))}
-                  className="pointer-events-none absolute inset-[5%] size-[90%] select-none rounded-[50%] object-cover ring-1 ring-[#0D1C11]/25"
+                  className={`pointer-events-none absolute inset-[-10%] h-[120%] w-[120%] max-w-none select-none object-contain transition-[filter] duration-200 ${
+                    isActive
+                      ? "drop-shadow-[0_0_16px_rgba(223,185,111,0.38)] drop-shadow-[0_14px_20px_rgba(0,0,0,0.82)]"
+                      : "drop-shadow-[0_8px_12px_rgba(0,0,0,0.68)]"
+                  } ${item.imageClassName ?? ""}`}
                 />
               )}
               {!broken && (
                 <span
                   ref={(node) => { shades.current[i] = node; }}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-[1%] rounded-[50%] bg-black"
-                  style={{ opacity: 0 }}
+                  className="pointer-events-none absolute inset-[-10%] h-[120%] w-[120%] bg-black"
+                  style={{ opacity: 0, WebkitMask: mask, mask }}
                 />
               )}
-              <span aria-hidden="true" data-ring className={`pointer-events-none absolute -inset-[1.5%] rounded-[50%] border transition-colors duration-200 ${isActive ? "border-[#DFB96F]/90 shadow-[0_0_18px_-2px_rgba(223,185,111,0.45)]" : "border-[#DFB96F]/35"}`} />
               <span ref={(node) => { anchors.current[i] = node; }} aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 size-0">
-                <span data-chip className={`absolute bottom-[8px] left-0 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/35 bg-[#0A160E]/92 py-1.5 pl-2.5 pr-3 text-[11px] font-semibold leading-none text-[#FAF6EC] shadow-[0_12px_26px_-6px_rgba(0,0,0,0.78)] backdrop-blur-md transition-[opacity,transform,translate] duration-300 motion-reduce:transition-none ${isActive && lifted !== i ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}>
+                <span data-chip className={`absolute bottom-[10px] left-0 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/35 bg-[#0A160E]/92 py-1.5 pl-2.5 pr-3 text-[11px] font-semibold leading-none text-[#FAF6EC] shadow-[0_12px_26px_-6px_rgba(0,0,0,0.78)] backdrop-blur-md transition-[opacity,transform,translate] duration-300 motion-reduce:transition-none ${isActive && lifted !== i ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}>
                   <span className={`size-1.5 rounded-full ${item.soldOut ? "bg-rose-500" : "bg-[#DFB96F]"}`} />
                   {item.name}
                   {(item.soldOut || item.price) && (
@@ -1261,9 +1267,13 @@ function DishDialog({ uid, item, index, total, labels, reduced, broken, source, 
               <span className="absolute inset-[30%] rounded-full bg-[#0D1C11]/15" />
             </span>
           ) : (
-            <img src={item.image} alt={item.name} draggable={false} className="relative size-full select-none rounded-full border-[6px] border-[#FAF6EC] object-cover shadow-lg ring-1 ring-[#0D1C11]/15" />
+            <img
+              src={item.image}
+              alt={item.name}
+              draggable={false}
+              className="relative size-full select-none object-contain drop-shadow-[0_22px_26px_rgba(8,19,11,0.34)]"
+            />
           )}
-          <span aria-hidden="true" className={`absolute -inset-[2%] rounded-full border-[3px] ${tier.ring}`} />
         </div>
         <div className={`relative flex flex-col gap-3 text-center transition-[opacity,transform,translate] delay-150 duration-500 motion-reduce:transition-none sm:text-left ${shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`}>
           <p className="flex items-center justify-center gap-2 font-mono text-[11px] font-bold tracking-[0.2em] text-[#755C3B] sm:justify-start">

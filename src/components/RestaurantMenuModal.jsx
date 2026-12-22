@@ -50,8 +50,53 @@ const BESTSELLER_CONVEYOR_IDS = [
   { id: 'sizzling-bulalo-steak', tier: 5 },
   { id: 'sizzling-pork-sisig', tier: 3 },
   { id: 'pork-adobo-pizza', tier: 4 },
-  { id: 'mango-dragon-swirl', tier: 1 },
+  { id: 'grilled-liempo', tier: 3 },
 ];
+
+function getStudioDishPhotoSrc(imagePath) {
+  const match = String(imagePath || '').match(
+    /\/images\/([^/]+)\.(?:jpg|jpeg|png|webp)$/i
+  );
+  if (!match) return imagePath;
+  return `./images/view-dish/${match[1]}.webp?v=3`;
+}
+
+function getConveyorPlateSrc(imagePath) {
+  const match = String(imagePath || '').match(
+    /\/images\/([^/]+)\.(?:jpg|jpeg|png|webp)$/i
+  );
+  if (!match) return imagePath;
+  return `./images/conveyor/${match[1]}.webp?v=3`;
+}
+
+function getCloseCropClasses(dish, mode = 'card') {
+  if (!dish) return 'object-[50%_55%] scale-[1.24]';
+  const isDrink =
+    dish.category === 'drinks' || dish.id === 'coffee-spanish-latte';
+  if (isDrink) {
+    return mode === 'conveyor'
+      ? 'object-[50%_49%] scale-[1.04]'
+      : 'object-[50%_50%] scale-[1.06] group-hover:scale-[1.12]';
+  }
+  if (dish.category === 'coffee') {
+    return mode === 'conveyor'
+      ? 'object-[52%_56%] scale-[1.28]'
+      : 'object-[52%_56%] scale-[1.30] group-hover:scale-[1.36]';
+  }
+  if (dish.id.includes('pizza')) {
+    return mode === 'conveyor'
+      ? 'object-[46%_58%] scale-[1.22]'
+      : 'object-[46%_58%] scale-[1.26] group-hover:scale-[1.32]';
+  }
+  if (dish.category === 'desserts' || dish.category === 'sides') {
+    return mode === 'conveyor'
+      ? 'object-[50%_55%] scale-[1.28]'
+      : 'object-[50%_55%] scale-[1.30] group-hover:scale-[1.36]';
+  }
+  return mode === 'conveyor'
+    ? 'object-[50%_55%] scale-[1.22]'
+    : 'object-[50%_55%] scale-[1.25] group-hover:scale-[1.31]';
+}
 
 export function RestaurantMenuBoard({
   selectedCat = 'bestsellers',
@@ -144,7 +189,7 @@ export function RestaurantMenuBoard({
           name: dish.name,
           description: dish.shortDesc,
           tier,
-          image: dish.image,
+          image: getConveyorPlateSrc(dish.image),
           details: [
             dish.badge,
             dish.serving,
@@ -235,12 +280,18 @@ export function RestaurantMenuBoard({
             >
               <span className="block h-[136px] w-[136px] rounded-full bg-gradient-to-br from-[#ECD296] via-[#C69745] to-[#8C6324] p-[2.5px] shadow-[0_12px_22px_-10px_rgba(6,16,9,0.78)] transition-shadow duration-300 group-hover:shadow-[0_16px_28px_-10px_rgba(6,16,9,0.88)]">
                 <span className="block h-full w-full overflow-hidden rounded-full bg-[#FAF6EC] p-[4px]">
-                  <span className="block h-full w-full overflow-hidden rounded-full ring-1 ring-[#0D1C11]/20">
+                  <span className="block h-full w-full overflow-hidden rounded-full bg-[#07160E] ring-1 ring-[#0D1C11]/20">
                     <img
-                      src={dish.image}
+                      src={getStudioDishPhotoSrc(dish.image)}
                       alt={dish.name}
                       decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.dataset.fallbackApplied) return;
+                        img.dataset.fallbackApplied = '1';
+                        img.src = dish.image;
+                      }}
+                      className={`h-full w-full object-cover transition-transform duration-500 ${getCloseCropClasses(dish, 'card')}`}
                     />
                   </span>
                 </span>
@@ -591,12 +642,9 @@ export function RestaurantMenuBoard({
           style={{ transitionDelay: '140ms' }}
           className="piyo-reveal relative z-10 hidden w-full shrink-0 border-t border-[#DFB96F]/12 bg-gradient-to-t from-[#060E08]/70 to-transparent lg:block"
         >
-          <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-6 px-8 py-4">
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-center px-8 py-4 text-center">
             <p className="font-serif text-[13px] italic tracking-[0.01em] text-[#D7CEB7]/78">
               &ldquo;Hindi lamang pagkain &mdash; kundi hapag para sa kwento, lutong Negros, at init ng pamilya.&rdquo;
-            </p>
-            <p className="shrink-0 text-[10px] font-medium uppercase tracking-[0.24em] text-[#DFB96F]/68">
-              Hover or click any plate &middot; 8 Categories
             </p>
           </div>
         </div>

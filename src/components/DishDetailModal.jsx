@@ -19,6 +19,14 @@ function cleanDisplayOption(label) {
     .trim();
 }
 
+function getStudioDishPhotoSrc(imagePath) {
+  const match = String(imagePath || '').match(
+    /\/images\/([^/]+)\.(?:jpg|jpeg|png|webp)$/i
+  );
+  if (!match) return imagePath;
+  return `./images/view-dish/${match[1]}.webp?v=3`;
+}
+
 export function DishDetailModal({ dish, onClose }) {
   useEffect(() => {
     if (!dish) return;
@@ -47,11 +55,17 @@ export function DishDetailModal({ dish, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Photo */}
-        <div className="relative h-52 shrink-0 bg-[#061009] sm:h-56">
+        <div className="relative h-52 shrink-0 overflow-hidden bg-[#061009] sm:h-56">
           <img
-            src={dish.image}
+            src={getStudioDishPhotoSrc(dish.image)}
             alt={dish.name}
-            className="h-full w-full object-cover"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (img.dataset.fallbackApplied) return;
+              img.dataset.fallbackApplied = '1';
+              img.src = dish.image;
+            }}
+            className="h-full w-full object-cover object-[50%_54%]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0D2114] via-[#08130B]/30 to-black/25" />
 
