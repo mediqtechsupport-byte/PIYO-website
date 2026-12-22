@@ -12,7 +12,7 @@ export const RESTAURANT_INFO = {
   landline: '',
   landlineTel: '',
   email: 'mpprimepalate@gmail.com',
-  website: 'https://piyo-grill.pages.dev/',
+  website: 'https://piyogrillph.com/',
   facebook: 'https://www.facebook.com/p/Piyo-Grill-Restaurant-61571825014712/',
   instagram: 'https://www.instagram.com/piyogrillandrestaurant',
   tiktok: 'https://www.tiktok.com/@piyogrillandrestaurant',

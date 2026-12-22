@@ -2,41 +2,41 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://piyo-grill.pages.dev/</loc>
+    <loc>https://piyogrillph.com/</loc>
     <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://piyo-grill.pages.dev/images/og-piyo-tagaytay.jpg</image:loc>
+      <image:loc>https://piyogrillph.com/images/og-piyo-tagaytay.jpg</image:loc>
       <image:title>PIYO Grill &amp; Restaurant — Tagaytay City</image:title>
       <image:caption>PIYO Grill &amp; Restaurant along Km. 64 Tagaytay-Nasugbu Highway serving authentic Bacolod Cansi and charcoal sinugba</image:caption>
     </image:image>
     <image:image>
-      <image:loc>https://piyo-grill.pages.dev/images/dish-kansi.jpg</image:loc>
+      <image:loc>https://piyogrillph.com/images/dish-kansi.jpg</image:loc>
       <image:title>Authentic Bacolod Cansi at PIYO Grill &amp; Restaurant</image:title>
       <image:caption>Batwan-soured beef shank and bone marrow Bacolod Cansi served hot in a black stoneware pot</image:caption>
     </image:image>
   </url>
   <url>
-    <loc>https://piyo-grill.pages.dev/llms.txt</loc>
+    <loc>https://piyogrillph.com/llms.txt</loc>
     <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://piyo-grill.pages.dev/llms-full.txt</loc>
+    <loc>https://piyogrillph.com/llms-full.txt</loc>
     <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://piyo-grill.pages.dev/privacy.html</loc>
+    <loc>https://piyogrillph.com/privacy.html</loc>
     <lastmod>2026-12-22</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://piyo-grill.pages.dev/terms.html</loc>
+    <loc>https://piyogrillph.com/terms.html</loc>
     <lastmod>2026-12-22</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

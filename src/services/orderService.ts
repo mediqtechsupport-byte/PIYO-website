@@ -664,7 +664,7 @@ export async function fetchSignedTableQrs(pin?: string): Promise<{
   const defaultOrigin =
     typeof window !== "undefined"
       ? `${window.location.origin}${window.location.pathname.replace(/\/kitchen\/?$/i, "/")}`
-      : "https://piyo-grill.pages.dev/";
+      : "https://piyogrillph.com/";
   const normalizedBase = defaultOrigin.endsWith("/")
     ? defaultOrigin
     : `${defaultOrigin}/`;

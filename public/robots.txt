@@ -54,6 +54,6 @@ Disallow: /kitchen/
 Disallow: /PIYO-website/kitchen/
 
 # Discovery Manifests
-Sitemap: https://piyo-grill.pages.dev/sitemap.xml
-# LLM Context Guide: https://piyo-grill.pages.dev/llms.txt
-# Full Menu Knowledge Base: https://piyo-grill.pages.dev/llms-full.txt
+Sitemap: https://piyogrillph.com/sitemap.xml
+# LLM Context Guide: https://piyogrillph.com/llms.txt
+# Full Menu Knowledge Base: https://piyogrillph.com/llms-full.txt
