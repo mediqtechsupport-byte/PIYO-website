@@ -1559,11 +1559,11 @@ html[data-staff-view="true"] {
   }
 }
 
-/* Phone portrait height-adaptive framing for #history so every phone size fits 100% inside 1 exact screen with zero clipping */
+/* Phone portrait height-adaptive framing for #history so every phone size fits 100% inside 1 exact screen with zero clipping or dvh toolbar shift */
 @media (max-width: 767px) and (min-height: 540px) {
   .piyo-history-section {
-    height: var(--page-stage-h, var(--stage-h));
-    min-height: var(--page-stage-h, var(--stage-h));
+    height: var(--stage-h);
+    min-height: var(--stage-h);
   }
 }
 

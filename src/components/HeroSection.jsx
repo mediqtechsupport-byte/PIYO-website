@@ -60,7 +60,7 @@ export function HeroSection({
     <section
       ref={heroRef}
       id="home"
-      className="relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-center overflow-hidden bg-[#F5EFE2] text-[#08130B]"
+      className="relative flex min-h-[var(--stage-h)] flex-col justify-center overflow-hidden bg-[#F5EFE2] text-[#08130B] md:min-h-[var(--page-stage-h,var(--stage-h))]"
     >
       {/* Atmospheric Overhead Culinary Tabletop Background — Strictly Inside the Warm Cream-Beige Area Only */}
       <div
@@ -191,9 +191,9 @@ export function HeroSection({
       {/* Main Two-Column Hero Stage — Uniform max-w-7xl Rail (Desktop/Laptop Layout from md 768px+ for Tablets, iPads & Foldables) */}
       <div
         data-page-stage="home"
-        className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-5 pb-10 pt-5 sm:px-8 sm:pb-12 sm:pt-7 md:py-8"
+        className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-5 py-4 min-[390px]:pb-8 min-[390px]:pt-5 sm:px-8 sm:pb-12 sm:pt-7 md:py-8"
       >
-        <div className="grid w-full items-center gap-6 sm:gap-8 md:grid-cols-12 md:gap-6 lg:gap-8">
+        <div className="grid w-full items-center gap-4 min-[390px]:gap-5 sm:gap-8 md:grid-cols-12 md:gap-6 lg:gap-8">
           {/* Editorial Text Column — Below Plate on Phone, Left on Tablet/Laptop/Desktop */}
           <div className="relative z-10 order-2 mx-auto w-full max-w-[490px] text-center md:order-1 md:col-span-5 md:mx-0 md:text-left">
             {/* Punchy Warm Terracotta-Gold Eyebrow */}
@@ -209,7 +209,7 @@ export function HeroSection({
             <h1
               data-revealed={heroRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '70ms', animationDelay: '70ms' }}
-              className="piyo-hero-in piyo-reveal mt-2.5 font-serif text-[2.35rem] font-semibold leading-[1.06] tracking-[-0.028em] text-[#08130B] sm:mt-3.5 sm:text-[3.1rem] md:text-[2.65rem] lg:text-[3.75rem] xl:text-[4.2rem]"
+              className="piyo-hero-in piyo-reveal mt-1.5 font-serif text-[2.05rem] font-semibold leading-[1.06] tracking-[-0.028em] text-[#08130B] min-[390px]:mt-2.5 min-[390px]:text-[2.35rem] sm:mt-3.5 sm:text-[3.1rem] md:text-[2.65rem] lg:text-[3.75rem] xl:text-[4.2rem]"
             >
               Bringing smiles
               <span className="block">to every plate.</span>
@@ -219,7 +219,7 @@ export function HeroSection({
             <p
               data-revealed={heroRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '130ms', animationDelay: '130ms' }}
-              className="piyo-hero-in piyo-reveal mx-auto mt-3.5 max-w-[36ch] text-sm font-medium leading-6 text-[#18291D] sm:mt-5 sm:text-[15px] sm:leading-7 md:mx-0 md:max-w-[34ch] md:text-[14px] md:leading-6 lg:max-w-[38ch] lg:text-[15px] lg:leading-7"
+              className="piyo-hero-in piyo-reveal mx-auto mt-2 max-w-[36ch] text-[13px] font-medium leading-[1.52] text-[#18291D] min-[390px]:mt-3.5 min-[390px]:text-sm min-[390px]:leading-6 sm:mt-5 sm:text-[15px] sm:leading-7 md:mx-0 md:max-w-[34ch] md:text-[14px] md:leading-6 lg:max-w-[38ch] lg:text-[15px] lg:leading-7"
             >
               Slow-simmered Bacolod Cansi with free refills, charcoal chicken
               inasal, and sizzling Negrense favorites along Km.&nbsp;64.
@@ -229,7 +229,7 @@ export function HeroSection({
             <div
               data-revealed={heroRevealed ? 'true' : 'false'}
               style={{ transitionDelay: '190ms', animationDelay: '190ms' }}
-              className="piyo-hero-in piyo-reveal mx-auto mt-6 grid w-full max-w-[330px] grid-cols-2 gap-2.5 sm:mt-8 sm:max-w-[380px] sm:gap-3 md:mx-0 md:flex md:w-auto md:max-w-none md:flex-wrap md:items-center md:justify-start md:gap-3 lg:gap-4"
+              className="piyo-hero-in piyo-reveal mx-auto mt-4 grid w-full max-w-[330px] grid-cols-2 gap-2.5 min-[390px]:mt-5 sm:mt-8 sm:max-w-[380px] sm:gap-3 md:mx-0 md:flex md:w-auto md:max-w-none md:flex-wrap md:items-center md:justify-start md:gap-3 lg:gap-4"
             >
               <button
                 type="button"
@@ -302,7 +302,7 @@ export function HeroSection({
                   setIsHovered(false);
                 }
               }}
-              className="relative flex aspect-square w-[min(250px,calc(var(--vh-full,100vh)*0.33))] items-center justify-center sm:w-[320px] md:w-[min(390px,46vw,calc(var(--page-stage-h)-110px))] md:translate-x-4 lg:w-[min(520px,calc(var(--stage-h)-68px))] lg:translate-x-8 xl:w-[min(585px,calc(var(--stage-h)-68px))] xl:translate-x-12"
+              className="relative flex aspect-square w-[min(200px,calc(var(--vh-full,100vh)*0.27))] items-center justify-center min-[390px]:w-[min(244px,calc(var(--vh-full,100vh)*0.31))] sm:w-[320px] md:w-[min(390px,46vw,calc(var(--page-stage-h)-110px))] md:translate-x-4 lg:w-[min(520px,calc(var(--stage-h)-68px))] lg:translate-x-8 xl:w-[min(585px,calc(var(--stage-h)-68px))] xl:translate-x-12"
             >
               {/* Realistic Soft Overhead Contact Shadow Under the Circular Plate */}
               <div
@@ -347,7 +347,7 @@ export function HeroSection({
 
             {/* Compact Interactive 3-Dot Dish Switcher Directly Under Plate on Phone Only */}
             <div
-              className="mt-4 flex items-center justify-center gap-2 md:hidden"
+              className="mt-2.5 flex items-center justify-center gap-2 min-[390px]:mt-3.5 md:hidden"
               role="tablist"
               aria-label="Featured PIYO signature plates"
             >

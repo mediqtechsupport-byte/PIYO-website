@@ -540,7 +540,7 @@ export default function App() {
 
     const rebuildMetrics = () => {
       const header = document.querySelector('header');
-      const stickyOffset = header ? Math.ceil(header.getBoundingClientRect().bottom) : 69;
+      const stickyOffset = header ? Math.floor(header.getBoundingClientRect().bottom) : 69;
       const bottomNav = document.querySelector(
         'nav[aria-label="Mobile bottom navigation"]'
       );
@@ -940,7 +940,7 @@ export default function App() {
       const getTargetY = () => {
         const header = document.querySelector('header');
         const offset = header
-          ? Math.ceil(header.getBoundingClientRect().bottom)
+          ? Math.floor(header.getBoundingClientRect().bottom)
           : 69;
         return Math.max(
           0,

@@ -506,15 +506,15 @@ export function MenuSection({ onSelectDish }) {
         createPortal(
           <div
             ref={portalRootRef}
-            className="piyo-portal-in fixed inset-0 z-[46] flex flex-col overflow-y-auto bg-[#071B12] text-[#F3F0E5] md:flex-row md:overflow-hidden"
+            className="piyo-portal-in fixed inset-0 z-[46] flex flex-col overflow-y-auto no-scrollbar bg-[#071B12] text-[#F3F0E5] md:flex-row md:overflow-hidden"
             onWheel={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-label={featuredDish ? `${featuredDish.name} — PIYO Dish Details` : 'PIYO Dish Details'}
           >
-            {/* LEFT PANEL (44% Desktop / 40% Tablet / 45vh Mobile): Seamless 3:4 Editorial Marble & Walnut Trivet Studio Photograph */}
+            {/* LEFT PANEL (44% Desktop / 40% Tablet / 40vh Mobile): Seamless 3:4 Editorial Marble & Walnut Trivet Studio Photograph */}
             <div
-              className="relative h-[45vh] min-h-[360px] w-full shrink-0 overflow-hidden bg-[#06140D] md:h-full md:w-[40%] lg:w-[44%]"
+              className="relative h-[40vh] min-h-[300px] max-h-[370px] w-full shrink-0 overflow-hidden bg-[#06140D] md:h-full md:max-h-none md:w-[40%] lg:w-[44%]"
               style={{ containerType: 'size' }}
             >
               {useWholeStudioPhoto ? (
@@ -680,10 +680,10 @@ export function MenuSection({ onSelectDish }) {
               )}
             </div>
 
-            {/* RIGHT PANEL (56% Desktop / 60% Tablet / Full-Width Mobile): Deep Forest Editorial Dish Dossier */}
+              {/* RIGHT PANEL (56% Desktop / 60% Tablet / Full-Width Mobile): Deep Forest Editorial Dish Dossier */}
             <div
               ref={rightPanelRef}
-              className="piyo-view-dish-right flex min-h-0 flex-1 flex-col text-[#F3F0E5] md:h-full md:overflow-y-auto md:border-l md:border-[#BEA55F]/25"
+              className="piyo-view-dish-right flex flex-none flex-col text-[#F3F0E5] md:h-full md:min-h-0 md:flex-1 md:overflow-y-auto md:border-l md:border-[#BEA55F]/25"
               style={{
                 background:
                   'radial-gradient(ellipse 92% 68% at 58% 28%, #1C3824 0%, #112719 48%, #091B11 100%)',
@@ -868,48 +868,48 @@ export function MenuSection({ onSelectDish }) {
               </div>
 
               {/* Centered Editorial Content Container (Matches Reference Image 2 Exactly & Fits Above Fold on Laptop & Desktop) */}
-              <div className="piyo-view-dish-body mx-auto flex w-full max-w-[820px] flex-1 flex-col justify-between px-5 py-3.5 sm:px-7 lg:px-8 xl:px-10 xl:py-4.5">
+              <div className="piyo-view-dish-body mx-auto flex w-full max-w-[820px] flex-1 flex-col justify-between px-4 pt-4 pb-[max(2.25rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-3.5 lg:px-8 xl:px-10 xl:py-4.5">
                 {featuredDish && dishStory && (
                   <div
                     key={featuredDish.id}
-                    className="piyo-page-fade piyo-vd-stack flex flex-1 flex-col justify-between gap-3"
+                    className="piyo-page-fade piyo-vd-stack flex flex-1 flex-col justify-between gap-4 sm:gap-3"
                   >
-                    <div className="piyo-vd-main space-y-3">
+                    <div className="piyo-vd-main space-y-4 sm:space-y-3">
                       {/* 5. Dish Title & Right-Stacked Warm Gold-Olive Metadata Badges */}
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                      <div className="flex flex-col gap-2.5 border-b border-[#C6A85C]/16 pb-3.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:border-b-0 sm:pb-0">
                         <div className="min-w-0">
-                          <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#DFBC62]">
+                          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#DFBC62] sm:text-[10.5px]">
                             <span aria-hidden="true" className="h-px w-4 bg-[#B6994C]" />
                             <span>
                               {featuredDish.badge || activeCategoryMeta.label}
                               {featuredDish.prepTime ? ` · ${featuredDish.prepTime}` : ''}
                             </span>
                           </p>
-                          <h2 className="piyo-vd-title mt-1 font-serif text-[2.1rem] font-semibold leading-[1.04] tracking-[-0.025em] text-[#F5F2E8] sm:text-[2.6rem] xl:text-[2.95rem]">
+                          <h2 className="piyo-vd-title mt-1 font-serif text-[2rem] font-semibold leading-[1.05] tracking-[-0.025em] text-[#F5F2E8] sm:text-[2.6rem] xl:text-[2.95rem]">
                             {featuredDish.name}
                           </h2>
                         </div>
 
                         {/* Right-Stacked Outlined Badges (Spice + Luminous Olive-Gold Origin) */}
-                        <div className="flex flex-wrap items-start gap-1.5 sm:flex-col sm:items-end sm:gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end sm:gap-1.5">
                           {featuredDish.spiceLevel && featuredDish.spiceLevel !== 'None' && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6B65F]/55 bg-[#122719]/92 px-3.5 py-1 text-[11px] font-medium text-[#F5F2E8]">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6B65F]/55 bg-[#122719]/92 px-3 py-1 text-[11px] font-medium text-[#F5F2E8] sm:px-3.5">
                               <Flame className="h-3.5 w-3.5 shrink-0 text-[#E2C26B]" aria-hidden="true" />
                               <span>{featuredDish.spiceLevel}</span>
                             </span>
                           )}
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6B65F]/72 bg-gradient-to-r from-[#283921]/92 to-[#324326]/88 px-3.5 py-1 text-[11px] font-medium text-[#F5F2E8] shadow-[inset_0_1px_0_rgba(226,194,107,0.18)]">
+                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#D6B65F]/72 bg-gradient-to-r from-[#283921]/92 to-[#324326]/88 px-3 py-1 text-[11px] font-medium leading-snug text-[#F5F2E8] shadow-[inset_0_1px_0_rgba(226,194,107,0.18)] sm:px-3.5">
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E2C26B]" aria-hidden="true" />
-                            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#E2C26B]">
+                            <span className="shrink-0 text-[9.5px] font-semibold uppercase tracking-[0.11em] text-[#E2C26B] sm:text-[10px] sm:tracking-[0.12em]">
                               Originated:
                             </span>
-                            <span>{dishStory.origin}</span>
+                            <span className="truncate sm:overflow-visible sm:whitespace-normal">{dishStory.origin}</span>
                           </span>
                         </div>
                       </div>
 
                       {/* 6. Luminous Olive-Emerald Dish Story Card with Warm Gold Top Glint */}
-                      <div className="piyo-vd-story relative overflow-hidden rounded-[16px] border border-[#C6A85C]/34 bg-gradient-to-b from-[#1D3826]/88 via-[#193221]/84 to-[#142A1C]/82 px-5 py-3.5 shadow-[inset_0_1px_0_rgba(226,194,107,0.12)] sm:px-6 sm:py-4">
+                      <div className="piyo-vd-story relative overflow-hidden rounded-[16px] border border-[#C6A85C]/34 bg-gradient-to-b from-[#1D3826]/88 via-[#193221]/84 to-[#142A1C]/82 px-4 py-4 shadow-[inset_0_1px_0_rgba(226,194,107,0.12)] sm:px-6 sm:py-4">
                         <div
                           aria-hidden="true"
                           className="pointer-events-none absolute inset-x-6 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#E5C670]/85 to-transparent"
@@ -917,36 +917,36 @@ export function MenuSection({ onSelectDish }) {
 
                         {/* Section A: What It Is & Where It Originated */}
                         <div>
-                          <h3 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#E2C26B]">
-                            <ChefHat className="h-4 w-4 shrink-0 stroke-[2.1] text-[#E2C26B]" aria-hidden="true" />
+                          <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#E2C26B] sm:gap-2 sm:text-[11px] sm:tracking-[0.16em]">
+                            <ChefHat className="h-3.5 w-3.5 shrink-0 stroke-[2.1] text-[#E2C26B] sm:h-4 sm:w-4" aria-hidden="true" />
                             <span>What It Is &amp; Where It Originated</span>
                           </h3>
-                          <p className="piyo-vd-copy mt-1.5 text-[13.5px] leading-[1.52] text-[#F0EFE7] sm:text-[14px]">
+                          <p className="piyo-vd-copy mt-2 text-[13px] leading-[1.58] text-[#F0EFE7] sm:mt-1.5 sm:text-[14px] sm:leading-[1.52]">
                             {dishStory.whatItIs}
                           </p>
                         </div>
 
                         <div
                           aria-hidden="true"
-                          className="piyo-vd-divider my-2.5 h-px w-full bg-[#C6A85C]/18 sm:my-3"
+                          className="piyo-vd-divider my-3.5 h-px w-full bg-[#C6A85C]/18 sm:my-3"
                         />
 
                         {/* Section B: From the PIYO Kitchen */}
                         <div>
-                          <h3 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#E2C26B]">
-                            <UtensilsCrossed className="h-4 w-4 shrink-0 stroke-[2] text-[#E2C26B]" aria-hidden="true" />
+                          <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.11em] text-[#E2C26B] sm:gap-2 sm:text-[11px] sm:tracking-[0.16em]">
+                            <UtensilsCrossed className="h-3.5 w-3.5 shrink-0 stroke-[2] text-[#E2C26B] sm:h-4 sm:w-4" aria-hidden="true" />
                             <span>From the PIYO Kitchen · Km. 64 Tagaytay</span>
                           </h3>
-                          <p className="piyo-vd-copy mt-1.5 text-[13.5px] leading-[1.52] text-[#E3E8DF] sm:text-[14px]">
+                          <p className="piyo-vd-copy mt-2 text-[13px] leading-[1.58] text-[#E3E8DF] sm:mt-1.5 sm:text-[14px] sm:leading-[1.52]">
                             {dishStory.piyoWay}
                           </p>
                         </div>
                       </div>
 
                       {/* 7 & 8. Serving Style + Crafted With Ingredient Tags */}
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E2C26B]">
+                      <div className="space-y-4 sm:space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C6A85C]/22 bg-[#0D2115]/72 px-3.5 py-2.5 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
+                          <span className="inline-flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#E2C26B] sm:text-[11px] sm:tracking-[0.16em]">
                             <Soup className="h-4 w-4 shrink-0 text-[#E2C26B]" aria-hidden="true" />
                             <span>Serving &amp; Styles</span>
                           </span>
@@ -959,7 +959,7 @@ export function MenuSection({ onSelectDish }) {
                                     key={variant.label}
                                     type="button"
                                     onClick={() => setSelectedVariantIdx(idx)}
-                                    className={`rounded-full px-3.5 py-1 text-[11.5px] transition ${
+                                    className={`rounded-full px-3 py-1 text-[11px] transition sm:px-3.5 sm:text-[11.5px] ${
                                       active
                                         ? 'border border-[#E2C26B] bg-[#1D3826] font-semibold text-[#F5F2E8]'
                                         : 'border border-[#C6A85C]/36 bg-[#0D2115]/82 font-medium text-[#C0CBBF] hover:border-[#E2C26B]/70 hover:text-[#F5F2E8]'
@@ -971,7 +971,7 @@ export function MenuSection({ onSelectDish }) {
                               })}
                             </div>
                           ) : (
-                            <span className="rounded-full border border-[#C6A85C]/42 bg-[#0D2115]/82 px-4 py-1 text-[11.5px] font-medium text-[#F5F2E8]">
+                            <span className="rounded-full border border-[#C6A85C]/42 bg-[#142D1E]/90 px-3.5 py-1 text-[11px] font-medium text-[#F5F2E8] sm:bg-[#0D2115]/82 sm:px-4 sm:text-[11.5px]">
                               {cleanDisplayOption(activeVariant.label)}
                             </span>
                           )}
@@ -979,15 +979,15 @@ export function MenuSection({ onSelectDish }) {
 
                         {featuredDish.ingredients?.length > 0 && (
                           <div>
-                            <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E2C26B]">
-                              <Leaf className="h-4 w-4 shrink-0 text-[#E2C26B]" aria-hidden="true" />
+                            <h3 className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#E2C26B] sm:text-[11px] sm:tracking-[0.16em]">
+                              <Leaf className="h-3.5 w-3.5 shrink-0 text-[#E2C26B] sm:h-4 sm:w-4" aria-hidden="true" />
                               <span>Crafted With</span>
                             </h3>
-                            <div className="mt-1.5 flex flex-wrap gap-2">
+                            <div className="mt-2 flex flex-wrap gap-1.5 sm:mt-1.5 sm:gap-2">
                               {featuredDish.ingredients.map((ingredient) => (
                                 <span
                                   key={ingredient}
-                                  className="rounded-full border border-[#C6A85C]/34 bg-[#0D2115]/78 px-3.5 py-[3px] text-[12px] font-normal text-[#EBECE4] transition hover:border-[#E2C26B]/70 hover:bg-[#173221] hover:text-[#F5F2E8]"
+                                  className="rounded-full border border-[#C6A85C]/34 bg-[#0D2115]/78 px-3 py-1 text-[11.5px] font-normal text-[#EBECE4] transition hover:border-[#E2C26B]/70 hover:bg-[#173221] hover:text-[#F5F2E8] sm:px-3.5 sm:py-[3px] sm:text-[12px]"
                                 >
                                   {ingredient}
                                 </span>
@@ -997,46 +997,55 @@ export function MenuSection({ onSelectDish }) {
                         )}
                       </div>
 
-                      {/* 9. PIYO Diner Notes — Equal-Height 3-Column Testimonial Grid */}
+                      {/* 9. PIYO Diner Notes — Horizontal Swipe Strip on Mobile, Equal-Height 3-Column Grid on Tablet/Desktop */}
                       {dishStory.reviews?.length > 0 && (
-                        <div>
+                        <div className="border-t border-[#C6A85C]/18 pt-4 sm:border-t-0 sm:pt-0">
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E2C26B]">
+                            <h3 className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#E2C26B] sm:text-[11px] sm:tracking-[0.16em]">
                               <Star className="h-3.5 w-3.5 shrink-0 text-[#E2C26B]" aria-hidden="true" />
                               <span>PIYO Diner Notes</span>
                             </h3>
-                            <div
-                              className="flex items-center gap-0.5"
-                              aria-label="5 out of 5 stars"
-                            >
-                              {[...Array(5)].map((_, i) => (
-                                <Star
-                                  key={i}
-                                  className="h-3.5 w-3.5 fill-[#E5C366] text-[#E5C366]"
-                                  aria-hidden="true"
-                                />
-                              ))}
+                            <div className="flex items-center gap-2">
+                              {dishStory.reviews.length > 1 && (
+                                <span className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#98AA9B] sm:hidden">
+                                  Swipe &rarr;
+                                </span>
+                              )}
+                              <div
+                                className="flex items-center gap-0.5"
+                                aria-label="5 out of 5 stars"
+                              >
+                                {[...Array(5)].map((_, i) => (
+                                  <Star
+                                    key={i}
+                                    className="h-3 w-3 fill-[#E5C366] text-[#E5C366] sm:h-3.5 sm:w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                ))}
+                              </div>
                             </div>
                           </div>
 
                           <div
-                            className={`mt-2 grid gap-2.5 ${
+                            className={`mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-0.5 no-scrollbar sm:mt-2 sm:grid sm:overflow-visible sm:pb-0 ${
                               dishStory.reviews.length === 1
-                                ? 'grid-cols-1'
+                                ? 'sm:grid-cols-1'
                                 : dishStory.reviews.length === 2
-                                ? 'grid-cols-1 sm:grid-cols-2'
-                                : 'grid-cols-1 sm:grid-cols-3'
+                                ? 'sm:grid-cols-2'
+                                : 'sm:grid-cols-3'
                             }`}
                           >
                             {dishStory.reviews.slice(0, 3).map((rev, idx) => (
                               <blockquote
                                 key={`${featuredDish.id}-rev-${idx}`}
-                                className="piyo-vd-review flex h-full flex-col justify-between rounded-[14px] border border-[#C6A85C]/28 bg-[#0E2216]/76 px-3.5 py-2.5"
+                                className={`piyo-vd-review flex shrink-0 snap-start flex-col justify-between rounded-[14px] border border-[#C6A85C]/28 bg-[#0E2216]/76 px-3.5 py-3 sm:h-full sm:w-auto sm:py-2.5 ${
+                                  dishStory.reviews.length > 1 ? 'w-[84%]' : 'w-full'
+                                }`}
                               >
-                                <p className="piyo-vd-quote text-[12px] italic leading-[1.42] text-[#ECECE4]">
+                                <p className="piyo-vd-quote text-[12px] italic leading-[1.45] text-[#ECECE4] sm:leading-[1.42]">
                                   &ldquo;{rev.quote}&rdquo;
                                 </p>
-                                <footer className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+                                <footer className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:mt-2">
                                   <span className="text-[10.5px] font-medium text-[#AEBAAC]">
                                     &mdash; {rev.author}
                                   </span>
@@ -1051,12 +1060,12 @@ export function MenuSection({ onSelectDish }) {
                       )}
                     </div>
 
-                    {/* 10. Also Pairs Beautifully — Compact Organic Rounded Pill Chips */}
-                    <div className="piyo-vd-pairs border-t border-[#C6A85C]/20 pt-2.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E2C26B]">
+                    {/* 10. Also Pairs Beautifully — Symmetrical 3-Tile Row on Mobile, Compact Pill Chips on Desktop */}
+                    <div className="piyo-vd-pairs border-t border-[#C6A85C]/20 pt-3.5 sm:pt-2.5">
+                      <h3 className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#E2C26B] sm:text-[11px] sm:tracking-[0.16em]">
                         Also Pairs Beautifully
                       </h3>
-                      <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                      <div className="mt-2.5 grid grid-cols-3 gap-2 sm:mt-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
                         {recommendedPairings.map((pairing) => {
                           const PairIcon = getPairingIcon(pairing);
                           return (
@@ -1064,13 +1073,13 @@ export function MenuSection({ onSelectDish }) {
                               key={pairing.id}
                               type="button"
                               onClick={() => handleInspectDish(pairing)}
-                              className="group inline-flex items-center gap-2.5 rounded-full border border-[#C6A85C]/34 bg-[#0E2216]/85 px-4 py-1.5 text-left text-[12px] font-medium text-[#F5F2E8] transition hover:border-[#E2C26B] hover:bg-[#193322] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C26B]"
+                              className="group flex flex-col items-center justify-center gap-1.5 rounded-xl border border-[#C6A85C]/34 bg-[#0E2216]/85 px-2 py-2.5 text-center text-[11px] font-medium leading-[1.25] text-[#F5F2E8] transition hover:border-[#E2C26B] hover:bg-[#193322] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2C26B] sm:inline-flex sm:flex-row sm:gap-2.5 sm:rounded-full sm:px-4 sm:py-1.5 sm:text-left sm:text-[12px]"
                             >
                               <PairIcon
                                 className="h-4 w-4 shrink-0 text-[#E2C26B] transition-transform duration-200 group-hover:scale-105"
                                 aria-hidden="true"
                               />
-                              <span className="whitespace-nowrap">
+                              <span className="line-clamp-2 sm:line-clamp-none sm:whitespace-nowrap">
                                 {cleanPairingName(pairing.name)}
                               </span>
                             </button>

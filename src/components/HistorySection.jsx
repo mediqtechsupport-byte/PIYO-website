@@ -153,7 +153,7 @@ export function HistorySection({ onExploreCraft, onVisitPlace }) {
     <section
       ref={revealRef}
       id="history"
-      className="piyo-history-section relative flex min-h-[var(--page-stage-h,var(--stage-h))] flex-col justify-between overflow-hidden border-y border-[#DFB96F]/16 bg-[#081509] text-[#FAF6EC]"
+      className="piyo-history-section relative flex min-h-[var(--stage-h)] flex-col justify-between overflow-hidden border-b border-[#DFB96F]/16 bg-[#081509] text-[#FAF6EC] md:min-h-[var(--page-stage-h,var(--stage-h))] md:border-y"
     >
       {/* Expanding Champagne-Gold Page Transition Seam */}
       <div aria-hidden="true" data-page-seam className="piyo-page-seam" />

@@ -87,7 +87,7 @@ export function Navbar({
     let lastWidth = window.innerWidth;
 
     const syncChromeMetrics = () => {
-      const navH = Math.ceil(headerEl.getBoundingClientRect().height);
+      const navH = Math.floor(headerEl.getBoundingClientRect().height);
       const bottomH = bottomEl
         ? Math.ceil(bottomEl.getBoundingClientRect().height)
         : 0;
