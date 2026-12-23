@@ -1,0 +1,4 @@
+# Backup mirror — canonical site is https://piyogrillph.com/
+User-agent: *
+Disallow: /
+Sitemap: https://piyogrillph.com/sitemap.xml

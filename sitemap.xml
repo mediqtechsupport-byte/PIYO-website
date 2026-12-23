@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://piyogrillph.com/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://piyogrillph.com/images/og-piyo-tagaytay.jpg</image:loc>
+      <image:title>PIYO Grill &amp; Restaurant — Tagaytay City</image:title>
+      <image:caption>PIYO Grill &amp; Restaurant along Km. 64 Tagaytay-Nasugbu Highway serving authentic Bacolod Cansi and charcoal sinugba</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://piyogrillph.com/images/dish-kansi.jpg</image:loc>
+      <image:title>Authentic Bacolod Cansi at PIYO Grill &amp; Restaurant</image:title>
+      <image:caption>Batwan-soured beef shank and bone marrow Bacolod Cansi served hot in a black stoneware pot</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/where-to-eat-tagaytay/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://piyogrillph.com/images/og-piyo-tagaytay.jpg</image:loc>
+      <image:title>Where to Eat in Tagaytay — PIYO Grill &amp; Restaurant</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/menu/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/bacolod-cansi-tagaytay/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://piyogrillph.com/images/dish-kansi.jpg</image:loc>
+      <image:title>Authentic Bacolod Cansi in Tagaytay — PIYO Grill &amp; Restaurant</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/breakfast-tagaytay/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://piyogrillph.com/images/dish-bangus-silog.jpg</image:loc>
+      <image:title>Early Weekend Breakfast in Tagaytay — PIYO Grill &amp; Restaurant</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/ilonggo-restaurant-tagaytay/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <image:image>
+      <image:loc>https://piyogrillph.com/images/dish-inasal.jpg</image:loc>
+      <image:title>Ilonggo &amp; Negros Heritage Restaurant in Tagaytay — PIYO Grill</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/llms.txt</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/llms-full.txt</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/privacy.html</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://piyogrillph.com/terms.html</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+</urlset>
