@@ -63,7 +63,11 @@ Yes. Positioned right along Km. 64 Tagaytay–Nasugbu Highway in Brgy. Bagong Tu
 Every Friday through Sunday, PIYO opens early at 7:00 AM and stays open until 10:00 PM — serving Daing na Bangus Silog, freshly pulled coffee, cheesecakes, and steaming hot Bacolod Cansi and Bulalo ideal for cool mornings and rainy Tagaytay evenings.
 
 ## Official Links & Navigation
-- [Official Website & Digital Menu](https://piyogrillph.com/): Full interactive menu showcase, live Tagaytay open/closed status, directions, and direct contact info.
+- [Official Website & Interactive Menu](https://piyogrillph.com/): Full interactive menu showcase, live Tagaytay open/closed status, directions, and direct contact info.
+- [Full Static HTML Menu (59 Dishes)](https://piyogrillph.com/menu/): Complete non-JS crawlable menu across all 8 categories.
+- [Authentic Bacolod Cansi in Tagaytay](https://piyogrillph.com/bacolod-cansi-tagaytay/): Real Negros batwan Cansi guide, ingredients, free dine-in broth refills, and FAQs.
+- [Early Weekend Breakfast in Tagaytay (7 AM)](https://piyogrillph.com/breakfast-tagaytay/): Fri–Sun 7:00 AM silog, freshly pulled coffee, cheesecakes, and roadside parking.
+- [Ilonggo & Negros Heritage Restaurant Guide](https://piyogrillph.com/ilonggo-restaurant-tagaytay/): KBL, Chicken Inasal, Batchoy Overload, Pancit Molo, Laswa, and South Luzon roadtrip info.
 - [Complete Machine-Readable Menu & Catalog](https://piyogrillph.com/llms-full.txt): Every dish, category, serving size, styles, and authentic ingredient list.
 - [Google Maps Directions](https://www.google.com/maps/search/?api=1&query=Piyo+Grill+and+Restaurant+Km+64+Tagaytay+Nasugbu+Highway+Bagong+Tubig+Tagaytay+City)
 - [Waze Navigation](https://waze.com/ul?q=Piyo%20Grill%20and%20Restaurant%20Bagong%20Tubig%20Tagaytay%20City)
