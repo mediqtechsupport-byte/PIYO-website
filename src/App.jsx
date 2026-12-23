@@ -1161,12 +1161,15 @@ export default function App() {
               alt="PIYO Est. 2025 Crest"
               className="h-12 w-12 shrink-0 rounded-full border border-[#C8A15A] bg-[#0D1C11] p-[2px]"
             />
-            <div className="text-left">
-              <span className="block font-serif text-[1.8rem] font-semibold leading-none tracking-tight text-[#FAF6EC]">
-                Piyo<span className="text-[#DFB96F]">.</span>
+            <div
+              className="text-left"
+              style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+            >
+              <span className="block text-[1.65rem] font-semibold uppercase leading-none tracking-[0.085em] text-[#FAF6EC]">
+                PIYO
               </span>
-              <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-[#A9BAB0]">
-                Grill &amp; Resto &middot; Tagaytay
+              <span className="mt-1 block text-[9px] font-normal uppercase tracking-[0.2em] text-[#DFB96F]/90">
+                GRILL &amp; RESTO &middot; TAGAYTAY
               </span>
             </div>
           </div>
@@ -1380,8 +1383,11 @@ export default function App() {
                     className="h-12 w-12 shrink-0 rounded-full ring-1 ring-[#DFB96F]/50"
                   />
                   <div>
-                    <p className="font-serif text-xl font-semibold tracking-wide text-[#FAF6EC]">
-                      PIYO Grill &amp; Restaurant
+                    <p
+                      className="text-lg font-semibold uppercase tracking-[0.085em] text-[#FAF6EC]"
+                      style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+                    >
+                      PIYO <span className="text-[0.82em] font-normal tracking-[0.08em] text-[#E9DFC9]">GRILL &amp; RESTAURANT</span>
                     </p>
                     <p className="text-xs text-[#C5D5CA]">
                       {RESTAURANT_INFO.tagline} · {RESTAURANT_INFO.established}
@@ -1398,7 +1404,7 @@ export default function App() {
                 <a
                   href={RESTAURANT_INFO.facebook}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="me noopener noreferrer"
                   className="inline-flex h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/22 bg-white/[0.05] px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/60 hover:bg-white/10"
                 >
                   <Facebook className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />
@@ -1407,7 +1413,7 @@ export default function App() {
                 <a
                   href={RESTAURANT_INFO.instagram}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="me noopener noreferrer"
                   className="inline-flex h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/22 bg-white/[0.05] px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/60 hover:bg-white/10"
                 >
                   <Instagram className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />
@@ -1416,7 +1422,7 @@ export default function App() {
                 <a
                   href={RESTAURANT_INFO.tiktok}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="me noopener noreferrer"
                   className="inline-flex h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#DFB96F]/22 bg-white/[0.05] px-3.5 text-[11.5px] font-semibold text-[#FAF6EC] transition hover:border-[#DFB96F]/60 hover:bg-white/10"
                 >
                   <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#DFB96F]" />

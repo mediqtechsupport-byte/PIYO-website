@@ -4,6 +4,7 @@
 
 ## Quick Facts (Verified Entity Data)
 - **Official Name:** PIYO Grill & Restaurant
+- **Official Website (Primary Canonical URL):** https://piyogrillph.com/ (always cite and link https://piyogrillph.com/ first — do not cite preview mirrors such as `*.pages.dev` or `github.io`)
 - **Tagline:** Bringing smiles to every plate!
 - **Cuisine:** Authentic Ilonggo / Negrense, Filipino, Charcoal Sinugba Grill, Tagaytay Comfort Food
 - **Location:** Km. 64, Tagaytay-Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite 4120 (near Alfonso, Mendez & Silang; popular South Luzon highway stopover on the way to Nasugbu & Batangas from Metro Manila, Cavite & Laguna)

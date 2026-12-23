@@ -52,6 +52,23 @@ try {
   fs.cpSync(distDir, stageDir, { recursive: true });
   fs.writeFileSync(path.join(stageDir, '.nojekyll'), '');
 
+  // Prevent GitHub Pages backup mirror from outranking primary domain https://piyogrillph.com/
+  const mirrorIndexPath = path.join(stageDir, 'index.html');
+  if (fs.existsSync(mirrorIndexPath)) {
+    const html = fs.readFileSync(mirrorIndexPath, 'utf8');
+    fs.writeFileSync(
+      mirrorIndexPath,
+      html.replace(
+        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
+        '<meta name="robots" content="noindex, follow" />'
+      )
+    );
+  }
+  fs.writeFileSync(
+    path.join(stageDir, 'robots.txt'),
+    '# Backup mirror — canonical site is https://piyogrillph.com/\nUser-agent: *\nDisallow: /\nSitemap: https://piyogrillph.com/sitemap.xml\n'
+  );
+
   // Clean /kitchen/ entry URL redirecting to ../#kitchen so relative assets resolve properly on GitHub Pages
   const kitchenDir = path.join(stageDir, 'kitchen');
   fs.mkdirSync(kitchenDir, { recursive: true });

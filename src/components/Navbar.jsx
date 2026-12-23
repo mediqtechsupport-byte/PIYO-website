@@ -187,12 +187,12 @@ export function Navbar({
               alt="PIYO Est. 2025 Crest"
               className="h-10 w-10 shrink-0 rounded-full border border-[#C8A15A] bg-[#0D1C11] p-[1.5px] transition-transform duration-300 group-hover:scale-105"
             />
-            <div>
-              <span className="block whitespace-nowrap font-serif text-[1.6rem] font-semibold leading-none tracking-tight text-[#FAF6EC] sm:text-[1.75rem]">
-                Piyo<span className="text-[#DFB96F]">.</span>
+            <div style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+              <span className="block whitespace-nowrap text-[1.45rem] font-semibold uppercase leading-none tracking-[0.085em] text-[#FAF6EC] sm:text-[1.6rem]">
+                PIYO
               </span>
-              <span className="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.16em] text-[#A9BAB0]">
-                Grill &amp; Resto
+              <span className="mt-1 block whitespace-nowrap text-[8.5px] font-normal uppercase tracking-[0.18em] text-[#DFB96F]/90 sm:text-[9.5px] sm:tracking-[0.2em]">
+                GRILL &amp; RESTO
               </span>
             </div>
           </button>

@@ -23,3 +23,9 @@
 
 /kitchen/*
   X-Robots-Tag: noindex, nofollow
+
+https://piyo-grill.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.piyo-grill.pages.dev/*
+  X-Robots-Tag: noindex

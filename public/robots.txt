@@ -18,6 +18,11 @@ Disallow: /kitchen/
 Disallow: /PIYO-website/kitchen/
 
 # AI Search & Generative Answer Engines (GEO / AEO)
+User-agent: GPTBot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /kitchen/
@@ -33,6 +38,11 @@ Allow: /
 Disallow: /kitchen/
 Disallow: /PIYO-website/kitchen/
 
+User-agent: Perplexity-User
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
 User-agent: Claude-SearchBot
 Allow: /
 Disallow: /kitchen/
@@ -43,12 +53,37 @@ Allow: /
 Disallow: /kitchen/
 Disallow: /PIYO-website/kitchen/
 
+User-agent: Claude-User
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
 User-agent: Applebot
 Allow: /
 Disallow: /kitchen/
 Disallow: /PIYO-website/kitchen/
 
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
 User-agent: Google-Extended
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: Meta-ExternalAgent
+Allow: /
+Disallow: /kitchen/
+Disallow: /PIYO-website/kitchen/
+
+User-agent: Amazonbot
 Allow: /
 Disallow: /kitchen/
 Disallow: /PIYO-website/kitchen/

@@ -51,6 +51,11 @@
       property="og:image"
       content="https://piyogrillph.com/images/og-piyo-tagaytay.jpg"
     />
+    <meta
+      property="og:image:secure_url"
+      content="https://piyogrillph.com/images/og-piyo-tagaytay.jpg"
+    />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
@@ -91,17 +96,23 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
 
-    <!-- GEO & Discovery Links (AI Search / LLMs / Sitemap) -->
+    <!-- GEO & Discovery Links (AI Search / LLMs / Sitemap — Absolute Canonical URLs) -->
     <link
       rel="alternate"
       type="text/plain"
-      href="./llms.txt"
+      href="https://piyogrillph.com/llms.txt"
       title="PIYO Grill & Restaurant LLM Context Summary"
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://piyogrillph.com/llms-full.txt"
+      title="PIYO Grill & Restaurant Complete Menu Knowledge Base"
     />
     <link
       rel="sitemap"
       type="application/xml"
-      href="./sitemap.xml"
+      href="https://piyogrillph.com/sitemap.xml"
       title="PIYO Grill & Restaurant Sitemap"
     />
 
@@ -114,7 +125,31 @@
             "@type": "Restaurant",
             "@id": "https://piyogrillph.com/#restaurant",
             "name": "PIYO Grill & Restaurant",
-            "alternateName": ["Piyo Grill & Resto", "PIYO Tagaytay"],
+            "alternateName": [
+              "Piyo Grill & Resto",
+              "PIYO Grill",
+              "PIYO Tagaytay",
+              "PIYO Restaurant Tagaytay",
+              "PIYO Km. 64"
+            ],
+            "knowsAbout": [
+              "Bacolod Cansi",
+              "Batwan (Garcinia binucao)",
+              "Ilonggo Cuisine",
+              "Negros Heritage Food",
+              "Bacolod Chicken Inasal",
+              "Charcoal Sinugba",
+              "Tagaytay Bulalo",
+              "Family Dining in Tagaytay"
+            ],
+            "mainEntityOfPage": {
+              "@id": "https://piyogrillph.com/#webpage"
+            },
+            "potentialAction": {
+              "@type": "ViewAction",
+              "target": "https://piyogrillph.com/#menu",
+              "name": "Explore PIYO Grill & Restaurant Digital Menu"
+            },
             "description": "Cozy family Filipino, Ilonggo, and Negros heritage restaurant and outdoor charcoal grill along Km. 64 Tagaytay-Nasugbu Highway (Brgy. Bagong Tubig) — a convenient stopover on the way to Nasugbu and Batangas and a weekend roadtrip destination from Metro Manila, Cavite, and Laguna. Known for real batwan-soured Bacolod Cansi with complimentary dine-in soup refills, Bulalo, live outdoor charcoal sinugba, smoke-free indoor dining, al fresco seating, roadside parking, and early weekend breakfasts (Fri–Sun 7 AM–10 PM).",
             "slogan": "Bringing smiles to every plate!",
             "url": "https://piyogrillph.com/",
@@ -200,7 +235,7 @@
               "hasMenuSection": [
                 {
                   "@type": "MenuSection",
-                  "name": "Negros Heritage & Tagaytay Soups",
+                  "name": "Soups — Negros Heritage & Tagaytay Broths",
                   "hasMenuItem": [
                     {
                       "@type": "MenuItem",
@@ -216,6 +251,31 @@
                       "@type": "MenuItem",
                       "name": "KBL (Kadyos, Baboy, Langka)",
                       "description": "Heirloom Negrense stew of kadyos pigeon peas, tender pork hock, and young jackfruit soured with real batwan and lemongrass."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Batchoy Overload",
+                      "description": "Loaded Ilonggo noodle soup with pork chicharon, crispy chicken skin, lechon crackling, egg, siomai, liver, and pork ribs."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Pancit Molo",
+                      "description": "Savory pork molo dumplings, shredded chicken, and shrimp in warm garlic broth served in a claypot."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Laswa",
+                      "description": "Fresh Ilonggo vegetable medley of kalabasa squash, okra, eggplant, string beans, and saluyot in shrimp broth."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Linutik",
+                      "description": "Creamy thick Ilonggo squash soup simmered richly with coconut milk and savory shrimp."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Sinigang na Corned Beef",
+                      "description": "Cured corned beef brisket chunks simmered in a tangy tamarind-tomato sinigang claypot."
                     }
                   ]
                 },
@@ -226,12 +286,17 @@
                     {
                       "@type": "MenuItem",
                       "name": "Bacolod Chicken Inasal",
-                      "description": "Charcoal-grilled chicken marinated in calamansi, tanglad, garlic, and annatto oil, brushed with savory chicken oil."
+                      "description": "Charcoal-grilled chicken marinated in calamansi, tanglad, garlic, and annatto oil — available as Paa, Pechopak, or Rice Meal."
                     },
                     {
                       "@type": "MenuItem",
                       "name": "Grilled Liempo",
                       "description": "Thick-cut pork belly marinated in Ilonggo spices and charred over live outdoor charcoal."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Grilled Bangus",
+                      "description": "Whole fresh milkfish grilled over charcoal with tomatoes, red onions, and ginger."
                     },
                     {
                       "@type": "MenuItem",
@@ -241,7 +306,138 @@
                     {
                       "@type": "MenuItem",
                       "name": "Crispy Pata",
-                      "description": "Golden crackling-skin pork knuckle crafted for family tables and barkada gatherings."
+                      "description": "Golden crackling-skin whole pork knuckle crafted for family tables and barkada gatherings."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Boneless Lechon",
+                      "description": "Aromatic rolled pork belly stuffed with lemongrass, garlic, and scallions, roasted crisp."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Daing na Bangus Silog",
+                      "description": "All-day Filipino silog plate with marinated boneless bangus belly, garlic rice, sunny-side-up egg, and ensalada."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Pork Barbecue",
+                      "description": "Three smoky charcoal-glazed Pinoy pork skewers served with atchara and soy-calamansi dip."
+                    }
+                  ]
+                },
+                {
+                  "@type": "MenuSection",
+                  "name": "Pasta & 10-Inch Artisan Pizza",
+                  "hasMenuItem": [
+                    {
+                      "@type": "MenuItem",
+                      "name": "Truffle Mushroom Pasta",
+                      "description": "Al dente pasta tossed in creamy earthy truffle sauce with sautéed mushrooms and parmesan."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Spicy Seafood Marinara",
+                      "description": "Bold spicy tomato marinara loaded with mussels, clams, shrimp, squid, and char-grilled garlic toast."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Pork Adobo Pizza (10\")",
+                      "description": "Hand-stretched 10-inch crust topped with shredded pork adobo flakes, caramelized onion, and mozzarella."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Truffle Mushroom Pizza (10\")",
+                      "description": "Hand-stretched 10-inch artisan pizza with roasted mushrooms, mozzarella, and truffle oil."
+                    }
+                  ]
+                },
+                {
+                  "@type": "MenuSection",
+                  "name": "Appetizers",
+                  "hasMenuItem": [
+                    {
+                      "@type": "MenuItem",
+                      "name": "Salted Egg Savory Wings",
+                      "description": "Double-fried crispy wings tossed in buttery salted egg glaze with salted egg crumble and scallions."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Chicharon Bulaklak",
+                      "description": "Light, crispy ruffled pork cracklings served with native spiced cane vinegar."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Cheesy Beef Lumpia",
+                      "description": "Crispy golden spring rolls filled with seasoned ground beef and melty cheese."
+                    }
+                  ]
+                },
+                {
+                  "@type": "MenuSection",
+                  "name": "Desserts — PIYO Pastry Cheesecakes",
+                  "hasMenuItem": [
+                    {
+                      "@type": "MenuItem",
+                      "name": "Biscoff Cheesecake",
+                      "description": "Velvety vanilla cheesecake on buttery graham crust drenched in warm Lotus Biscoff glaze."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Ube Cheesecake",
+                      "description": "Filipino purple ube halaya cheesecake layered on buttery graham crust with violet ube glaze."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Triple Chocolate Cheesecake",
+                      "description": "Dark chocolate cheesecake on cocoa cookie crust with glossy ganache and toasted almonds."
+                    }
+                  ]
+                },
+                {
+                  "@type": "MenuSection",
+                  "name": "Refreshers & Drinks",
+                  "hasMenuItem": [
+                    {
+                      "@type": "MenuItem",
+                      "name": "Mango Dragon Swirl",
+                      "description": "Vibrant tropical swirl blending sweet ripe Philippine mangoes with fresh red dragonfruit."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Cucumber Lemonade (16 oz)",
+                      "description": "Cool, refreshing citrus and fresh cucumber beverage served icy cold."
+                    }
+                  ]
+                },
+                {
+                  "@type": "MenuSection",
+                  "name": "Coffee",
+                  "hasMenuItem": [
+                    {
+                      "@type": "MenuItem",
+                      "name": "Spanish Latte",
+                      "description": "Freshly pulled espresso layered with velvety milk and sweetened condensed milk, hot or iced."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Americano",
+                      "description": "Classic freshly pulled espresso lengthened with hot or iced water."
+                    }
+                  ]
+                },
+                {
+                  "@type": "MenuSection",
+                  "name": "Rice & Sides",
+                  "hasMenuItem": [
+                    {
+                      "@type": "MenuItem",
+                      "name": "Garlic Rice",
+                      "description": "Fragrant steamed rice wok-tossed with golden crispy toasted garlic bits."
+                    },
+                    {
+                      "@type": "MenuItem",
+                      "name": "Atchara",
+                      "description": "Crisp sweet-tangy pickled green papaya relish crafted for charcoal-grilled dishes."
                     }
                   ]
                 }
@@ -253,6 +449,7 @@
             "@id": "https://piyogrillph.com/#website",
             "url": "https://piyogrillph.com/",
             "name": "PIYO Grill & Restaurant | Tagaytay City",
+            "alternateName": ["PIYO Grill", "PIYO Tagaytay", "piyogrillph.com"],
             "inLanguage": "en-PH",
             "publisher": {
               "@id": "https://piyogrillph.com/#restaurant"
@@ -260,6 +457,30 @@
             "speakable": {
               "@type": "SpeakableSpecification",
               "cssSelector": ["h1", "#history h2", "#craft h2", "#faq"]
+            }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://piyogrillph.com/#webpage",
+            "url": "https://piyogrillph.com/",
+            "name": "PIYO Grill & Restaurant | Filipino Restaurant in Tagaytay — Bacolod Cansi & Grill",
+            "inLanguage": "en-PH",
+            "datePublished": "2025-01-01",
+            "dateModified": "2026-12-23",
+            "isPartOf": {
+              "@id": "https://piyogrillph.com/#website"
+            },
+            "about": {
+              "@id": "https://piyogrillph.com/#restaurant"
+            },
+            "mainEntity": {
+              "@id": "https://piyogrillph.com/#restaurant"
+            },
+            "primaryImageOfPage": {
+              "@type": "ImageObject",
+              "url": "https://piyogrillph.com/images/og-piyo-tagaytay.jpg",
+              "width": 1200,
+              "height": 630
             }
           },
           {
@@ -379,7 +600,7 @@
     <noscript>
       <main style="max-width:760px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;color:#FAF6EC;background:#08130B;line-height:1.65;">
         <h1>PIYO Grill &amp; Restaurant — Family Filipino Restaurant in Tagaytay City</h1>
-        <p><strong>Authentic Ilonggo &amp; Negros Heritage Kitchen · Est. 2025</strong></p>
+        <p><strong>Official Website: <a href="https://piyogrillph.com/" style="color:#DFB96F;">https://piyogrillph.com/</a> · Authentic Ilonggo &amp; Negros Heritage Kitchen · Est. 2025</strong></p>
         <p>
           Located at Km. 64, Tagaytay–Nasugbu Highway, Brgy. Bagong Tubig, Tagaytay City, Cavite 4120 —
           an easy South Luzon roadtrip stopover on the way to Nasugbu and Batangas with roadside parking.
@@ -391,15 +612,16 @@
           <li>Monday – Thursday: 11:00 AM – 8:00 PM</li>
           <li>Friday – Sunday: 7:00 AM – 10:00 PM</li>
         </ul>
-        <h2>Signature Menu Highlights</h2>
+        <h2>Full Menu Categories (59 Dishes)</h2>
         <ul>
-          <li>Bacolod Cansi (Sharing Bowl, Free Dine-In Refills)</li>
-          <li>Tagaytay Bulalo</li>
-          <li>KBL (Kadyos, Baboy, Langka)</li>
-          <li>Bacolod Chicken Inasal</li>
-          <li>Charcoal Grilled Liempo</li>
-          <li>Sizzling Bulalo Steak</li>
-          <li>Crispy Pata</li>
+          <li><strong>Soups:</strong> Bacolod Cansi (free dine-in refills), Bulalo, KBL (Kadyos, Baboy, Langka), Linutik, Batchoy Overload, Laswa, Pancit Molo, Sinigang na Corned Beef</li>
+          <li><strong>Sinugba &amp; Specials:</strong> Bacolod Chicken Inasal, Grilled Liempo, Grilled Bangus, Crispy Pata, Boneless Lechon, Sizzling Bulalo Steak, Back Ribs, Crispy Kare-Kare, Sizzling Pork Sisig, Pork BBQ, Daing na Bangus Silog</li>
+          <li><strong>Pasta &amp; 10-Inch Pizza:</strong> Truffle Mushroom Pasta, Creamy Carbonara, Chicken Pesto, Spicy Seafood Marinara, Pork Adobo Pizza, Truffle Mushroom Pizza, Cuatro Quezo, Margherita, Hawaiian</li>
+          <li><strong>Appetizers:</strong> Salted Egg Savory Wings, Piyo Savory Wings, Cheesy Beef &amp; Chicken Lumpia, Vegetable Lumpia, Chicharon Bulaklak, Crispy Eggplant Sticks</li>
+          <li><strong>Desserts:</strong> Biscoff Cheesecake, Triple Chocolate Cheesecake, Ube Cheesecake</li>
+          <li><strong>Refreshers &amp; Drinks:</strong> Mango Dragon Swirl, Avocado Chill, Berry Burst, Melon Breeze, Mango Dream, Guyabano Breeze, Cucumber Lemonade, Lemon Iced Tea</li>
+          <li><strong>Coffee:</strong> Americano, Latte, Spanish Latte, Cappuccino (Hot or Iced)</li>
+          <li><strong>Rice &amp; Sides:</strong> Garlic Rice, Plain Rice, Mashed Potato, Atchara</li>
         </ul>
         <h2>Dining Features &amp; Location Highlights</h2>
         <ul>

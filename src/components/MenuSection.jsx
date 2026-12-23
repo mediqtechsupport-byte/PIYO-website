@@ -666,8 +666,11 @@ export function MenuSection({ onSelectDish }) {
                     <span>Menu</span>
                   </button>
                   <span aria-hidden="true" className="h-4.5 w-px bg-[#BEA55F]/40" />
-                  <span className="font-serif text-[1.25rem] font-semibold tracking-[0.04em] text-[#F3F0E5] drop-shadow-sm sm:text-[1.4rem] [font-variation-settings:'SOFT'_15,'WONK'_0]">
-                    PIYO<span className="text-[#D6B65F]">.</span>
+                  <span
+                    className="text-[1.18rem] font-semibold uppercase tracking-[0.085em] text-[#F3F0E5] drop-shadow-sm sm:text-[1.32rem]"
+                    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+                  >
+                    PIYO
                   </span>
                 </div>
 

@@ -1,7 +1,8 @@
 {
   "name": "PIYO Grill & Restaurant",
   "short_name": "PIYO Grill",
-  "description": "Authentic Negros Heritage & Filipino Grill in Tagaytay City. Explore our digital menu, Bacolod Cansi, charcoal sinugba, hours, and reservations.",
+  "description": "Authentic Negros Heritage & Filipino Family Grill in Tagaytay City. Explore our digital menu, Bacolod Cansi, outdoor charcoal sinugba, hours, and directions.",
+  "id": "/",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
